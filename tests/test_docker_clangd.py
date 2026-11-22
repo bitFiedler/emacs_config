@@ -89,3 +89,29 @@ class DockerClangdTests(unittest.TestCase):
                     contextlib.redirect_stdout(io.StringIO()):
                 launcher.main(['--image', IMAGE, '--host-root', root, '--print-command'])
                 execute.assert_not_called()
+
+
+class ContainerPreferenceTests(unittest.TestCase):
+    def test_shared_preference_resolves_duplicates_but_never_wrong_mount(self):
+        with tempfile.TemporaryDirectory() as cache, mock.patch.dict(launcher.os.environ, {'XDG_CACHE_HOME': cache}):
+            root = Path('/tmp/project')
+            def record(identifier, mount='/leo'):
+                return {'Id': identifier, 'Image': IMAGE, 'Running': True,
+                        'Mounts': [{'Type': 'bind', 'Source': str(root), 'Destination': mount}]}
+            records = [record('first'), record('second')]
+            launcher.remember_container('second', IMAGE, root, '/leo')
+            with mock.patch.object(launcher, 'docker_output', return_value='first second'), \
+                    mock.patch.object(launcher, 'inspect_records', return_value=records):
+                self.assertEqual(launcher.discover(IMAGE, root, '/leo'), 'second')
+                records[1]['Mounts'][0]['Destination'] = '/wrong'
+                self.assertEqual(launcher.discover(IMAGE, root, '/leo'), 'first')
+                records[1] = record('new')
+                with self.assertRaisesRegex(launcher.LauncherError, 'C-c B c'):
+                    launcher.discover(IMAGE, root, '/leo')
+
+    def test_preferences_are_scoped_to_image_mount_and_checkout(self):
+        root = Path('/tmp/project')
+        base = launcher.selection_path(IMAGE, root, '/leo')
+        self.assertNotEqual(base, launcher.selection_path('other-image', root, '/leo'))
+        self.assertNotEqual(base, launcher.selection_path(IMAGE, Path('/tmp/other'), '/leo'))
+        self.assertNotEqual(base, launcher.selection_path(IMAGE, root, '/other'))

@@ -15,7 +15,8 @@
 (require 'helm)
 (require 'helm-source)
 
-;; Do not restore frame geometry when loading a desktop session.
+;; Keep outer frame geometry separate; save the selected frame's split layout
+;; in windows.el instead of disabling window restoration along with frames.
 (setq desktop-restore-frames nil)
 
 (defgroup my-emacs-sessions nil
@@ -39,6 +40,13 @@ Set to nil to disable automatic cleanup."
 
 (defcustom my/session-save-on-exit t
   "Whether to save the current session on exit."
+  :type 'boolean
+  :group 'my-emacs-sessions)
+
+(defcustom my/session-restore-window-layout t
+  "Save and restore the selected frame's splits and displayed buffers.
+Also preserve the selected pane, per-window point and scroll position.
+Outer frame size/position and other frames are not changed."
   :type 'boolean
   :group 'my-emacs-sessions)
 
@@ -138,6 +146,38 @@ Set to nil to disable automatic cleanup."
         (message "Deleted old Emacs session: %s" dir))))
   (my/session-update-latest))
 
+(defun my/session--save-windows (dir)
+  "Save the selected frame's writable window state as data in DIR."
+  (when my/session-restore-window-layout
+    (let ((temporary (make-temp-file (expand-file-name ".windows-" dir))))
+      (unwind-protect
+          (progn
+            (with-temp-file temporary
+              (let ((print-length nil) (print-level nil))
+                (prin1 (list :version 1 :state (window-state-get (frame-root-window) t))
+                       (current-buffer))
+                (insert "\n")))
+            (rename-file temporary (expand-file-name "windows.el" dir) t))
+        (when (file-exists-p temporary) (delete-file temporary))))))
+
+(defun my/session--restore-windows (dir)
+  "Restore saved splits from DIR after Desktop has restored their buffers.
+Older sessions without windows.el retain their ordinary file restoration."
+  (let ((file (expand-file-name "windows.el" dir)))
+    (when (and my/session-restore-window-layout (file-readable-p file))
+      (condition-case error-data
+          (let ((data (with-temp-buffer
+                        (insert-file-contents file)
+                        (goto-char (point-min))
+                        (read (current-buffer)))))
+            (unless (and (equal (plist-get data :version) 1)
+                         (consp (plist-get data :state)))
+              (error "Unsupported session window state"))
+            (window-state-put (plist-get data :state) (frame-root-window) 'safe))
+        (error (display-warning 'my-emacs-sessions
+                                (format "Files restored, but window layout could not be restored: %s"
+                                        (error-message-string error-data))))))))
+
 (defun my/save-current-session ()
   "Save the current session only if files are open."
   (interactive)
@@ -148,6 +188,7 @@ Set to nil to disable automatic cleanup."
 
       (desktop-save my/session-dir t)
       (my/save-session-files my/session-dir)
+      (my/session--save-windows my/session-dir)
       (my/cleanup-sessions)
 
       (message "Saved Emacs session: %s" my/session-dir))))
@@ -175,6 +216,18 @@ Set to nil to disable automatic cleanup."
                 dir))))
          (my/session-directories))))
 
+(defun my/session--restore-elpy (_locals)
+  "Restore saved Elpy only when the user has already enabled its global setup.
+A desktop's saved `elpy-mode' flag must not enable Elpy or abort Eglot-based
+Python session restoration.  Do not call `elpy-enable' implicitly."
+  (when (and (bound-and-true-p elpy-enabled-p) (fboundp 'elpy-mode))
+    (elpy-mode 1)))
+
+;; Desktop calls this handler instead of replaying a stale elpy-mode flag.
+;; Also applies to desktops saved before Elpy was made lazy at startup.
+(setf (alist-get 'elpy-mode desktop-minor-mode-handlers)
+      #'my/session--restore-elpy)
+
 (defun my/restore-session (dir)
   "Restore a snapshot of the Emacs desktop stored in DIR.
 Leave the saved desktop and its lock untouched, even when another Emacs
@@ -199,7 +252,12 @@ owns it.  Restore eagerly so no deferred work depends on the snapshot."
                 (desktop-file-checksum desktop-file-checksum))
             (unless (eq t (desktop-read snapshot))
               (user-error "Emacs session was not restored: %s"
-                          (my/session-name dir))))
+                          (my/session-name dir)))
+            ;; Older desktops can contain explicit lazy-load entries even
+            ;; when desktop-restore-eager is t at read time.
+            (let ((desktop-lazy-verbose nil))
+              (while desktop-buffer-args-list (desktop-lazy-create-buffer))))
+          (my/session--restore-windows dir)
           (message "Restored Emacs session: %s" (my/session-name dir))
           t)
       (delete-directory snapshot t))))
@@ -212,9 +270,22 @@ owns it.  Restore eagerly so no deferred work depends on the snapshot."
       (user-error "No saved Emacs sessions found"))
     (my/restore-session dir)))
 
-(defun my/helm-sessions ()
-  "Select a saved Emacs session using Helm."
-  (interactive)
+(defvar my/session--startup-ready (and after-init-time t)
+  "Whether initial window setup has finished for this session.
+When the module is loaded during init, defer command-line Helm until then.")
+(defvar my/session--chooser-pending nil)
+
+(defun my/session--startup-finished ()
+  "Schedule a requested session chooser after initial window setup."
+  (setq my/session--startup-ready t)
+  (when my/session--chooser-pending
+    (setq my/session--chooser-pending nil)
+    (run-at-time 0 nil #'my/session--show-chooser)))
+
+(add-hook 'window-setup-hook #'my/session--startup-finished 90)
+
+(defun my/session--show-chooser ()
+  "Display the saved-session chooser once the frame is ready."
   (let ((candidates (my/session-candidates)))
     (unless candidates
       (user-error "No saved Emacs sessions found"))
@@ -228,6 +299,16 @@ owns it.  Restore eagerly so no deferred work depends on the snapshot."
        :action
        '(("Restore session" . my/restore-session)))
      :buffer "*helm emacs sessions*")))
+
+(defun my/helm-sessions ()
+  "Select a saved Emacs session using Helm.
+When invoked by --eval during startup, wait until initial window setup is
+finished.  Repeated startup requests open a single chooser."
+  (interactive)
+  (if (or my/session--startup-ready noninteractive)
+      (my/session--show-chooser)
+    (setq my/session--chooser-pending t)
+    (message "Emacs session chooser will open after window setup")))
 
 (defun my/session-exit-hook ()
   "Save session on exit when enabled."

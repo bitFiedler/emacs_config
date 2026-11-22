@@ -8,6 +8,55 @@
 
 Set `my/shell-indent-tabs` to `t` to force tabs or nil to force spaces. Set `my/shell-indent-detect-width` to nil to always use `my/shell-indent-offset` instead of detecting a width. Explicit file/directory-local `indent-tabs-mode`, `sh-basic-offset` and `tab-width` settings take precedence, including when reloading the module. Interactive `shell-mode` (a comint terminal buffer) is unchanged; classic shell-script editing uses `sh-mode`.
 
+## Shell modes and ShellCheck diagnostics
+
+For examples explaining warning codes such as SC1090, use `C-c ! h` for
+offline help, or hover/pause on the diagnostic. See
+[offline ShellCheck help](shellcheck-offline-help.md). Flycheck's `C-c ! e`
+also uses the local wiki; `M-x my/shellcheck-update-docs` updates the copy
+explicitly when a network connection is available.
+
+`sh-mode` edits shell scripts; `bash-ts-mode` edits Bash scripts using
+tree-sitter. `shell-mode` is the interactive shell opened with `M-x shell`,
+not the mode for editing a script. The indentation module and the Flycheck
+ShellCheck checker apply to the script modes, not interactive `shell-mode`.
+
+Flycheck's `sh-shellcheck` checker runs the external `shellcheck` executable
+for both `sh-mode` and `bash-ts-mode` in the installed Flycheck version.
+ShellCheck reports shell syntax and semantic issues such as unsafe unquoted
+expansions; it does not format or indent the buffer.
+
+Check the dependency on each machine:
+
+```bash
+if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck --version
+else
+    # Debian, Ubuntu, Pop!_OS, including Debian/Ubuntu under WSL:
+    sudo apt update && sudo apt install shellcheck
+fi
+```
+
+The checked Pop!_OS installation has `/usr/bin/shellcheck`, version 0.9.0.
+In Emacs, `M-: (executable-find "shellcheck")` checks whether Emacs can find
+it in its executable search path. No package installation is needed there.
+
+For a script buffer, use `M-x flycheck-mode`, then
+`M-x flycheck-select-checker RET sh-shellcheck RET`. Run
+`M-x flycheck-verify-setup` to inspect availability and
+`M-x flycheck-list-errors` for diagnostics. If ShellCheck is installed outside
+Emacs's search path, customize `flycheck-sh-shellcheck-executable` to its
+absolute path.
+
+Flycheck is enabled automatically in programming modes, including `sh-mode`
+and `bash-ts-mode`, by `my-flycheck-appearance.el`. Checker selection remains
+automatic; select `sh-shellcheck` explicitly when you want to use it directly.
+This configuration also starts Eglot with `bash-language-server` for shell
+scripts; Eglot normally displays its diagnostics through Flymake. Eglot and
+Flymake remain enabled. `helm-flycheck` provides a diagnostic chooser; it does
+not enable checking itself. See [Flycheck appearance](flycheck-appearance.md)
+for icons, highlighting and activation in already-open buffers.
+
 ## Why an if body could stay at column zero
 
 In the installed Emacs 31.1.50, `bash-ts-mode` uses tree-sitter for parsing/fontification but still uses `smie-indent-line` for indentation. `dtrt-indent-global-mode` enables indentation detection in programming buffers. For SMIE modes, dtrt-indent delegates to `smie-config-guess`, which learns contextual rules from the file's current layout.

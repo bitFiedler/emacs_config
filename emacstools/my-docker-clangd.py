@@ -47,13 +47,49 @@ def select_container(records, image, host_root, container_root):
     if not matches:
         raise NoMatchingContainerError(f'No running container for {image} mounting {host_root} at {container_root}. Start the project build container first.')
     if len(matches) != 1:
-        raise LauncherError(f'{len(matches)} matching containers: {", ".join(matches)}. Stop duplicate project containers before starting Eglot.')
+        raise LauncherError(f'{len(matches)} matching containers: {", ".join(matches)}. Choose a shared container in Emacs with C-c B c before starting Eglot, or stop duplicates.')
     return matches[0]
+
+
+def selection_path(image, host_root, container_root):
+    """Device-local runtime preference, scoped to an exact image and checkout."""
+    identity = json.dumps([image, str(host_root.resolve()), container_root]).encode()
+    base = Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache'))
+    return base / 'emacs/project-containers' / (hashlib.sha256(identity).hexdigest() + '.json')
+
+
+def remember_container(identifier, image, host_root, container_root):
+    """Save an already validated choice atomically; never persist environment."""
+    path = selection_path(image, host_root, container_root)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
+        temporary = Path(stream.name)
+        json.dump({'id': identifier}, stream)
+    try:
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
+def preferred_container(image, host_root, container_root):
+    """Read a preference; callers must validate it against current metadata."""
+    try:
+        return json.loads(selection_path(image, host_root, container_root).read_text())['id']
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def discover(image, host_root, container_root):
     identifiers = docker_output(['ps', '--filter', f'ancestor={image}', '--format', '{{.ID}}']).split()
-    return select_container(inspect_records(identifiers), image, host_root, container_root)
+    records = inspect_records(identifiers)
+    preferred = preferred_container(image, host_root, container_root)
+    if preferred:
+        try:
+            return select_container([r for r in records if r['Id'] == preferred],
+                                    image, host_root, container_root)
+        except NoMatchingContainerError:
+            pass  # Stale preferences never bypass running/image/mount checks.
+    return select_container(records, image, host_root, container_root)
 
 
 def inspect_records(identifiers):

@@ -116,3 +116,154 @@ Validation on 17 November 2026: 24 Python tests and five isolated ERT tests pass
 ```
 
 Automatic startup validation: 32 Python tests passed, including reuse, missing-container creation, matching stopped-container restart, conflict recovery, startup-error preservation and no startup on ambiguity/permission/daemon failures or previews. Seven non-rendering ERT tests passed; the existing rendering test is run separately in a terminal. A live isolated Docker test verified creation, repeat reuse, host UID, tool availability and restart of the same stopped container. Its temporary container was removed; user project containers were not stopped or altered. No firmware build was run. Reload the module and select a task afresh after upgrading; an old build buffer's `g` repeats its original saved command.
+
+## Background startup defaults and named environment forwarding
+
+The Python runner now starts a background container by default when no
+running exact image/checkout-mount match exists. It reuses a running match,
+or restarts its own stopped managed container after validation. This also
+covers older saved compilation commands which omit `--auto-start`.
+`--no-auto-start` is the explicit command-line opt-out. The Emacs
+`my/project-build-auto-start-docker` option defaults to `t`; a deliberate
+`:docker-auto-start nil` now emits `--no-auto-start`. Old project opt-outs
+must be removed or changed to `t` to enable the default in freshly selected
+tasks. Images must be installed locally; previews do not start containers.
+
+For builds needing a credential or other environment value, use mappings
+of variable names in the task:
+
+```elisp
+("Build in Docker"
+ :command "make -j2"
+ :docker-image "registry.example/project:latest"
+ :container-root "/project"
+ :docker-auto-start t
+ :docker-environment ("DOWNLOAD_TOKEN=DOWNLOAD_TOKEN"
+                      "DOWNLOAD_TOKEN=CI_DOWNLOAD_TOKEN"))
+```
+
+The first nonempty host source available for each target wins. Only target
+names appear in Docker command arguments (`--env DOWNLOAD_TOKEN`); Docker
+reads their values from the runner's environment. Values are passed during
+container creation and each build execution, including reuse of existing
+containers. Missing host sources leave existing container values alone.
+No credential literals are saved in task configuration, build command
+headers or previews. Emacs must inherit the named source variables from
+its launch environment. The environment mappings are general project-build
+support, not tied to one registry or project.
+
+Reload the module and project settings, then choose a task afresh to capture
+its environment mappings:
+
+```elisp
+(progn (load-file "~/emacstools/my-project-build.el")
+       (hack-local-variables))
+```
+
+Use `C-c B b`, then `C-c B r` for repeats. Older build buffers keep their
+saved arguments. The background container stays running after the build or
+build-buffer closure. Native tasks are unchanged. The generic startup is a
+minimal unprivileged environment; specialized device, KVM and signing setups
+remain the responsibility of the project environment. A manually started
+matching project container is reused.
+
+Validation: 16 runner Python tests and nine batch ERT checks passed; the
+existing scrolling-rendering test is skipped in batch. Checks cover defaults,
+explicit opt-out, preview behavior, named environment aliases/fallbacks,
+argument/output secrecy and reuse/restart/conflict handling. A live internal
+project tool check started a background container, found all required build
+tools and confirmed credential presence without printing its value. No
+actual project build or cleanup was performed.
+
+## Restoring a missing .dir-locals.el
+
+If a project buffer was opened while `.dir-locals.el` was missing, restoring
+the file does not automatically apply its settings to that existing buffer.
+After restoring the file, switch to an affected source buffer and press
+`M-:` to evaluate:
+
+```elisp
+(hack-local-variables)
+```
+
+Accept the project settings if prompted, then use `C-c B b` to select a build.
+Repeat in other already-open buffers that need the restored settings. Newly
+opened files normally load the settings automatically; no Emacs restart is
+needed.
+
+`hack-local-variables` is built into Emacs (`files.el`). It rereads directory
+and file-local variables and runs the associated local-variable hooks. It
+does not reload file contents, discard edits or start a build, and it does
+not automatically restart an existing Eglot server. Help is available through
+`C-h f hack-local-variables RET`.
+
+## Choosing between duplicate build containers
+
+When `C-c B b` finds multiple **running** containers with the exact configured
+image and checkout bind mount, it shows their names and full IDs. Check which
+container is in use, select it, then choose:
+
+- **Reuse / connect** (default): execute the build in the selected container.
+- **Restart selected container**: request confirmation, restart only that
+  container, then build. Restarting interrupts its existing processes.
+- **Cancel**, or `C-g`: leave containers untouched and cancel the build.
+
+Other matching containers stay running. One running match is selected without a
+prompt; no running match follows the existing auto-start policy. Docker errors
+are reported rather than treated as missing containers. The selected container is shared with future Eglot connections; existing language
+servers keep their connection until reconnected.
+
+The resulting compilation command contains `--container ID`. `C-c B r` and `g`
+reuse that ID, without repeating the restart action. Each invocation revalidates
+the image and exact bind mount. If that selected container is stopped,
+auto-start starts that same validated container; if it was deleted, choose the
+task again with `C-c B b`. Choosing a task afresh also lets you change the
+container. Existing build buffers retain their previous saved commands until
+you select a task afresh. Previews do not query Docker or prompt for a container.
+
+The runner exposes `--list-containers` for sanitized JSON metadata, `--container
+ID` for a pinned build and `--container ID --restart-container` for an explicit
+one-time restart without a build. Metadata contains only ID, name and running
+state; environment values are not returned.
+
+Reload with `M-: (load-file "~/emacstools/my-project-build.el")`, then use
+`C-c B b` (build) or `C-c B c` (choose without building). Automated checks use mocked Docker calls; no live container restart
+or project compilation is needed to validate the chooser.
+
+### Shared Eglot selection
+
+`C-c B c` chooses the container without starting a build. If tasks use several
+image/mount contexts, select the context first. Then use `M-x eglot` in the source
+buffer, or `M-x eglot-reconnect` for an existing connection. Duplicate matches
+without a valid saved choice produce an error telling you to use `C-c B c`.
+
+The selection is device-local runtime data in
+`${XDG_CACHE_HOME:-~/.cache}/emacs/project-containers/`, keyed by exact image,
+canonical host checkout and container mount. It contains only the selected ID.
+It is never committed or added to `.dir-locals.el`. Eglot checks that the saved
+container is still running and has the right image/mount. A stale choice falls
+back to ordinary discovery, which still refuses unresolved duplicates. The
+`--remember-container` runner action validates and saves a choice without building.
+
+Validation: 21 runner tests, eight clangd launcher tests and 13 batch ERT tests
+pass; the unrelated scrolling rendering check is skipped in batch. The tests
+cover reuse, explicit restart/cancel, shared selection, stale/wrong-mount
+preferences, JSON transport, no-build selection and pinned rebuilds.
+
+### Docker choice directly from Eglot
+
+Eglot now checks personal `my-docker-clangd.py` contacts before starting the
+launcher, including reconnects. When multiple running containers match and no
+valid preference exists, it opens the same container/action chooser used by
+project builds. A valid saved choice is reused without prompting. Cancellation,
+missing-container and Docker-access errors stop before creating a failing LSP
+process; clangd arguments and other launchers remain unchanged. This also works
+when only Eglot settings are configured, without project build tasks. `C-c B c`
+remains available for explicitly changing the shared selection.
+
+Reload `(load-file "~/emacstools/my-project-build.el")`, then use `M-x eglot`.
+If the retry limit has already been reached, run `M-x my/eglot-reset-retries`
+first. The `No Xref backend` message follows from Eglot not having connected.
+Validation: 21 runner and eight clangd Python tests pass; 15 batch ERT tests
+pass, including direct Eglot preflight and saved-choice reuse. The existing
+scroll-rendering check is skipped in batch.

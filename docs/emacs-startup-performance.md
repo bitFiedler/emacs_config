@@ -131,3 +131,20 @@ emacs -Q --batch -l ~/emacstools/my-startup-performance-tests.el
 All nine tests pass. They verify GC restoration, safe manual reload, on-demand loading, preserved shortcuts and settings, first-use Deadgrep/Vundo/Magit/Gtags configuration, and Org mode's indentation, Superstar and Tempo setup. Terminal checks also verify scoped timeouts, opt-out behavior, preserved asynchronous handlers and restoration of the editing-time query defaults. Profiling checks cover real load/executable lookups, nested self/inclusive accounting, original return/error behavior, advice cleanup and omission of process arguments from the report. WSL checks cover native executable selection, mounted-directory exclusions and exceptions, explicit paths and .exe commands, remote bypass, unchanged global PATH/exec-path, detection, opt-out and cleanup at the startup checkpoint. The module compiles without warnings, and edited Lisp files pass balanced-parenthesis checks. The tests do not execute the full init, package installers, external language servers or preview processes.
 
 Backups of changed configuration/modules are in `~/emacstools/backup/`; documentation backups are in `~/Documents/codex/emacs/backups/`. Installed package files are unchanged.
+
+## Older Python sessions and deferred Elpy
+
+Saved desktops can contain `elpy-mode` from older sessions. Session restore now
+uses a Desktop handler that restores Elpy only if `elpy-enabled-p` is already
+true. Otherwise it skips that saved minor mode, restores the Python file and
+continues with the remaining files. It never calls `elpy-enable` implicitly;
+Eglot remains the configured language-server integration. Existing session files
+and locks are preserved. This fixes the timer error mentioning
+`my/session--show-chooser` and “Please enable Elpy” after deferred package loading.
+For the active Emacs session, use `M-: (load-file
+"~/emacstools/my-emacs-sessions.el")`, then retry `M-x my/helm-sessions`.
+
+Validation: all seven isolated session tests pass, including restoration of a
+Python buffer whose saved desktop contains `elpy-mode`, with the real Elpy
+package loaded but globally disabled, followed by another file. An explicitly
+enabled Elpy session can still restore its mode. No full live init was loaded.

@@ -529,6 +529,16 @@ This follows existing frame alpha; it does not change frame opacity."
 (use-package nerd-icons
   :ensure t)
 
+(use-package flycheck
+  :ensure t
+  :defer t)
+
+(use-package posframe
+  :ensure t
+  :defer t)
+
+(load-file "~/emacstools/my-flycheck-appearance.el")
+
 (use-package svg-lib
   :ensure t)
 

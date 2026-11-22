@@ -4,12 +4,14 @@
 (require 'compile)
 (require 'project)
 (require 'subr-x)
+(require 'json)
 
 (defgroup my/project-build nil "Project build task chooser." :group 'tools)
 (defcustom my/project-build-tasks nil
   "Project-local named build tasks.
 Each entry is (NAME :command SHELL-COMMAND :directory RELATIVE-DIRECTORY
-:docker-image IMAGE :container-root MOUNT :docker-auto-start BOOLEAN).
+:docker-image IMAGE :container-root MOUNT :docker-auto-start BOOLEAN
+:docker-environment (\"TARGET_NAME=SOURCE_NAME\" ...)).
 Only :command is required.
 Omit Docker properties for a native task.  Directory defaults to the project
 root.  Commands are executable project configuration: review local-variable
@@ -73,6 +75,7 @@ A task's :docker-auto-start property overrides this setting."
          (directory (or (plist-get properties :directory) "."))
          (image (plist-get properties :docker-image))
          (mount (plist-get properties :container-root))
+         (environment (plist-get properties :docker-environment))
          (work (and (stringp directory) (expand-file-name directory root))))
     (unless (and (stringp (car task)) (stringp command) (not (string-empty-p command))
                  (stringp directory) (not (file-name-absolute-p directory))
@@ -81,6 +84,12 @@ A task's :docker-auto-start property overrides this setting."
       (user-error "Task requires a name, command and directory inside the project"))
     (unless (file-directory-p work)
       (user-error "Task directory does not exist: %s" work))
+    (unless (and (listp environment)
+                 (cl-every (lambda (entry)
+                             (and (stringp entry)
+                                  (string-match-p "\\`[A-Za-z_][A-Za-z0-9_]*=[A-Za-z_][A-Za-z0-9_]*\\'" entry)))
+                           environment))
+      (user-error "Docker environment requires TARGET_NAME=SOURCE_NAME mappings"))
     (when (or image mount)
       (unless (and (stringp image) (not (string-empty-p image))
                    (stringp mount) (file-name-absolute-p mount)
@@ -91,10 +100,14 @@ A task's :docker-auto-start property overrides this setting."
                    (append (list my/project-build-python my/project-build--runner
                                  "--image" image "--host-root" (directory-file-name root)
                                  "--container-root" mount "--directory" directory)
-                           (when (if (plist-member properties :docker-auto-start)
+                           (if (if (plist-member properties :docker-auto-start)
                                      (plist-get properties :docker-auto-start)
                                    my/project-build-auto-start-docker)
-                             (list "--auto-start"))
+                               (list "--auto-start")
+                             (list "--no-auto-start"))
+                           (cl-mapcan (lambda (entry) (list "--env-map" entry)) environment)
+                           (when-let* ((container (plist-get properties :docker-container)))
+                             (list "--container" container))
                            (list "--command" command)) " ")
       command)))
 
@@ -175,6 +188,57 @@ Returning to the bottom resumes following, even without moving point to EOF."
       (princ "Docker tasks select a running container by exact image and project bind mount.\n")
       (princ "This preview does not start a build or contact Docker.\n"))))
 
+(defun my/project-build--container-query (root task &rest arguments)
+  "Read sanitized Docker metadata for TASK at ROOT, or perform an explicit action."
+  (let ((errors (make-temp-file "project-build-errors")))
+    (unwind-protect
+        (with-temp-buffer
+          (let ((status (apply #'process-file my/project-build-python nil (list t errors) nil
+                               my/project-build--runner
+                               "--image" (plist-get (cdr task) :docker-image)
+                               "--host-root" (directory-file-name root)
+                               "--container-root" (plist-get (cdr task) :container-root)
+                               arguments)))
+            (unless (eq status 0)
+              (user-error "%s" (with-temp-buffer
+                                  (insert-file-contents errors)
+                                  (string-trim (buffer-string)))))
+            (goto-char (point-min))
+            (json-parse-buffer :object-type 'alist :array-type 'list)))
+      (delete-file errors))))
+
+(defun my/project-build--select-container (root task &optional reuse-preferred)
+  "Offer reuse, explicit restart, or cancellation when TASK has duplicate matches.
+Return a copy of TASK pinned to the selected running container."
+  (if (not (plist-get (cdr task) :docker-image)) task
+    (let* ((records (my/project-build--container-query root task "--list-containers"))
+           (running (cl-remove-if-not (lambda (record) (eq (alist-get 'running record) t)) records))
+           (preferred (and reuse-preferred
+                           (cl-find-if (lambda (record) (eq (alist-get 'selected record) t)) running)))
+           (selected (or preferred (car running))))
+      (when (and (> (length running) 1) (not preferred))
+        (let* ((choices (mapcar (lambda (record)
+                                 (cons (format "%s [%s] — running"
+                                               (alist-get 'name record) (alist-get 'id record)) record))
+                               running))
+               (choice (completing-read "Check which container is in use; select one (C-g cancels): "
+                                        choices nil t nil nil (caar choices)))
+               (action (completing-read "Action for selected container: "
+                                        '("Reuse / connect" "Restart selected container" "Cancel") nil t nil nil "Reuse / connect")))
+          (setq selected (cdr (assoc choice choices)))
+          (cond ((equal action "Cancel") (user-error "Build cancelled"))
+                ((equal action "Restart selected container")
+                 (unless (yes-or-no-p "Restart this container? This interrupts its running processes. ")
+                   (user-error "Build cancelled"))
+                 (my/project-build--container-query root task "--container" (alist-get 'id selected)
+                                                    "--restart-container")))))
+      (when selected
+        (my/project-build--container-query root task "--container" (alist-get 'id selected)
+                                           "--remember-container"))
+      (if selected
+          (cons (car task) (plist-put (copy-sequence (cdr task)) :docker-container (alist-get 'id selected)))
+        task))))
+
 (defun my/project-build--start (root task)
   "Run TASK asynchronously for ROOT."
   (let* ((tasks (or my/project-build-tasks my/project-build--configured-tasks (list task)))
@@ -188,6 +252,8 @@ Returning to the bottom resumes following, even without moving point to EOF."
     (when (and existing (get-buffer-process existing)
                (process-live-p (get-buffer-process existing)))
       (user-error "This task is already running; switch to %s" name))
+    (setq task (my/project-build--select-container root task)
+          command (my/project-build--command root task))
     (save-some-buffers nil (lambda () (and buffer-file-name
                                          (file-in-directory-p buffer-file-name root))))
     (let ((buffer (compilation-start command #'my/project-build-compilation-mode
@@ -222,6 +288,46 @@ Fall back to ordinary completion when Helm is unavailable."
         (if preview (my/project-build--preview root task)
           (my/project-build--start root task))))))
 
+(defun my/project-build--eglot-container-contact (guess)
+  "Resolve ambiguous personal Docker clangd contacts before Eglot starts.
+GUESS is the argument list for `eglot--connect'.  Other launchers are untouched."
+  (let ((contact (nth 3 guess)))
+    (when (and (listp contact) (cl-every #'stringp contact)
+               (cl-some (lambda (arg) (equal (file-name-nondirectory arg) "my-docker-clangd.py")) contact))
+      (let* ((args (cl-subseq contact 0 (cl-position "--" contact :test #'equal)))
+             (image (cadr (member "--image" args)))
+             (root (cadr (member "--host-root" args)))
+             (mount (or (cadr (member "--container-root" args)) "/leo")))
+        (when (and image root)
+          (let ((task (my/project-build--select-container
+                       root (list "Eglot" :command "true" :docker-image image :container-root mount) t)))
+            (unless (plist-get (cdr task) :docker-container)
+              (user-error "No running container for Eglot; start a project build or its Docker environment first")))))))
+  guess)
+
+(with-eval-after-load 'eglot
+  (advice-add 'eglot--connect :filter-args #'my/project-build--eglot-container-contact
+              '((depth . -90))))
+
+;;;###autoload
+(defun my/project-build-select-container ()
+  "Choose a shared Docker container for builds and future Eglot connections.
+This command does not run a build.  Restart requires an explicit action."
+  (interactive)
+  (let* ((root (my/project-build--project-root))
+         (tasks (cl-remove-if-not (lambda (task) (plist-get (cdr task) :docker-image))
+                                  (my/project-build--tasks root)))
+         (contexts (cl-remove-duplicates tasks :test
+                     (lambda (a b) (and (equal (plist-get (cdr a) :docker-image) (plist-get (cdr b) :docker-image))
+                                        (equal (plist-get (cdr a) :container-root) (plist-get (cdr b) :container-root)))))))
+    (unless contexts (user-error "No Docker build tasks configured for this project"))
+    (let* ((task (if (= (length contexts) 1) (car contexts)
+                   (assoc (completing-read "Docker build context: " contexts nil t nil nil (caar contexts)) contexts)))
+           (chosen (my/project-build--select-container root task)))
+      (unless (plist-get (cdr chosen) :docker-container)
+        (user-error "No running matching container; start a build to auto-start one"))
+      (message "Container selected for builds and Eglot; use M-x eglot or eglot-reconnect"))))
+
 ;;;###autoload
 (defun my/project-build-repeat ()
   "Repeat the most recent task in the current project."
@@ -241,6 +347,7 @@ Fall back to ordinary completion when Helm is unavailable."
   (let ((map (make-sparse-keymap)))
     (define-key map (kbd "b") #'my/helm-project-build)
     (define-key map (kbd "p") (lambda () (interactive) (my/helm-project-build t)))
+    (define-key map (kbd "c") #'my/project-build-select-container)
     (define-key map (kbd "r") #'my/project-build-repeat)
     map))
 (global-set-key (kbd "C-c B") my/project-build-map)

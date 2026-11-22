@@ -14,6 +14,47 @@ spec.loader.exec_module(build)
 
 
 class ProjectBuildTests(unittest.TestCase):
+    def test_runner_defaults_to_startup_with_explicit_opt_out(self):
+        with tempfile.TemporaryDirectory() as folder:
+            args = ['--image', 'image', '--host-root', folder, '--container-root', '/project', '--command', 'make']
+            with mock.patch.object(build, 'ensure_container', return_value='id') as ensure, \
+                    mock.patch.object(build.os, 'execvp'), contextlib.redirect_stdout(io.StringIO()):
+                build.main(args)
+                self.assertTrue(ensure.call_args.kwargs['auto_start'])
+                build.main([*args, '--no-auto-start'])
+                self.assertFalse(ensure.call_args.kwargs['auto_start'])
+
+    def test_environment_aliases_use_first_available_source(self):
+        mappings = ['DOWNLOAD_KEY=PRIMARY_KEY', 'DOWNLOAD_KEY=FALLBACK_KEY']
+        self.assertEqual(build.forwarded_environment(mappings, {'PRIMARY_KEY': 'first', 'FALLBACK_KEY': 'second'}),
+                         {'DOWNLOAD_KEY': 'first'})
+        self.assertEqual(build.forwarded_environment(mappings, {'FALLBACK_KEY': 'second'}), {'DOWNLOAD_KEY': 'second'})
+        self.assertEqual(build.forwarded_environment(mappings, {}), {})
+        with self.assertRaises(ValueError):
+            build.forwarded_environment(['KEY=literal-value!'], {})
+
+    def test_startup_and_exec_pass_only_environment_names(self):
+        startup = build.start_command('name', 'image', Path('/tmp/project'), '/project', ['DOWNLOAD_KEY'])
+        execute = build.command('name', '/project', '.', 'make', ['DOWNLOAD_KEY'])
+        self.assertIn('DOWNLOAD_KEY', startup)
+        self.assertIn('DOWNLOAD_KEY', execute)
+        self.assertNotIn('DOWNLOAD_KEY=value', startup)
+        self.assertNotIn('DOWNLOAD_KEY=value', execute)
+
+    def test_cli_forwards_alias_without_logging_value(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.dict(build.os.environ, {'HOST_KEY': 'test-secret'}, clear=True), \
+                mock.patch.object(build, 'ensure_container', return_value='id') as ensure, \
+                mock.patch.object(build.os, 'execvp') as execute, \
+                contextlib.redirect_stdout(io.StringIO()) as output:
+            build.main(['--image', 'image', '--host-root', folder, '--container-root', '/project',
+                        '--command', 'make', '--env-map', 'DOWNLOAD_KEY=HOST_KEY'])
+            self.assertEqual(build.os.environ['DOWNLOAD_KEY'], 'test-secret')
+            self.assertEqual(ensure.call_args.kwargs['environment'], ('DOWNLOAD_KEY',))
+            self.assertIn('DOWNLOAD_KEY', execute.call_args.args[1])
+            self.assertNotIn('test-secret', repr(execute.call_args.args))
+            self.assertNotIn('test-secret', output.getvalue())
+
     def test_exec_preserves_command_and_directory_without_tty(self):
         script = 'make -j"$(nproc)" && printf "%s" "a;b"'
         command = build.command('selected-id', '/workspace', 'build dir', script)
@@ -142,3 +183,67 @@ class ProjectBuildTests(unittest.TestCase):
         self.assertNotEqual(base, build.managed_name('image', Path('/b'), '/project'))
         self.assertNotEqual(base, build.managed_name('other', Path('/a'), '/project'))
         self.assertNotEqual(base, build.managed_name('image', Path('/a'), '/other'))
+
+    def test_selected_container_validates_before_restart_and_ignores_duplicates(self):
+        root = Path('/tmp/project')
+        record = {**self.record(root), 'Running': True}
+        with mock.patch.object(build.docker, 'inspect_records', return_value=[record]), \
+                mock.patch.object(build.docker, 'docker_output') as output, \
+                mock.patch.object(build.docker, 'discover', side_effect=AssertionError('must use pinned ID')):
+            self.assertEqual(build.selected_container('managed', 'image', root, '/project'), 'managed')
+            output.assert_not_called()
+            build.selected_container('managed', 'image', root, '/project', restart=True)
+            output.assert_called_once_with(['restart', '--time', '5', 'managed'])
+        with mock.patch.object(build.docker, 'inspect_records', return_value=[self.record(root, image='other')]), \
+                mock.patch.object(build.docker, 'docker_output') as output:
+            with self.assertRaises(build.docker.NoMatchingContainerError):
+                build.selected_container('managed', 'image', root, '/project', restart=True)
+            output.assert_not_called()
+
+    def test_selected_stopped_container_starts_only_with_auto_start(self):
+        root = Path('/tmp/project')
+        stopped = self.record(root)
+        with mock.patch.object(build.docker, 'inspect_records', return_value=[stopped]), \
+                mock.patch.object(build.docker, 'docker_output') as output:
+            with self.assertRaisesRegex(build.docker.LauncherError, 'stopped'):
+                build.selected_container('managed', 'image', root, '/project')
+            output.assert_not_called()
+        with mock.patch.object(build.docker, 'inspect_records', side_effect=[[stopped], [{**stopped, 'Running': True}]]), \
+                mock.patch.object(build.docker, 'docker_output') as output:
+            build.selected_container('managed', 'image', root, '/project', auto_start=True)
+            output.assert_called_once_with(['start', 'managed'])
+
+    def test_container_list_filters_exact_mount_and_returns_no_secrets(self):
+        root = Path('/tmp/project')
+        records = [self.record(root), {**self.record(root, mount='/other'), 'Id': 'wrong'}]
+        records[0]['Env'] = ['SECRET=value']
+        with mock.patch.object(build.docker, 'docker_output', return_value='managed\tmy-build\nwrong\tother\n'), \
+                mock.patch.object(build.docker, 'inspect_records', return_value=records):
+            self.assertEqual(build.matching_containers('image', root, '/project'),
+                             [{'id': 'managed', 'name': 'my-build', 'running': False, 'selected': False}])
+
+    def test_cli_restart_is_one_time_and_pinned_build_never_discovers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            args = ['--image', 'image', '--host-root', folder, '--container-root', '/project', '--container', 'chosen']
+            with mock.patch.object(build, 'selected_container', return_value='chosen') as selected, \
+                    mock.patch.object(build.os, 'execvp') as execute, \
+                    mock.patch.object(build, 'ensure_container', side_effect=AssertionError('discovery')), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                build.main([*args, '--restart-container'])
+                self.assertTrue(selected.call_args.kwargs['restart'])
+                execute.assert_not_called()
+                build.main([*args, '--command', 'make'])
+                self.assertNotIn('restart', selected.call_args.kwargs)
+                self.assertIn('chosen', execute.call_args.args[1])
+
+    def test_remember_selection_is_validated_and_does_not_build(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(build, 'selected_container', return_value='chosen') as selected, \
+                mock.patch.object(build.docker, 'remember_container') as remember, \
+                mock.patch.object(build.os, 'execvp') as execute, \
+                contextlib.redirect_stdout(io.StringIO()):
+            build.main(['--image', 'image', '--host-root', folder, '--container-root', '/project',
+                        '--container', 'chosen', '--remember-container'])
+            selected.assert_called_once_with('chosen', 'image', Path(folder).resolve(), '/project')
+            remember.assert_called_once_with('chosen', 'image', Path(folder).resolve(), '/project')
+            execute.assert_not_called()

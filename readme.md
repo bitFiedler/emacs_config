@@ -782,7 +782,7 @@ Ediff uses plain windows, a side-by-side split (`split-window-horizontally`) and
 | `my/save-current-session` | Save the current open-file desktop session |
 | `my/cleanup-sessions` | Enforce retention policy |
 
-A restore copies the saved desktop to a disposable temporary directory, loads it eagerly, leaves the saved desktop/lock untouched, and cleans up afterward. It reports success only when desktop loading actually succeeds. Desktop frame restoration is disabled so the independent geometry helper keeps control of window dimensions. Saved sessions also have a `files.txt` list.
+A restore copies the saved desktop to a disposable temporary directory, loads it eagerly, leaves the saved desktop/lock untouched, and cleans up afterward. It reports success only when desktop loading actually succeeds. Desktop frame restoration is disabled so the independent geometry helper keeps control of window dimensions. Splits and displayed buffers are saved separately in `windows.el`; see [session layouts](docs/emacs-sessions.md). Saved sessions also have a `files.txt` list.
 
 Shell launch examples already supported by the configuration:
 
@@ -824,7 +824,7 @@ Tempo templates prompt for conditions, names and other fields, using file/user/d
 
 ### Python
 
-`python_config.el` declares Elpy and Pyvenv, uses `python3 -i` for the shell, `python3` for Elpy RPC, requests the current RPC virtual environment and sets `WORKON_HOME` to `~/.pyenv/versions`. The Elpy declaration sets `elpy-enable` as a variable; it does not contain a call to `(elpy-enable)`, so it is not proof that the full Elpy suite is activated. Eglot startup is managed by the shared main-init hooks.
+`python_config.el` declares Elpy and Pyvenv, uses `python3 -i` for the shell, `python3` for Elpy RPC, requests the current RPC virtual environment and sets `WORKON_HOME` to `~/.pyenv/versions`. Elpy remains opt-in through `M-x elpy-enable`, which performs its required global initialization. Session restoration does not enable it implicitly. Eglot startup is managed by the shared main-init hooks.
 
 Classic Python hooks use spaces, tab width/indent offset 4, Company and the personal breadcrumb, with `C-c <left/right>` mapped to Python indentation shifting. The module also contains a `python-hook` backend assignment; that hook name is not the standard `python-mode-hook`, so its presence is not treated as a guaranteed active callback. Both classic and TS Python are listed in Eglot configuration and breadcrumb support, but this module's classic-only hooks are not assumed to run for every TS buffer.
 
@@ -1498,7 +1498,7 @@ The large breadcrumb/Markdown internals and local vendor-library internals are n
 ### Declarations in `emacstools/python_config.el`
 
 ```elisp
-(setq elpy-enable t)
+;; Elpy stays opt-in: M-x elpy-enable performs its required global setup.
 (setq python-shell-interpreter "python3" python-shell-interpreter-args "-i")
 (setq elpy-rpc-python-command "python3")
 (setq elpy-rpc-virtualenv-path `current)
@@ -2558,6 +2558,128 @@ Build output follows automatically while its live end is visible. Scroll up to p
 
 Configure named commands in project-local `my/project-build-tasks`. Optional `my/project-build-root` selects an existing absolute parent checkout when source files are in a Git submodule but build scripts and Docker mounts belong to its parent. This override applies only to build tasks. Native tasks need no extra dependency; Docker tasks use Python 3 and the Docker CLI, reusing exact image/checkout-mount discovery from `my-docker-clangd.py`. A matching running container is reused. With `my/project-build-auto-start-docker` (default `t`), no match starts a background container from the local image; its own stopped container is restarted after image/mount validation. Disable globally or per task with `:docker-auto-start nil` for special startup environments. Previews never start containers, and ambiguity/permission/daemon errors do not trigger startup. Managed containers keep running after builds for reuse by builds and Eglot; images are never pulled automatically. Eglot alone still requires a running container. Diagnostic paths map back to the host only in the associated build buffer. No builds run automatically; scripts retain their existing cleanup/signing/packaging behavior. See [project build tasks](docs/project-build-tasks.md) for examples, settings, prerequisites, limitations and validation. Internal deployment settings remain in the personal documentation folder.
 
+When multiple running image/checkout-mount matches exist, `C-c B b` offers their
+names/IDs and **Reuse / connect**, **Restart selected container**, or **Cancel**.
+Restart requires confirmation and affects only the selected container. Rebuilds
+(`C-c B r`, `g`) keep the selected ID and revalidate its image/mount; they do not
+repeat the restart. Choose a task afresh to change containers or replace an old
+saved command. Previews remain free of Docker queries. Use `C-c B c` to choose without building. The selected container is shared with
+future Eglot connections; then use `M-x eglot` or `M-x eglot-reconnect`.
+The device-local selection is stored under `~/.cache/emacs/project-containers/`
+(or `$XDG_CACHE_HOME/emacs/project-containers/`), and its image/mount are validated
+before reuse. Unresolved duplicates still produce an error. See the
+[container chooser guide](docs/project-build-tasks.md#choosing-between-duplicate-build-containers).
+
+
+If `.dir-locals.el` was missing when a source buffer opened, restore it and run `M-: (hack-local-variables)` in that buffer before using `C-c B b`. Accept the project settings if prompted; repeat for other affected buffers. This built-in Emacs function reapplies directory/file-local settings without reloading file contents or discarding edits. Newly opened files normally load them automatically; no restart is needed. It does not automatically restart Eglot.
+
 ## Predictable shell indentation
 
 `my-shell-indentation.el` detects tabs versus spaces and the indentation step in `sh-mode` and `bash-ts-mode`. `my/shell-indent-detect-width` defaults to `t`: use the most frequent positive 1–8-column block-body step from space-indented code; ties, absent evidence and tab-only files use `my/shell-indent-offset` (default 4). Comments, multiline strings and continuation alignment do not vote for width. Set width detection to nil to force the fallback. Literal tabs do not encode a display width. `my/shell-indent-tabs` defaults to `detect`, choosing tabs or spaces by majority of indented code lines; ties fall back to spaces. Explicit file/directory-local indentation settings take precedence, and `tab-width` otherwise follows the effective indentation step. The module keeps contextual dtrt/SMIE guessing disabled and clears prior learned shell rules without editing text or restarting Eglot. Interactive `shell-mode` remains unchanged; other modes retain their detection. Apply with `M-: (load-file "~/emacstools/my-shell-indentation.el")`, then `TAB` or `C-x h` followed by `C-M-\` to indent. `eglot-format` is a separate formatting path. See [shell indentation](docs/shell-indentation.md) for configuration and validation.
+
+Shell scripts use `sh-mode` or `bash-ts-mode`; interactive `shell-mode` (`M-x shell`) is separate. Flycheck's `sh-shellcheck` checker supports both script modes and runs the external ShellCheck program for diagnostics, not formatting. Check `shellcheck --version` in a terminal or `M-: (executable-find "shellcheck")` in Emacs. On Debian/Ubuntu/Pop!_OS, install it if missing with `sudo apt update && sudo apt install shellcheck`. The checked machine already has `/usr/bin/shellcheck` 0.9.0. Enable with `M-x flycheck-mode`, select `sh-shellcheck` using `M-x flycheck-select-checker`, inspect availability with `M-x flycheck-verify-setup`, and view diagnostics with `M-x flycheck-list-errors`. Flycheck is now enabled automatically in programming buffers, including `sh-mode` and `bash-ts-mode`; checker selection remains automatic. Eglot/bash-language-server and its Flymake diagnostics remain enabled. See the shell indentation guide for dependency checks and executable configuration.
+
+## Flycheck appearance and automatic activation
+
+`my-flycheck-appearance.el` enables Flycheck in programming modes and already-open programming buffers on targeted reload. Its Nerd Font-derived markers are `nf-cod-error` (U+EA87, red), `nf-cod-warning` (U+EA6C, amber), and `nf-cod-info` (U+EA74, blue). Graphical Emacs uses smooth Nerd Font glyphs at 80% size in a stable two-column margin (`my/flycheck-icon-height`, default `0.8`). Set `my/flycheck-graphical-marker-style` to `bitmap` for the earlier derived fringe icons. Terminal Emacs uses font glyphs in the margin at the terminal-controlled font size; larger margins are preserved. Diagnostics use bright straight underlines plus a subtle 14% background tint, preserving syntax foreground colors. Configure `my/flycheck-underline-style` (`line` or `wave`), `my/flycheck-background-tint` (zero disables the tint), and `my/flycheck-colors`, then run `M-x my/flycheck-appearance-apply`. Reload and activate in an existing session with `M-: (load-file "~/emacstools/my-flycheck-appearance.el")`. Eglot/Flymake remain enabled; this styles Flycheck diagnostics only. Nine isolated checks passed, including graphical layout configuration and real ShellCheck diagnostics; graphical rendering still requires visual review. See [Flycheck appearance](docs/flycheck-appearance.md).
+
+## Offline ShellCheck explanations and examples
+
+`my-shellcheck-help.el` reads the official ShellCheck wiki from the separate local checkout `~/emacstools/shellcheck.wiki/` (522 diagnostic pages at setup). Hover over a ShellCheck diagnostic or pause on it for 0.8 seconds in graphical Emacs to see local fix examples. Mouse hover and cursor idle share a popup that fits inside the Emacs frame, flips above the hovered diagnostic or point when there is insufficient space below, and reduces its size on small frames. Mouse hover reads live mouse pixel coordinates, including when Emacs supplies no motion event, preserves editing point, and also bounds non-ShellCheck Flycheck/Flymake warnings plus existing Eglot-managed hover text; unrelated tooltips outside those contexts are unchanged. `C-c ! h` opens the full read-only local help (`q` quits); `C-u C-c ! h` chooses another code. Flycheck's `C-c ! e` also uses offline explanations. ShellCheck diagnostics from Eglot/Flymake are supported alongside Flycheck, without replacing Eglot hover/completion. Download/update explicitly using `M-x my/shellcheck-update-docs`; normal lookups never use the network. Configure `my/shellcheck-doc-directory`, `my/shellcheck-popup-enabled`, `my/shellcheck-popup-delay` and `my/shellcheck-preview-lines`. Terminal users get keyboard help and supported mouse help; the automatic child-frame popup is graphical. Reload with `M-: (load-file "~/emacstools/my-flycheck-appearance.el")`. Thirteen offline-help checks and nine appearance/checker checks passed; live graphical rendering remains to be reviewed. See [offline ShellCheck help](docs/shellcheck-offline-help.md).
+
+## Startup session chooser and restored line numbers
+
+`emacs --eval '(my/helm-sessions)'` queues the Helm chooser until initial window setup finishes, then opens it on the next event-loop turn. Repeated startup requests produce one chooser; `M-x my/helm-sessions` after startup opens it immediately. This prevents the chooser from running while startup is still arranging the initial frame. The editing-line-number policy is reapplied after window setup and desktop restoration: editing buffers receive left-side numbers, utility/Helm buffers remain excluded. `line-number-mode` only controls the position shown in the mode line; `display-line-numbers-mode` and `display-line-numbers` control left-side numbers. For an existing session, run `M-: (load-file "~/emacstools/my-editing-line-numbers.el")` to reapply the policy without editing text. Five session tests, two line-number tests and an isolated terminal startup chooser check passed; the subsequently reproduced lazy-load startup failure is described below.
+
+### Lazy-load startup regression fixed
+
+The first offline-help integration could raise `Symbol’s function definition is void: (setf flycheck-checker-get)` when Flycheck was initially unloaded. Its deferred body was expanded before Flycheck registered the generalized-variable setter. Eager-load tests missed this path. The integration now sets the documented checker property representation directly, without depending on that setter. An independent fresh-process regression starts without Flycheck, loads the modules, opens a shell file and checks that Flycheck, offline explanations and line numbers work. An isolated terminal startup with a `.bashrc` command-line argument also opened the file and displayed line numbers. The full live init was not loaded by these checks. This was a startup integration failure, not missing `.dir-locals.el` settings.
+
+## General Docker build auto-start
+
+The shared project-build runner now starts a background container by default when no exact image/checkout-mount match exists, reuses running matches and restarts its own stopped managed container. Explicit opt-out is `--no-auto-start` or `:docker-auto-start nil`; previews remain side-effect free. General `:docker-environment` mappings (`"TARGET_NAME=SOURCE_NAME"`) support first-available fallback sources without credential values in arguments or logs. Reload with `M-: (progn (load-file "~/emacstools/my-project-build.el") (hack-local-variables))`, then choose the task afresh with `C-c B b` before repeating with `C-c B r`. Containers remain running after builds. Sixteen runner tests and nine batch Emacs checks passed; the scrolling rendering test remains a separate terminal check. A live tool check verified background startup, tools and credential presence without compiling or cleaning a project. See [project build tasks](docs/project-build-tasks.md).
+
+### Restoring older Python sessions with Elpy
+
+Saved desktops can contain `elpy-mode` from older sessions. Session restore now
+uses a Desktop handler that restores Elpy only if `elpy-enabled-p` is already
+true. Otherwise it skips that saved minor mode, restores the Python file and
+continues with the remaining files. It never calls `elpy-enable` implicitly;
+Eglot remains the configured language-server integration. Existing session files
+and locks are preserved. This fixes the timer error mentioning
+`my/session--show-chooser` and “Please enable Elpy” after deferred package loading.
+For the active Emacs session, use `M-: (load-file
+"~/emacstools/my-emacs-sessions.el")`, then retry `M-x my/helm-sessions`.
+
+### Docker choice directly from Eglot
+
+Eglot now checks personal `my-docker-clangd.py` contacts before starting the
+launcher, including reconnects. When multiple running containers match and no
+valid preference exists, it opens the same container/action chooser used by
+project builds. A valid saved choice is reused without prompting. Cancellation,
+missing-container and Docker-access errors stop before creating a failing LSP
+process; clangd arguments and other launchers remain unchanged. This also works
+when only Eglot settings are configured, without project build tasks. `C-c B c`
+remains available for explicitly changing the shared selection.
+
+Reload `(load-file "~/emacstools/my-project-build.el")`, then use `M-x eglot`.
+If the retry limit has already been reached, run `M-x my/eglot-reset-retries`
+first. The `No Xref backend` message follows from Eglot not having connected.
+Validation: 21 runner and eight clangd Python tests pass; 15 batch ERT tests
+pass, including direct Eglot preflight and saved-choice reuse. The existing
+scroll-rendering check is skipped in batch.
+
+### Saved session split layout
+
+The selected frame's split layout is now saved separately as `windows.el` in
+its session directory. It records the displayed buffers, selected pane,
+per-window point, scroll positions and relative split sizes using Emacs
+`window-state-get` / `window-state-put`. `my/session-restore-window-layout`
+defaults to `t` and controls saving/restoring this state. The outer frame
+position/size and other frames remain independent. Files are opened before
+applying the layout, including older Desktop entries queued for lazy loading.
+The selected pane becomes the active buffer again.
+
+Older sessions whose `desktop-saved-frameset` is nil and which lack `windows.el`
+contain no recorded split layout; their files still restore normally. Recreate
+the desired split once and save a new session. Invalid window data produces a
+warning without preventing file restoration. Session snapshot/lock preservation
+and the Elpy restoration guard remain in effect.
+
+Reload with `M-: (load-file "~/emacstools/my-emacs-sessions.el")`. Arrange the
+panes, then run `M-x my/save-current-session` to save immediately, or exit
+normally to use automatic saving. Restore through `M-x my/helm-sessions`.
+
+### Sharing Eglot across open buffers
+
+The connection retry guard now asks Eglot to activate management in the current
+eligible buffer before returning a reused, initialized server. Merely returning
+the server could leave a buffer unmanaged when its deferred `eglot-ensure` hook
+reused a connection. Initializing servers still attach buffers through Eglot's
+initialization callback. Project/language isolation and the ten-start limit
+remain in place.
+
+`M-x my/eglot-attach-open-buffers` attaches eligible open file buffers to their
+existing live server without creating or restarting a connection. It drops dead
+cached server references only in unmanaged buffers and delegates project/mode
+matching to Eglot. To reload and repair the current session:
+
+```elisp
+(progn
+  (load-file "~/emacstools/my-eglot-retry-limit.el")
+  (my/eglot-attach-open-buffers))
+```
+
+Four isolated ERT tests cover attachment during reuse, waiting for initialization,
+project/language isolation, retry limits and repair of unmanaged buffers:
+`emacs -Q --batch -l emacstools/my-eglot-retry-limit-tests.el`.
+
+Being Eglot-managed does not guarantee clangd can parse a file correctly. A C
+file textually included by another C file may rely on declarations/macros defined
+before the include. Bear normally records only the parent translation unit.
+Clangd can infer compiler flags for the included file but cannot thereby recover
+all that preceding source context. Compare `clangd --check=/path/to/file.c
+--compile-commands-dir=/path/to/database` for the parent and fragment when
+completion/navigation work in one buffer but fail in the other. Sharing necessary
+declarations through headers is the durable source-level solution; changing
+containers or restarting Eglot does not supply those declarations.

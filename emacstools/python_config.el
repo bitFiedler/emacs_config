@@ -7,7 +7,7 @@
         python-shell-interpreter-args "-i")
   :config
 
-  (setq elpy-enable t)
+  ;; Elpy stays opt-in: M-x elpy-enable performs its required global setup.
   ;; install elpy from emacs packet management
   ;; sudo apt install python3-jedi black python3-autopep8 yapf3 python3-yapf
   ;;(setq elpy-rpc-python-command "python3")

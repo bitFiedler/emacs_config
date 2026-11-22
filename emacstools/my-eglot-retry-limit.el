@@ -38,7 +38,13 @@ Includes the initial start.  Reset after a stable connection or manually.")
                       (jsonrpc-running-p server)))
                (gethash project eglot--servers-by-project)))))
     (if existing
-        existing
+        (progn
+          ;; Returning a server is not enough for eglot-ensure: it expects
+          ;; eglot--connect to arrange management of the requesting buffer.
+          ;; Initializing servers will attach buffers in their success callback.
+          (when (memq existing (gethash project eglot--servers-by-project))
+            (eglot--maybe-activate-editing-mode))
+          existing)
       (let ((attempts (gethash key my/eglot-start-attempts 0)))
         (when (>= attempts my/eglot-max-start-attempts)
           (user-error "Eglot stopped after %d starts; inspect its stderr, then M-x my/eglot-reset-retries"
@@ -92,6 +98,24 @@ Includes the initial start.  Reset after a stable connection or manually.")
   (clrhash my/eglot-stable-timers)
   (clrhash my/eglot-start-attempts)
   (message "Eglot retry limits reset; use M-x eglot to connect"))
+
+(defun my/eglot-attach-open-buffers ()
+  "Attach open eligible file buffers to their existing Eglot server.
+Do not start or reconnect servers; Eglot checks project and language eligibility."
+  (interactive)
+  (let ((attached 0))
+    (dolist (buffer (buffer-list))
+      (with-current-buffer buffer
+        (when (and buffer-file-name (not eglot--managed-mode))
+          (when (and eglot--cached-server (not (jsonrpc-running-p eglot--cached-server)))
+            (setq eglot--cached-server nil))
+          (when-let* ((server (eglot-current-server)))
+            (when (jsonrpc-running-p server)
+              (eglot--maybe-activate-editing-mode)
+              (when eglot--managed-mode (cl-incf attached)))))))
+    (when (called-interactively-p 'interactive)
+      (message "Attached %d buffer(s) to existing Eglot connections" attached))
+    attached))
 
 (defun my/eglot-close-exited-event-buffers ()
   "Close finished Eglot events buffers containing the JSONRPC exit marker.

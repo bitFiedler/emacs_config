@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "a249f7104333cb11261e4c1fe86ad89f9ac7a13e5114d3a4b1dcc73fefe84533",
-    "export_sha256": "94e969f24502f5aaede56d4d5ed3c1dc9bcca03bcad0e9927b46d3c995e2a212"
+    "source_sha256": "167bd080be8eb6fa3a0d809853c41c2d8cfe4cd195612bfa058486a901e6ee2a",
+    "export_sha256": "167bd080be8eb6fa3a0d809853c41c2d8cfe4cd195612bfa058486a901e6ee2a"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -116,14 +116,14 @@
   {
     "source": "emacstools/my-editing-line-numbers.el",
     "destination": "emacstools/my-editing-line-numbers.el",
-    "source_sha256": "af6edf42f9c376b851db4886690aac082dfe8dc4fde067ec5a240dfffa8cfcc2",
-    "export_sha256": "af6edf42f9c376b851db4886690aac082dfe8dc4fde067ec5a240dfffa8cfcc2"
+    "source_sha256": "97ceb828762232b1f3f1415b722b970c3a6d8892c2feaa368a1fad0751f34f86",
+    "export_sha256": "97ceb828762232b1f3f1415b722b970c3a6d8892c2feaa368a1fad0751f34f86"
   },
   {
     "source": "emacstools/my-eglot-retry-limit.el",
     "destination": "emacstools/my-eglot-retry-limit.el",
-    "source_sha256": "59892c9203248e5a69a6c4f3300983c48cd2bea6b72bb49370c89f4aa0cf98b2",
-    "export_sha256": "59892c9203248e5a69a6c4f3300983c48cd2bea6b72bb49370c89f4aa0cf98b2"
+    "source_sha256": "f0b87acb374f535d777fbb100230d3421c8eac9e6b2f95dbff345c7db9ecc97c",
+    "export_sha256": "f0b87acb374f535d777fbb100230d3421c8eac9e6b2f95dbff345c7db9ecc97c"
   },
   {
     "source": "emacstools/my-emacs-geometry.el",
@@ -134,14 +134,14 @@
   {
     "source": "emacstools/my-emacs-sessions-tests.el",
     "destination": "emacstools/my-emacs-sessions-tests.el",
-    "source_sha256": "cf63a42354cf6b5cb6a7436e4589a6ca2671e6ee50eca31a47158f31668cca38",
-    "export_sha256": "cf63a42354cf6b5cb6a7436e4589a6ca2671e6ee50eca31a47158f31668cca38"
+    "source_sha256": "47b62c89d1fa71333a6ad1025a8af0b3ce051d47aaa4423a78e5d3dd172bc49c",
+    "export_sha256": "47b62c89d1fa71333a6ad1025a8af0b3ce051d47aaa4423a78e5d3dd172bc49c"
   },
   {
     "source": "emacstools/my-emacs-sessions.el",
     "destination": "emacstools/my-emacs-sessions.el",
-    "source_sha256": "b613c333ae8e8224b26cdfb961691f845ec480199024309b4908d75108f87994",
-    "export_sha256": "b613c333ae8e8224b26cdfb961691f845ec480199024309b4908d75108f87994"
+    "source_sha256": "ec8e41093c8306a5bfa41c0bc93fee7f6f4891ff2d69dd028dd5ce12c1805850",
+    "export_sha256": "ec8e41093c8306a5bfa41c0bc93fee7f6f4891ff2d69dd028dd5ce12c1805850"
   },
   {
     "source": "emacstools/my-helm-files-tests.el",
@@ -218,8 +218,8 @@
   {
     "source": "emacstools/python_config.el",
     "destination": "emacstools/python_config.el",
-    "source_sha256": "fcc6ad72dea39ab76c7e69ac7a4ebce1ca980a6907942bad0f91355dd7a2a53b",
-    "export_sha256": "fcc6ad72dea39ab76c7e69ac7a4ebce1ca980a6907942bad0f91355dd7a2a53b"
+    "source_sha256": "5d95b34154d11c11982d64bb8c623f1a964cc88bae599f20d8d52f8f2dc0ee2e",
+    "export_sha256": "5d95b34154d11c11982d64bb8c623f1a964cc88bae599f20d8d52f8f2dc0ee2e"
   },
   {
     "source": "emacstools/my-ligatures.el",
@@ -238,5 +238,65 @@
     "destination": "emacstools/ascii-table.el",
     "source_sha256": "f18560ab0886f21d0b8c4737ba2d1e8f2fee28005e68e62a180f5286609b7705",
     "export_sha256": "f18560ab0886f21d0b8c4737ba2d1e8f2fee28005e68e62a180f5286609b7705"
+  },
+  {
+    "source": "emacstools/my-flycheck-appearance.el",
+    "destination": "emacstools/my-flycheck-appearance.el",
+    "source_sha256": "644ba964654d0bfac7fe88d9b717e9a182233a15bcfd48eb52c4409a7494f09d",
+    "export_sha256": "644ba964654d0bfac7fe88d9b717e9a182233a15bcfd48eb52c4409a7494f09d"
+  },
+  {
+    "source": "emacstools/my-flycheck-appearance-tests.el",
+    "destination": "emacstools/my-flycheck-appearance-tests.el",
+    "source_sha256": "f559d356d6bf4bce9614711a9ebab26f91221e96d38fafd39126ac2ae9c2b5bc",
+    "export_sha256": "f559d356d6bf4bce9614711a9ebab26f91221e96d38fafd39126ac2ae9c2b5bc"
+  },
+  {
+    "source": "emacstools/my-shellcheck-help.el",
+    "destination": "emacstools/my-shellcheck-help.el",
+    "source_sha256": "a06388641bcdf0a2fd953f6addb035cc8a5d5b632af6c381762a85f18c9067a6",
+    "export_sha256": "a06388641bcdf0a2fd953f6addb035cc8a5d5b632af6c381762a85f18c9067a6"
+  },
+  {
+    "source": "emacstools/my-shellcheck-help-tests.el",
+    "destination": "emacstools/my-shellcheck-help-tests.el",
+    "source_sha256": "214e3f8612995fcd53836ce90d0720991e8eab443f1eaab007a2a3b41e5bf40e",
+    "export_sha256": "214e3f8612995fcd53836ce90d0720991e8eab443f1eaab007a2a3b41e5bf40e"
+  },
+  {
+    "source": "emacstools/my-editing-line-numbers-tests.el",
+    "destination": "emacstools/my-editing-line-numbers-tests.el",
+    "source_sha256": "5876c18dce148c7889d3d6c7c41bad032ad30067dc00fcad6e3cecd86abb46b9",
+    "export_sha256": "5876c18dce148c7889d3d6c7c41bad032ad30067dc00fcad6e3cecd86abb46b9"
+  },
+  {
+    "source": "emacstools/my-flycheck-startup-tests.el",
+    "destination": "emacstools/my-flycheck-startup-tests.el",
+    "source_sha256": "fa336048bd1d75e2037f598fc374827246b71c57d740a3c0519f449bda09ab41",
+    "export_sha256": "fa336048bd1d75e2037f598fc374827246b71c57d740a3c0519f449bda09ab41"
+  },
+  {
+    "source": "emacstools/my-project-build.el",
+    "destination": "emacstools/my-project-build.el",
+    "source_sha256": "f247b54ead343031ab6d04e7a68d04709e906a8d654f61f6c9ae5fd0bb2a520b",
+    "export_sha256": "f247b54ead343031ab6d04e7a68d04709e906a8d654f61f6c9ae5fd0bb2a520b"
+  },
+  {
+    "source": "emacstools/my-project-build.py",
+    "destination": "emacstools/my-project-build.py",
+    "source_sha256": "175494e313db86812146bed7a8b18fefb4da0834092cee98c1ebbc5505e38763",
+    "export_sha256": "175494e313db86812146bed7a8b18fefb4da0834092cee98c1ebbc5505e38763"
+  },
+  {
+    "source": "emacstools/my-project-build-tests.el",
+    "destination": "emacstools/my-project-build-tests.el",
+    "source_sha256": "5cc96f038e265ecd0c6cd5a1b07d304cd37658bc9b62681bae549b4b4abfa5f0",
+    "export_sha256": "5cc96f038e265ecd0c6cd5a1b07d304cd37658bc9b62681bae549b4b4abfa5f0"
+  },
+  {
+    "source": "tests/test_project_build.py",
+    "destination": "tests/test_project_build.py",
+    "source_sha256": "9113e79df8b82747deb76abc8f2119da47a29090fcc73a9e9b86f8aadb0a2a5c",
+    "export_sha256": "9113e79df8b82747deb76abc8f2119da47a29090fcc73a9e9b86f8aadb0a2a5c"
   }
 ]

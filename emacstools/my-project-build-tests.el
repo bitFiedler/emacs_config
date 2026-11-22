@@ -28,6 +28,19 @@
       (should (string-match-p "--auto-start"
                              (my/project-build--command root (append task '(:docker-auto-start t))))))))
 
+(ert-deftest my/build-environment-mappings-and-explicit-startup-opt-out ()
+  (let* ((root (file-name-as-directory temporary-file-directory))
+         (task '("Docker" :command "make" :docker-image "image" :container-root "/project"
+                 :docker-auto-start nil :docker-environment ("DOWNLOAD_KEY=HOST_KEY")))
+         (command (my/project-build--command root task)))
+    (should (string-match-p "--no-auto-start" command))
+    (should (string-match-p "--env-map" command))
+    (should (string-match-p "DOWNLOAD_KEY" command))
+    (should-error
+     (my/project-build--command root
+                               '("Bad" :command "make" :docker-image "image" :container-root "/project"
+                                 :docker-environment ("KEY=literal-value!"))))))
+
 (ert-deftest my/build-root-can-override-a-source-submodule ()
   (let* ((parent (make-temp-file "build parent " t))
          (my/project-build-root parent)
@@ -67,7 +80,8 @@
     (with-temp-file file (insert "one\ntwo\nthree\nfour\n"))
     (unwind-protect
         (save-window-excursion
-          (cl-letf (((symbol-function 'my/project-build--command)
+          (cl-letf (((symbol-function 'my/project-build--select-container) (lambda (_root task) task))
+                    ((symbol-function 'my/project-build--command)
                      (lambda (&rest _) (concat "printf %s " (shell-quote-argument output) "; exit 2"))))
             (setq buffer (my/project-build--start root task))
             (setq process (get-buffer-process buffer)))
@@ -217,5 +231,99 @@
               (should (= (window-point reader) (point-min)))))
         (when process (delete-process process))
         (when (buffer-live-p buffer) (kill-buffer buffer))))))
+
+(ert-deftest my/build-container-choice-pins-and-restarts-only-on-request ()
+  (let* ((task '("Docker" :command "make" :docker-image "image" :container-root "/project"))
+         (root temporary-file-directory)
+         (records '(((id . "first") (name . "manual") (running . t))
+                    ((id . "second") (name . "managed") (running . t))))
+         (answers '("managed [second] — running" "Reuse / connect")) actions)
+    (cl-letf (((symbol-function 'my/project-build--container-query)
+               (lambda (_root _task &rest args)
+                 (if (equal args '("--list-containers")) records (push args actions))))
+              ((symbol-function 'completing-read) (lambda (&rest _) (pop answers)))
+              ((symbol-function 'yes-or-no-p) (lambda (&rest _) t)))
+      (let* ((chosen (my/project-build--select-container root task))
+             (command (my/project-build--command root chosen)))
+        (should (equal (plist-get (cdr chosen) :docker-container) "second"))
+        (should (string-match-p "--container second" command))
+        (should-not (string-match-p "--restart-container" command))
+        (should-not (plist-get (cdr task) :docker-container))
+        (should (equal actions '(("--container" "second" "--remember-container")))))
+      (setq actions nil answers '("manual [first] — running" "Restart selected container"))
+      (my/project-build--select-container root task)
+      (should (equal (reverse actions) '(("--container" "first" "--restart-container")
+                                                ("--container" "first" "--remember-container"))))
+      (setq actions nil answers '("manual [first] — running" "Cancel"))
+      (should-error (my/project-build--select-container root task) :type 'user-error)
+      (should-not actions)
+      (setq answers '("manual [first] — running" "Restart selected container"))
+      (cl-letf (((symbol-function 'yes-or-no-p) (lambda (&rest _) nil)))
+        (should-error (my/project-build--select-container root task) :type 'user-error))
+      (should-not actions))))
+
+(ert-deftest my/build-container-single-match-and-native-avoid-prompt ()
+  (cl-letf (((symbol-function 'my/project-build--container-query)
+             (lambda (&rest _) '(((id . "only") (running . t)))))
+            ((symbol-function 'completing-read) (lambda (&rest _) (ert-fail "Unexpected prompt"))))
+    (should (equal (plist-get (cdr (my/project-build--select-container
+                                  temporary-file-directory
+                                  '("Docker" :command "make" :docker-image "image" :container-root "/project")))
+                             :docker-container) "only"))
+    (should (equal (my/project-build--select-container temporary-file-directory '("Native" :command "make"))
+                   '("Native" :command "make")))))
+
+
+(ert-deftest my/build-select-shared-container-does-not-build ()
+  (let* ((my/project-build-root temporary-file-directory)
+         (my/project-build-tasks '(("First" :command "make" :docker-image "image" :container-root "/project")
+                                   ("Second" :command "make clean" :docker-image "image" :container-root "/project")))
+         selected)
+    (cl-letf (((symbol-function 'my/project-build--select-container)
+               (lambda (_root task) (setq selected task) (append task '(:docker-container "chosen"))))
+              ((symbol-function 'compilation-start) (lambda (&rest _) (ert-fail "Started a build")))
+              ((symbol-function 'completing-read) (lambda (&rest _) (ert-fail "Duplicate context prompt"))))
+      (call-interactively (lookup-key my/project-build-map (kbd "c")))
+      (should (plist-get (cdr selected) :docker-image)))))
+
+(ert-deftest my/build-container-query-parses-json-and-reports-errors ()
+  (cl-letf (((symbol-function 'process-file)
+             (lambda (_program _input destination _display &rest args)
+               (should (member "--list-containers" args))
+               (insert "[{\"id\":\"chosen\",\"name\":\"build\",\"running\":true}]")
+               0)))
+    (should (equal (alist-get 'id (car (my/project-build--container-query temporary-file-directory
+                                     '("Build" :docker-image "image" :container-root "/project")
+                                     "--list-containers"))) "chosen"))))
+
+
+(ert-deftest my/build-eglot-contact-prompts-before-launch-and-preserves-flags ()
+  (let* ((contact '("python3" "/tools/my-docker-clangd.py" "--image" "image" "--host-root" "/tmp/project"
+                    "--container-root" "/workspace" "--database" "/workspace/db" "--" "--log=verbose"))
+         (guess (list '(c-ts-mode) '(vc . "/tmp/project") 'eglot-lsp-server contact '("c")))
+         calls)
+    (cl-letf (((symbol-function 'my/project-build--select-container)
+               (lambda (root task preferred)
+                 (push (list root task preferred) calls)
+                 (append task '(:docker-container "chosen")))))
+      (should (eq (my/project-build--eglot-container-contact guess) guess))
+      (should (equal (nth 3 guess) contact))
+      (should (equal (caar calls) "/tmp/project"))
+      (should (equal (plist-get (cdr (cadar calls)) :docker-image) "image"))
+      (should (nth 2 (car calls)))
+      (setq calls nil)
+      (my/project-build--eglot-container-contact (list nil nil nil '("clangd") nil))
+      (should-not calls))))
+
+(ert-deftest my/build-eglot-reuses-validated-preference-without-reprompt ()
+  (let ((records '(((id . "other") (running . t))
+                   ((id . "chosen") (running . t) (selected . t)))))
+    (cl-letf (((symbol-function 'my/project-build--container-query)
+               (lambda (_root _task &rest args) (when (equal args '("--list-containers")) records)))
+              ((symbol-function 'completing-read) (lambda (&rest _) (ert-fail "Reprompted for valid preference"))))
+      (should (equal (plist-get (cdr (my/project-build--select-container
+                                     temporary-file-directory
+                                     '("Eglot" :command "true" :docker-image "image" :container-root "/project") t))
+                                :docker-container) "chosen")))))
 
 (when noninteractive (ert-run-tests-batch-and-exit))

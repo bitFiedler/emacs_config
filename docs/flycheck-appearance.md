@@ -1,0 +1,88 @@
+# Flycheck diagnostics
+
+ShellCheck warnings now include offline examples on hover and in a graphical
+idle popup. Mouse hover and cursor idle share frame-aware positioning: prefer
+below, flip above when needed, and stay inside the frame. Mouse hover anchors
+to the hovered diagnostic without moving point; this positioning also applies
+to other Flycheck warnings, all Flymake diagnostics, and existing hover text
+in Eglot-managed programming buffers. `C-c ! h` opens the full local page; Flycheck's `C-c ! e` also uses
+the local wiki. This supports Eglot/Flymake ShellCheck warnings too. See
+[offline ShellCheck help](shellcheck-offline-help.md) for download/update,
+settings and verification.
+
+`emacstools/my-flycheck-appearance.el` enables Flycheck through `prog-mode-hook`
+and activates it in already-open programming buffers when the module is
+reloaded. Text, Helm, and interactive shell buffers are not enabled by this
+hook. Checker selection stays automatic; missing external checker programs
+are not installed automatically. Use `M-x flycheck-verify-setup` to check the
+current buffer. ShellCheck setup is described in [shell indentation](shell-indentation.md).
+
+Left-hand diagnostic markers use Nerd Font Codicons:
+
+| Level | Nerd Font name | Code point | Color |
+| --- | --- | --- | --- |
+| Error | `nf-cod-error` | U+EA87 | `#ff6b6b` |
+| Warning | `nf-cod-warning` | U+EA6C | `#ffbf47` |
+| Info | `nf-cod-info` | U+EA74 | `#63c5ef` |
+
+Graphical Emacs defaults to actual Nerd Font glyphs at **80%** of the text
+height, displayed in the left margin. This preserves the font's smooth
+outlines instead of squeezing them into an 8-pixel bitmap. A stable
+two-column margin holds the icon and spacing; it does not grow or shrink as
+diagnostics appear and clear. The module preserves larger existing margins,
+right margins and fringe widths.
+
+Set `my/flycheck-graphical-marker-style` to `bitmap` to use the earlier
+Nerd Font-derived 8×16 fringe bitmaps instead. Existing fringes at least
+16 pixels wide use 16×16 variants. This option does not add a graphical
+margin or resize the fringe. Switching styles restores a previously reserved
+margin if it has not subsequently changed. The bitmaps were rasterized from
+`fonts/SymbolsNerdFontMono/NFM.ttf`; attribution and licenses remain under
+[fonts](../fonts/SymbolsNerdFontMono/).
+
+Terminal Emacs uses font glyphs in the same stable margin. Terminals control
+their font size, so Emacs's icon height setting has no effect there. Select a
+Nerd Font in the terminal emulator. If the `nerd-icons` library is unavailable,
+markers fall back to `!` and `i`.
+
+Diagnostics use a bright straight underline and a 14% color tint blended
+with the frame background. Syntax foreground colors are preserved. Frame
+creation and theme enable hooks reapply the styling. Terminal colors and
+underline rendering depend on the terminal's capabilities.
+
+## Options and reload
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `my/flycheck-graphical-marker-style` | `font` | Small font glyphs in the margin; `bitmap` selects the graphical fringe. |
+| `my/flycheck-icon-height` | `0.8` | Graphical icon height relative to buffer text; try `0.7` or `0.9`. |
+| `my/flycheck-underline-style` | `line` | Straight underline; set to `wave` to restore waves. |
+| `my/flycheck-background-tint` | `0.14` | Tint strength, clamped to 0–1; zero removes the tint. |
+| `my/flycheck-colors` | Error/warning/info colors above | Icon, underline and tint colors. |
+
+After changing appearance options, run `M-x my/flycheck-appearance-apply`.
+For activation and styling in an existing session, use `M-:`:
+
+```elisp
+(load-file "~/emacstools/my-flycheck-appearance.el")
+```
+
+This activates checking in existing programming buffers and can start their
+available checkers. It does not edit or save their text or restart Eglot.
+Use `M-x flycheck-mode` to toggle checking in an individual buffer. Diagnostics
+can be listed with `M-x flycheck-list-errors`; `C-c ! n` / `C-c ! p` navigate
+Flycheck diagnostics. Eglot and Flymake continue their existing operation;
+this module only changes Flycheck's markers and highlighting.
+
+Bookmarks retain their graphical bitmap and one-column terminal ribbon.
+Flycheck defaults to smaller graphical font icons; its optional bitmap mode
+uses the same approach as the graphical bookmark marker.
+
+## Verification
+
+Nine isolated ERT checks cover programming-only activation, preserved larger
+margins, restored small margins, graphical fringe selection without margin
+growth, removal of the old graphical margin, severity-specific narrow/wide
+bitmaps, 80% graphical font glyphs, Nerd Font icon/underline configuration and actual ShellCheck diagnostics
+for an unquoted expansion. No graphical
+rendering assessment is implied by these checks.

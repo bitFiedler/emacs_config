@@ -164,3 +164,50 @@ cmake --build build
 Set `CompileFlags: CompilationDatabase: build` as nested YAML in a root `.clangd` file, as shown by the [native CMake demo](examples/eglot-build-databases/cmake-demo/.clangd), or start clangd with an absolute `--compile-commands-dir` pointing at that build directory. For Docker, clone/copy the public checkout on the host, bind it into the development container, and build/capture there using the same mount and launcher pattern as the Docker demos. Capture all compiler flags from the actual build rather than hand-writing include lists.
 
 The cJSON command forms were checked against its upstream README and Makefile on 17 November 2026; no cJSON source is bundled here and these clone/build commands were not executed as part of the example checks. Upstream build requirements may evolve. The runnable original examples remain the small, dependency-free way to verify this workflow first.
+
+## Multiple running containers for the same checkout
+
+If the exact image and bind mount match more than one running container, use
+`C-c B c` in a project with configured Docker build tasks. Choose the intended
+container and **Reuse / connect**, then `M-x eglot` (or `eglot-reconnect` for an
+existing server). `C-c B b` also saves the shared selection when starting a build.
+Restart is an explicit action, never an automatic way to resolve ambiguity.
+
+The choice is stored locally under `~/.cache/emacs/project-containers/` (honoring
+`XDG_CACHE_HOME`), separately for each image/checkout/mount. The launcher validates
+its running state, image and mount on every discovery; stale preferences cannot
+select an unrelated container. See [project container selection](project-build-tasks.md#shared-eglot-selection).
+
+### Sharing Eglot across open buffers
+
+The connection retry guard now asks Eglot to activate management in the current
+eligible buffer before returning a reused, initialized server. Merely returning
+the server could leave a buffer unmanaged when its deferred `eglot-ensure` hook
+reused a connection. Initializing servers still attach buffers through Eglot's
+initialization callback. Project/language isolation and the ten-start limit
+remain in place.
+
+`M-x my/eglot-attach-open-buffers` attaches eligible open file buffers to their
+existing live server without creating or restarting a connection. It drops dead
+cached server references only in unmanaged buffers and delegates project/mode
+matching to Eglot. To reload and repair the current session:
+
+```elisp
+(progn
+  (load-file "~/emacstools/my-eglot-retry-limit.el")
+  (my/eglot-attach-open-buffers))
+```
+
+Four isolated ERT tests cover attachment during reuse, waiting for initialization,
+project/language isolation, retry limits and repair of unmanaged buffers:
+`emacs -Q --batch -l emacstools/my-eglot-retry-limit-tests.el`.
+
+Being Eglot-managed does not guarantee clangd can parse a file correctly. A C
+file textually included by another C file may rely on declarations/macros defined
+before the include. Bear normally records only the parent translation unit.
+Clangd can infer compiler flags for the included file but cannot thereby recover
+all that preceding source context. Compare `clangd --check=/path/to/file.c
+--compile-commands-dir=/path/to/database` for the parent and fragment when
+completion/navigation work in one buffer but fail in the other. Sharing necessary
+declarations through headers is the durable source-level solution; changing
+containers or restarting Eglot does not supply those declarations.

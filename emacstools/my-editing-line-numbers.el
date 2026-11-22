@@ -42,6 +42,8 @@ After changing this list, run `my/editing-line-numbers-refresh'."
         (my/editing-line-numbers-apply)))))
 
 (my/editing-line-numbers-mode 1)
+(add-hook 'desktop-after-read-hook #'my/editing-line-numbers-refresh)
+(add-hook 'window-setup-hook #'my/editing-line-numbers-refresh 95)
 (my/editing-line-numbers-refresh)
 (provide 'my-editing-line-numbers)
 ;;; my-editing-line-numbers.el ends here

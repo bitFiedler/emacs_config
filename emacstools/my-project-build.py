@@ -3,9 +3,11 @@
 import argparse
 import hashlib
 import importlib.util
+import json
 import os
 from pathlib import Path
 import posixpath
+import re
 import shlex
 import sys
 import time
@@ -17,13 +19,31 @@ docker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(docker)
 
 
-def command(container, container_root, directory, shell_command):
+def environment_arguments(names):
+    """Pass names only: Docker reads values from this process's environment."""
+    return [part for name in names for part in ('--env', name)]
+
+
+def forwarded_environment(mappings, source=None):
+    """Resolve TARGET=SOURCE mappings, using the first available source per target."""
+    source = os.environ if source is None else source
+    result = {}
+    for mapping in mappings:
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*=[A-Za-z_][A-Za-z0-9_]*', mapping):
+            raise ValueError('Environment mappings must be TARGET_NAME=SOURCE_NAME, not values')
+        target, origin = mapping.split('=')
+        if target not in result and source.get(origin):
+            result[target] = source[origin]
+    return result
+
+
+def command(container, container_root, directory, shell_command, environment=()):
     root = posixpath.normpath(container_root)
     work = posixpath.normpath(posixpath.join(root, directory))
     if not root.startswith('/') or posixpath.isabs(directory) or not (
             work == root or work.startswith(root.rstrip('/') + '/')):
         raise ValueError('Task directory must be relative and stay inside the project mount')
-    return ['docker', 'exec', '--workdir', work, container,
+    return ['docker', 'exec', *environment_arguments(environment), '--workdir', work, container,
             'sh', '-c', shell_command]
 
 
@@ -34,7 +54,7 @@ def managed_name(image, host_root, container_root):
     return 'emacs-build-' + hashlib.sha256(identity.encode()).hexdigest()[:20]
 
 
-def start_command(name, image, host_root, container_root):
+def start_command(name, image, host_root, container_root, environment=()):
     """Create an unprivileged persistent build environment, without pulling."""
     if ',' in str(host_root) or ',' in container_root:
         raise ValueError('Automatic startup cannot use commas in bind-mount paths')
@@ -44,11 +64,44 @@ def start_command(name, image, host_root, container_root):
             '--mount', f'type=bind,source={host_root},target={container_root}',
             '--mount', 'type=bind,source=/etc/passwd,target=/etc/passwd,readonly',
             '--env', 'HOME=/tmp', '--workdir', container_root,
+            *environment_arguments(environment),
             '--entrypoint', '/bin/sh', image, '-c',
             "trap 'exit 0' TERM INT; while :; do sleep 3600 & wait $!; done"]
 
 
-def ensure_container(image, host_root, container_root, auto_start=False):
+def matching_containers(image, host_root, container_root):
+    """Return public metadata only, never Docker environment/config secrets."""
+    rows = docker.docker_output(['ps', '--all', '--no-trunc', '--filter',
+                                 f'ancestor={image}', '--format', '{{.ID}}\t{{.Names}}'])
+    names = dict(line.split('\t', 1) for line in rows.splitlines() if line.strip())
+    result = []
+    preferred = docker.preferred_container(image, host_root, container_root)
+    for record in docker.inspect_records(list(names)) if names else []:
+        try:
+            docker.select_container([{**record, 'Running': True}], image, host_root, container_root)
+        except docker.NoMatchingContainerError:
+            continue
+        result.append({'id': record['Id'], 'name': names.get(record['Id'], record['Id']),
+                       'running': record['Running'], 'selected': record['Id'] == preferred})
+    return result
+
+
+def selected_container(identifier, image, host_root, container_root, auto_start=False, restart=False):
+    """Validate the pinned container before using or explicitly restarting it."""
+    records = docker.inspect_records([identifier])
+    selected = docker.select_container([{**r, 'Running': True} for r in records],
+                                       image, host_root, container_root)
+    if restart:
+        docker.docker_output(['restart', '--time', '5', selected])
+    elif not records[0]['Running']:
+        if not auto_start:
+            raise docker.LauncherError('Selected container is stopped; enable auto-start or choose another')
+        docker.docker_output(['start', selected])
+    # Reinspect instead of rediscovering: other duplicate containers may remain.
+    return docker.select_container(docker.inspect_records([selected]), image, host_root, container_root)
+
+
+def ensure_container(image, host_root, container_root, auto_start=False, environment=()):
     """Reuse a match; optionally create/restart only our deterministic container."""
     try:
         return docker.discover(image, host_root, container_root)
@@ -69,7 +122,7 @@ def ensure_container(image, host_root, container_root, auto_start=False):
         operation = ['start', name]
     else:
         print(f'Starting build container: {name}', flush=True)
-        operation = start_command(name, image, host_root, container_root)
+        operation = start_command(name, image, host_root, container_root, environment)
     startup_error = None
     try:
         docker.docker_output(operation)
@@ -96,19 +149,57 @@ def main(argv=None):
     parser.add_argument('--host-root', required=True, type=Path)
     parser.add_argument('--container-root', required=True)
     parser.add_argument('--directory', default='.')
-    parser.add_argument('--command', required=True)
+    parser.add_argument('--command')
+    parser.add_argument('--container', help='validated container ID to reuse, including rebuilds')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--list-containers', action='store_true', help='list matching metadata as JSON')
+    modes.add_argument('--remember-container', action='store_true', help='save validated shared build/Eglot selection; no build')
+    modes.add_argument('--restart-container', action='store_true', help='restart selected container once; no build')
     parser.add_argument('--print-command', action='store_true')
-    parser.add_argument('--auto-start', action='store_true',
-                        help='start a background container only when no running image/mount match exists')
+    startup = parser.add_mutually_exclusive_group()
+    startup.add_argument('--auto-start', action='store_true', default=True,
+                         help='start a background container if no match exists (default)')
+    startup.add_argument('--no-auto-start', action='store_false', dest='auto_start',
+                         help='require an already-running matching container')
+    parser.add_argument('--env-map', action='append', default=[], metavar='TARGET=SOURCE',
+                        help='forward a named host environment variable; repeat for fallback sources')
     args = parser.parse_args(argv)
     root = args.host_root.expanduser().resolve()
     if not root.is_dir():
         parser.error('--host-root must be an existing directory')
+    mount = posixpath.normpath(args.container_root)
+    if not mount.startswith('/'):
+        parser.error('--container-root must be absolute')
+    if args.list_containers:
+        print(json.dumps(matching_containers(args.image, root, mount)))
+        return
+    if args.remember_container:
+        if not args.container or args.print_command:
+            parser.error('--remember-container requires --container and cannot preview')
+        identifier = selected_container(args.container, args.image, root, mount)
+        docker.remember_container(identifier, args.image, root, mount)
+        print(json.dumps({'id': identifier}))
+        return
+    if args.restart_container:
+        if not args.container or args.print_command:
+            parser.error('--restart-container requires --container and cannot preview')
+        identifier = selected_container(args.container, args.image, root, mount, restart=True)
+        print(json.dumps({'id': identifier}))
+        return
+    if not args.command:
+        parser.error('--command is required for builds')
     # Validate before discovery, then select by exact image + checkout bind mount.
     command('', args.container_root, args.directory, args.command)
-    container = ensure_container(args.image, root, posixpath.normpath(args.container_root),
-                                 auto_start=args.auto_start and not args.print_command)
-    execute = command(container, args.container_root, args.directory, args.command)
+    forwarded = forwarded_environment(args.env_map)
+    os.environ.update(forwarded)
+    if args.container:
+        container = selected_container(args.container, args.image, root, mount,
+                                       auto_start=args.auto_start and not args.print_command)
+    else:
+        container = ensure_container(args.image, root, mount,
+                                     auto_start=args.auto_start and not args.print_command,
+                                     environment=tuple(forwarded))
+    execute = command(container, args.container_root, args.directory, args.command, forwarded)
     if args.print_command:
         print(shlex.join(execute))
         return
