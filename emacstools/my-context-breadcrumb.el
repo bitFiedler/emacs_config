@@ -15,6 +15,9 @@
 (require 'nerd-icons nil t)
 
 (defvar my/context-breadcrumb--icons)
+(defvar helm-map)
+(defvar helm-follow-mode-persistent)
+(defvar helm-full-frame)
 
 (declare-function helm "helm" (&rest args))
 (declare-function helm-make-source "helm-source" (name class &rest args))
@@ -65,6 +68,12 @@ in tooltips, the section picker and Helm."
 (defcustom my/context-breadcrumb-icons t
   "Use Nerd Font Codicons, including the VS Code symbol icons."
   :type 'boolean :set #'my/context-breadcrumb--set-option)
+(defcustom my/context-breadcrumb-helm-follow t
+  "Follow the highlighted breadcrumb while its Helm picker stays open.
+C-c f toggles following for that picker session.  RET accepts a target;
+C-g restores the original point and scroll position.  The session toggle
+does not change this default for the next invocation."
+  :type 'boolean)
 (defcustom my/context-breadcrumb-show-file t
   "Show the file name as the first breadcrumb section.
 When nil, the bar and section picker start with the enclosing syntax scope."
@@ -692,12 +701,13 @@ Use the actual branch containing point, not a sibling's condition."
                  :short "file" :start (point-min) :end (point-max)) entries)
         entries))))
 
-(defun my/context-breadcrumb--jump (entry &optional buffer window)
+(defun my/context-breadcrumb--jump (entry &optional buffer window preview)
+  "Visit ENTRY in BUFFER/WINDOW; PREVIEW skips adding xref history."
   (setq window (my/context-breadcrumb--source-window window))
   (when (buffer-live-p (or buffer (current-buffer)))
     (when (window-live-p window) (select-window window))
     (unless (eq (current-buffer) (or buffer (current-buffer))) (switch-to-buffer buffer))
-    (xref-push-marker-stack)
+    (unless preview (xref-push-marker-stack))
     (goto-char (my/context-breadcrumb--entry-start entry))
     (when (derived-mode-p 'org-mode) (org-fold-show-context))
     (dolist (overlay (overlays-at (point)))
@@ -725,56 +735,110 @@ Use the actual branch containing point, not a sibling's condition."
 
 (defun my/context-breadcrumb-helm ()
   "Navigate the full current breadcrumb path using Helm.
-Select with RET; C-g cancels without jumping.  Return with C-c . b.
+Follow selection by default; C-c f toggles following for this session.
+RET accepts; C-g restores the entry point and scrolling.  Return from an
+accepted jump with C-c . b.  Previews never add xref history entries.
 Helm is loaded on demand and is not required for the ordinary picker."
   (interactive)
   (unless (and (require 'helm nil t) (require 'helm-source nil t))
     (user-error "Helm is unavailable; use C-c . j for the ordinary picker"))
-  (let ((entries (my/context-breadcrumb-entries))
-        (buffer (current-buffer))
-        (window (selected-window)))
+  (let* ((entries (my/context-breadcrumb-entries))
+         (buffer (current-buffer))
+         (window (selected-window))
+         (origin (copy-marker (point)))
+         (start (copy-marker (window-start window)))
+         (hscroll (window-hscroll window))
+         (vscroll (window-vscroll window t))
+         ;; The configured default, not Helm's saved follow-source list,
+         ;; owns the initial state of each new breadcrumb session.
+         (helm-follow-mode-persistent nil)
+         (helm-full-frame nil)
+         accepted active candidates)
     (unless entries (user-error "No syntax context at point"))
-    (let* ((candidates
-            (cl-loop for entry in entries for index from 1
-                     for target = (copy-my/context-breadcrumb--entry entry)
-                     for kind = (my/context-breadcrumb--entry-kind entry)
-                     for icon = (when (and my/context-breadcrumb-icons
-                                           (fboundp 'nerd-icons-codicon))
-                                  (if (eq kind 'file)
-                                      (my/context-breadcrumb--file-icon 'shadow)
-                                    (nerd-icons-codicon
-                                     (alist-get kind my/context-breadcrumb--icons))))
-                     do (setf (my/context-breadcrumb--entry-start target)
-                              (copy-marker (my/context-breadcrumb--entry-start entry)))
-                     collect
-                     (cons (format "%d %s%s%s  [%s · line %d]%s"
-                                   index (make-string (* 2 (1- index)) ?\s)
-                                   (if (stringp icon) (concat icon " ") "")
-                                   (my/context-breadcrumb--entry-label entry) kind
-                                   (line-number-at-pos (my/context-breadcrumb--entry-start entry))
-                                   (if (my/context-breadcrumb--hint-visible-p entry window)
-                                       (concat "  "
-                                               (if (and my/context-breadcrumb-icons
-                                                        (fboundp 'nerd-icons-codicon))
-                                                   (nerd-icons-codicon "nf-cod-type_hierarchy_sub"
-                                                                       :face 'shadow)
-                                                 "↳")
-                                               " " (my/context-breadcrumb--entry-hint-label entry))
-                                     ""))
-                           target)))
-           (source
-            (helm-make-source
-             "Breadcrumb context (outermost → innermost)" 'helm-source-sync
-             :candidates candidates
-             :persistent-action #'ignore
-             :persistent-help "RET jumps; C-g cancels"
-             :action (list (cons "Jump to section"
-                                 (lambda (entry)
-                                   (unless (buffer-live-p buffer)
-                                     (user-error "Breadcrumb source buffer was closed"))
-                                   (my/context-breadcrumb--jump entry buffer window)))))))
-      (helm :sources (list source) :buffer "*Helm Breadcrumbs*"
-            :prompt "Breadcrumb: "))))
+    (cl-labels
+     ((restore-origin
+        ()
+        (when (and (buffer-live-p buffer) (marker-position origin))
+          (with-current-buffer buffer (goto-char origin))
+          (when (window-live-p window)
+            (set-window-buffer window buffer)
+            (select-window window)
+            (goto-char origin)
+            (set-window-start window start t)
+            (set-window-hscroll window hscroll)
+            (set-window-vscroll window vscroll t))))
+      (preview
+        (entry)
+        (when (and active (buffer-live-p buffer)
+                   (marker-position (my/context-breadcrumb--entry-start entry)))
+          (when-let* ((target-window
+                       (or (and (window-live-p window)
+                                (eq (window-buffer window) buffer) window)
+                           (get-buffer-window buffer))))
+            (with-selected-window target-window
+              (my/context-breadcrumb--jump entry buffer target-window t)))))
+      (accept
+        (entry)
+        (unless (and active (buffer-live-p buffer))
+          (user-error "Breadcrumb source buffer was closed"))
+        ;; Xref must return to the pre-Helm point, not the last preview.
+        (restore-origin)
+        (my/context-breadcrumb--jump entry buffer window)
+        (setq accepted t)))
+     (unwind-protect
+         (progn
+           (setq active t
+                 candidates
+                 (cl-loop for entry in entries for index from 1
+                          for target = (copy-my/context-breadcrumb--entry entry)
+                          for kind = (my/context-breadcrumb--entry-kind entry)
+                          for icon = (when (and my/context-breadcrumb-icons
+                                                (fboundp 'nerd-icons-codicon))
+                                       (if (eq kind 'file)
+                                           (my/context-breadcrumb--file-icon 'shadow)
+                                         (nerd-icons-codicon
+                                          (alist-get kind my/context-breadcrumb--icons))))
+                          do (setf (my/context-breadcrumb--entry-start target)
+                                   (copy-marker (my/context-breadcrumb--entry-start entry)))
+                          collect
+                          (cons (format "%d %s%s%s  [%s · line %d]%s"
+                                        index (make-string (* 2 (1- index)) ?\s)
+                                        (if (stringp icon) (concat icon " ") "")
+                                        (my/context-breadcrumb--entry-label entry) kind
+                                        (line-number-at-pos (my/context-breadcrumb--entry-start entry))
+                                        (if (my/context-breadcrumb--hint-visible-p entry window)
+                                            (concat "  "
+                                                    (if (and my/context-breadcrumb-icons
+                                                             (fboundp 'nerd-icons-codicon))
+                                                        (nerd-icons-codicon "nf-cod-type_hierarchy_sub"
+                                                                            :face 'shadow)
+                                                      "↳")
+                                                    " " (my/context-breadcrumb--entry-hint-label entry))
+                                          ""))
+                                target)))
+           (let* ((keymap (make-sparse-keymap))
+                  (_ (set-keymap-parent keymap helm-map))
+                  (_ (define-key keymap (kbd "C-c f")
+                                 '("Follow selection on/off" . helm-follow-mode)))
+                  (source
+                   (helm-make-source
+                    "Breadcrumb context (outermost → innermost)" 'helm-source-sync
+                    :candidates candidates
+                    :keymap keymap
+                    :follow (if my/context-breadcrumb-helm-follow 1 -1)
+                    :follow-delay 0.1
+                    :persistent-action (cons #'preview 'never-split)
+                    :persistent-help "C-c f: follow on/off; RET: accept; C-g: return"
+                    :action (list (cons "Jump to section"
+                                        #'accept)))))
+             (helm :sources (list source) :buffer "*Helm Breadcrumbs*"
+                   :resume 'noresume :prompt "Breadcrumb: ")))
+       (setq active nil)
+       (unless accepted (restore-origin))
+       (set-marker origin nil)
+       (set-marker start nil)
+       (dolist (candidate candidates)
+         (set-marker (my/context-breadcrumb--entry-start (cdr candidate)) nil))))))
 
 (defun my/context-breadcrumb-parent ()
   "Jump to the nearest enclosing section header before point."
