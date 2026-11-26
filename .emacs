@@ -1699,6 +1699,9 @@ Stop at the next timestamped record even if the closing quote is missing."
   (setq interprogram-cut-function 'wl-copy)
   (setq interprogram-paste-function 'wl-paste))
 
+;; Invalid raw log bytes must not become invalid UTF-8 on the system clipboard.
+(load-file "~/emacstools/my-clipboard-export.el")
+
 (setq-default tab-width 4)
 (setq-default standard-indent 4)
 

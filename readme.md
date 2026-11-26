@@ -365,6 +365,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `assets/nerd-symbols.woff2` | Portable Nerd Font symbols embedded in preview and exported HTML |
 | `my-yaml-ts-font-lock.el` | Loaded by main init; prevents whole YAML scalar/script blocks turning string-colored |
 | `my-wayland-clipboard.el` | Loaded conditionally for graphical Wayland with `wl-paste`; fresh clipboard reads |
+| `my-clipboard-export.el` | Wraps the configured clipboard writer; replaces undecodable raw bytes only in external clipboard text |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
 | `my-eglot-xref-keys.el` | Eglot-managed buffers use Xref definition/back/reference keys ahead of competing tag modes |
 | `emacs-libvterm/` | Added to `load-path`; local vterm Lisp and native module |
@@ -977,6 +978,8 @@ An octal display such as `\342` describes an underlying byte (0xE2), often part 
 The main init enables the clipboard and disables primary selection and automatic active-region export: `select-enable-clipboard t`, `select-enable-primary nil`, `select-active-regions nil`. Selecting text with the mouse therefore does **not** automatically publish it as the clipboard contents. Use an explicit copy command (`M-w` in ordinary Emacs buffers, or `M-x kill-ring-save` while a region remains active).
 
 Graphical Emacs uses native GUI cutting. Under Wayland with `wl-paste` available, `my-wayland-clipboard.el` reads the current clipboard directly, avoiding the stale PGTK cache. Its timeout is 3 seconds. It preserves Unicode/trailing newlines, normalizes CRLF to LF and preserves standalone CR. Timeouts, unavailable clipboard text and empty text raise an error instead of silently reusing an old item. A timeout is shown in the minibuffer and can be reviewed in `*Messages*`. It compares the new text against the actual current kill-ring yank item.
+
+After either clipboard setup path, `my-clipboard-export.el` wraps the selected external writer. It replaces undecodable raw bytes with `�` only in outgoing clipboard text and reports the count, preserving the buffer and original kill-ring entry. This prevents invalid UTF-8 from being handed to external applications when copying mixed-encoding serial logs. Valid Unicode is preserved. See [clipboard export](docs/clipboard-export.md).
 
 Terminal Emacs outside Zellij has a separate older Wayland fallback in the init: `wl-copy` runs with `-f -n`, and `wl-paste` is read through a shell command. It uses a live `wl-copy` owner-process check and strips CR in its shell path. That terminal branch is not the same implementation as the strict 3-second graphical helper. The terminal fallback is enabled only when `WAYLAND_DISPLAY` is set, the frame is nongraphical, Zellij is absent, and **both** `wl-copy` and `wl-paste` are found on Emacs's executable path. If either executable is missing, this branch leaves the existing clipboard handlers unchanged. This capability check is shared across devices: mp-linux uses it when available; other devices skip it automatically without requiring hostname-specific rules. The graphical route needs only `wl-paste` for its custom reader because copying uses Emacs's native GUI backend. These checks run at initialization; installing the tools later requires restarting Emacs or reevaluating the relevant clipboard block.
 
@@ -2854,3 +2857,10 @@ Direct commands are `M-x org-md-export-to-markdown` and `M-x org-md-export-as-ma
 
 
 Org Markdown troubleshooting: `Unable to resolve link: ":space:"` can mean a shell regex such as `[[:space:]]` is being parsed outside a valid source block. Check for malformed closing markers such as `#+end_src>` and replace them with `#+end_src`. Valid source blocks preserve the regex unchanged. The global broken-link policy remains strict; setting it to `t` would skip unresolved text. For genuine broken links in a draft, `#+OPTIONS: broken-links:mark` records visible markers. See [export troubleshooting](docs/org-markdown-export.md#unable-to-resolve-link-space-and-shell-examples).
+
+
+## Clipboard export of damaged UTF-8 log text
+
+A log can contain raw bytes that are not valid UTF-8, even when the syslog display hides terminal controls. `my-clipboard-export.el` exports Unicode text through the existing GUI/Wayland backend, replacing undecodable bytes with visible `�` markers and reporting their count in `*Messages*`. The file, buffer and original kill-ring entry are unchanged; this does not strip valid control characters or reconstruct missing log data. Configure `my/clipboard-invalid-byte-replacement` to choose another marker (or an empty string to omit invalid bytes).
+
+Apply with `M-: (load-file "~/emacstools/my-clipboard-export.el")`, then mark and copy the original lines with `M-w` again before pasting. Reloading wraps the current writer once; after changing backends run `M-x my/clipboard-export-enable`. Four isolated tests cover valid Unicode, raw-byte replacement, clipboard delegation, preserving original text/kill-ring data and repeated setup. The reported three-line sample contains three invalid raw bytes; its prepared clipboard text is valid Unicode. A live Windows-browser paste could not be tested from this environment. See [clipboard export and troubleshooting](docs/clipboard-export.md).

@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "61ef14f7b6d2aed795c88bcb73e05464f24395ee205b04f81ecab32d38a04f55",
-    "export_sha256": "61ef14f7b6d2aed795c88bcb73e05464f24395ee205b04f81ecab32d38a04f55"
+    "source_sha256": "859164e363d6cca665167d4d8deee095cb798ce51721401045da82eb2d88a451",
+    "export_sha256": "859164e363d6cca665167d4d8deee095cb798ce51721401045da82eb2d88a451"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -314,8 +314,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "69a1aa065bcb9fc7f59a57c5a19f57d522178e3c1c636d9aa0db47e57abd4d70",
-    "export_sha256": "69a1aa065bcb9fc7f59a57c5a19f57d522178e3c1c636d9aa0db47e57abd4d70"
+    "source_sha256": "25f81c718d145961ceb581d85668ec6e6a8bf86e72ddcb27248ee580f3536b56",
+    "export_sha256": "25f81c718d145961ceb581d85668ec6e6a8bf86e72ddcb27248ee580f3536b56"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -358,5 +358,17 @@
     "destination": "emacstools/my-eglot-xref-keys-tests.el",
     "source_sha256": "dc8e4f3ff123c01ee5b7ef4852fc3c17042972e642a94e4a71460d5b6c62ec3c",
     "export_sha256": "dc8e4f3ff123c01ee5b7ef4852fc3c17042972e642a94e4a71460d5b6c62ec3c"
+  },
+  {
+    "source": "emacstools/my-clipboard-export.el",
+    "destination": "emacstools/my-clipboard-export.el",
+    "source_sha256": "c161392c93ea97da3aef8b5c113481deb8e368f253ec6933f97860da156d1346",
+    "export_sha256": "c161392c93ea97da3aef8b5c113481deb8e368f253ec6933f97860da156d1346"
+  },
+  {
+    "source": "emacstools/my-clipboard-export-tests.el",
+    "destination": "emacstools/my-clipboard-export-tests.el",
+    "source_sha256": "b3a5c3179ac62be2830a24351e2c4158a3b21e259a3b84ab064ba769837478f2",
+    "export_sha256": "b3a5c3179ac62be2830a24351e2c4158a3b21e259a3b84ab064ba769837478f2"
   }
 ]
