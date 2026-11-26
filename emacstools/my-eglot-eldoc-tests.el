@@ -112,4 +112,31 @@
   (should (= 1 (cl-count #'my/eglot-eldoc--apply eglot-managed-mode-hook)))
   (should (advice-member-p #'my/eglot-eldoc--hover 'eglot-hover-eldoc-function)))
 
+(ert-deftest my/eglot-eldoc-summary-faces-and-no-hooks ()
+  (let* ((called nil)
+         (c-mode-hook (list (lambda () (setq called t))))
+         (text (my/eglot-eldoc--fontify "variable const unsigned short *cmd" 'c-ts-mode)))
+    (should (equal text "variable const unsigned short *cmd"))
+    (should (eq (get-text-property 0 'face text) 'my/eglot-eldoc-kind))
+    (should (get-text-property (string-match "const" text) 'face text))
+    (should-not called)))
+
+(ert-deftest my/eglot-eldoc-faces-can-be-disabled ()
+  (let ((my/eglot-eldoc-syntax-highlighting nil)
+        (my/eglot-eldoc-color-kind nil))
+    (should-not (text-properties-at 0 (my/eglot-eldoc--fontify "variable int x" 'c-mode)))
+    (should-not (text-properties-at 9 (my/eglot-eldoc--fontify "variable int x" 'c-mode)))))
+
+(ert-deftest my/eglot-eldoc-async-captures-source-language ()
+  (let (pending result)
+    (with-temp-buffer
+      (setq major-mode 'c++-ts-mode)
+      (my/eglot-eldoc--hover
+       (lambda (cb) (setq pending cb))
+       (lambda (_doc &rest metadata) (setq result (plist-get metadata :echo)))))
+    (with-temp-buffer
+      (funcall pending "variable cmd\nType: `unsigned short`"))
+    (should (equal result "variable unsigned short cmd"))
+    (should (get-text-property (string-match "unsigned" result) 'face result))))
+
 (ert-run-tests-batch-and-exit)

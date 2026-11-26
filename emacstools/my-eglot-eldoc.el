@@ -26,6 +26,53 @@ available with `eldoc-doc-buffer'.  Reapply with `my/eglot-eldoc-install'."
 comments.  `full' uses the entire hover within the configured line limit."
   :type '(choice (const summary) (const full)) :group 'my/eglot-eldoc)
 
+(defcustom my/eglot-eldoc-syntax-highlighting t
+  "Fontify code in compact echo summaries using the source language."
+  :type 'boolean :group 'my/eglot-eldoc)
+
+(defcustom my/eglot-eldoc-color-kind t
+  "Use `my/eglot-eldoc-kind' for the summary's kind label."
+  :type 'boolean :group 'my/eglot-eldoc)
+
+(defface my/eglot-eldoc-kind
+  '((t (:foreground "#ff6c6b")))
+  "Face for function, variable, macro and other echo-summary labels."
+  :group 'my/eglot-eldoc)
+
+(defun my/eglot-eldoc--fontify (summary mode)
+  "Fontify SUMMARY for source MODE without running user mode hooks.
+Tree-sitter modes use their classic counterparts so no grammar is required.
+Unrecognized modes keep plain code; the kind label can still be colored."
+  (when (stringp summary)
+    (let* ((end (string-match " " summary))
+           (kind (and end (substring summary 0 end)))
+           (code (and end (substring summary (1+ end))))
+           (mode (cdr (assq mode '((c-ts-mode . c-mode)
+                                  (c++-ts-mode . c++-mode)
+                                  (c-mode . c-mode) (c++-mode . c++-mode)
+                                  (python-ts-mode . python-mode)
+                                  (python-mode . python-mode)
+                                  (emacs-lisp-mode . emacs-lisp-mode)
+                                  (sh-mode . sh-mode) (bash-ts-mode . sh-mode))))))
+      (if (not (member kind '("function" "method" "variable" "field" "parameter" "macro")))
+          summary
+        (when (and my/eglot-eldoc-syntax-highlighting mode)
+          (setq code
+                (condition-case nil
+                    (with-temp-buffer
+                      ;; Keep preprocessing context for macro names/arguments.
+                      (when (equal kind "macro") (insert "#define "))
+                      (let ((start (point)))
+                        (insert code)
+                        (delay-mode-hooks (funcall mode))
+                        (font-lock-ensure)
+                        (buffer-substring start (point-max))))
+                  (error code))))
+        (concat (if my/eglot-eldoc-color-kind
+                    (propertize kind 'face 'my/eglot-eldoc-kind)
+                  kind)
+                " " code)))))
+
 (defvar-local my/eglot-eldoc--saved nil)
 
 (defun my/eglot-eldoc--apply ()
@@ -87,14 +134,17 @@ Keep the full document, text properties, other callback metadata and
 Eglot's asynchronous request/cancellation behavior unchanged."
   (if (not my/eglot-eldoc-multiline)
       (apply original callback args)
-    (apply original
+    (let ((source-mode major-mode))
+      (apply original
            (lambda (documentation &rest metadata)
              ;; Supply a compact echo string while keeping full documentation.
              (apply callback documentation
                     (plist-put metadata :echo
                                (and (eq my/eglot-eldoc-echo-style 'summary)
-                                    (my/eglot-eldoc--summary documentation)))))
-           args)))
+                                    (my/eglot-eldoc--fontify
+                                     (my/eglot-eldoc--summary documentation)
+                                     source-mode)))))
+           args))))
 
 (defun my/eglot-eldoc-install ()
   "Install multiline Eglot documentation without connecting any server."

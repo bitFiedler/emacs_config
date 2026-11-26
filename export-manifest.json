@@ -398,13 +398,13 @@
   {
     "source": "emacstools/my-eglot-eldoc.el",
     "destination": "emacstools/my-eglot-eldoc.el",
-    "source_sha256": "e7102b6d5753998b0ed9d69592494cd254d75da0cf512d18a07827d71c8b1ac0",
-    "export_sha256": "e7102b6d5753998b0ed9d69592494cd254d75da0cf512d18a07827d71c8b1ac0"
+    "source_sha256": "5cca9c22bd7057784ce1086e213e2d8539e92cbc28bbeb03ee7826a801bc3154",
+    "export_sha256": "5cca9c22bd7057784ce1086e213e2d8539e92cbc28bbeb03ee7826a801bc3154"
   },
   {
     "source": "emacstools/my-eglot-eldoc-tests.el",
     "destination": "emacstools/my-eglot-eldoc-tests.el",
-    "source_sha256": "41c13448db5eae5dbe1bfba362dc709823aca22a7a415c72a85a2ad7b583de88",
-    "export_sha256": "41c13448db5eae5dbe1bfba362dc709823aca22a7a415c72a85a2ad7b583de88"
+    "source_sha256": "87673285ba6c9d3a144f51ee8d07e538b7e0965513b014c8b80938858a38f5b4",
+    "export_sha256": "87673285ba6c9d3a144f51ee8d07e538b7e0965513b014c8b80938858a38f5b4"
   }
 ]
