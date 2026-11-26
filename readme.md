@@ -369,6 +369,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-clipboard-export.el` | Wraps the configured clipboard writer; replaces undecodable raw bytes only in external clipboard text |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
 | `my-eglot-modeline.el` | Dedicated Doom Nerd Font rocket (standard mode-line fallback); normal, orange warning and red error status |
+| `my-eglot-eldoc.el` | Full Eglot hover in a configurable multiline echo area; three lines by default |
 | `my-eglot-xref-keys.el` | Eglot-managed buffers use Xref definition/back/reference keys ahead of competing tag modes |
 | `emacs-libvterm/` | Added to `load-path`; local vterm Lisp and native module |
 | `ws-butler/` | Local load path for whitespace-on-save handling |
@@ -991,6 +992,32 @@ The Eglot declaration runs `eglot-ensure` from C/C++ classic and TS, Python clas
 | C/C++ classic/TS | `clangd-20 -j=16 --background-index --clang-tidy=false --header-insertion=never` |
 | Python classic/TS | `npx pyright-langserver --stdio` |
 | Sh/Bash TS | `npx bash-language-server start` |
+
+### Multiline Eglot documentation in the echo area
+
+`my-eglot-eldoc.el` shows server hover documentation in the echo area with **up to three screen lines** by default, rather than only a heading such as `variable port_ini_state`. Eglot normally supplies an `:echo` cutoff at the first newline. The module wraps only the hover callback to remove that cutoff, preserving the full document, syntax text properties, metadata and asynchronous behavior. It does not modify or invent server type information. A valid compilation database/headers remain necessary for clangd to provide accurate types.
+
+The line limit is buffer-local to Eglot-managed buffers and also respects Emacs’s `max-mini-window-height`. On disconnect or when disabled and reapplied, the previous local/default setting is restored, preserving subsequent unrelated user edits. Other ElDoc providers, function signature callbacks and mouse popups are unchanged. Use `M-x eldoc-doc-buffer` for complete documentation beyond the echo-area limit.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `my/eglot-eldoc-multiline` | `t` | Use full hover content in the echo area |
+| `my/eglot-eldoc-max-lines` | `3` | Maximum screen lines; choose a positive integer |
+
+Use `M-x customize-group RET my/eglot-eldoc`, then `M-x my/eglot-eldoc-install` to apply option changes. For example:
+
+```elisp
+(setq my/eglot-eldoc-max-lines 5)
+(my/eglot-eldoc-install)
+```
+
+The main Eglot configuration loads the module automatically. Reload in an existing session with:
+
+```elisp
+(load-file "~/emacstools/my-eglot-eldoc.el")
+```
+
+Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. Validation: seven isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify full echo content, metadata/properties, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
 
 The external executables/packages must be available in Emacs's environment. These are configured invocations, not evidence that the servers are currently running. `eglot-booster-mode` is enabled through its Quelpa package. Eglot event-buffer configuration requests size 0 and full format. The Python module also sets unnecessary/deprecated diagnostic-tag faces to inherit default.
 
