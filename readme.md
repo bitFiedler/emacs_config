@@ -1091,7 +1091,7 @@ These are the **52 active `use-package` declarations** read from the main init a
 | `ascii-table` | Local decimal/octal/hexadecimal ASCII reference | `emacstools/c_mode_config.el` |
 | `org-superstar` | Org bullets and Org Tempo loading | `emacstools/org_config.el` |
 
-Magit log configuration requests `--graph --decorate --color` and disables the color-age limit. Ellama is configured with auto-scroll, `C-c e`, an Org Ctrl+C/Ctrl+C hook and a global context header-line mode. The latter shares header-line space with the breadcrumb; the presence of both settings does not imply that their formats can never interact. No API credentials or commented credential examples are reproduced here.
+Magit logs default to `--graph --color --decorate --topo-order -n256` through `my-magit-log.el`, using Magit’s mode properties. Branch lanes are colored, refs are shown, and topology keeps branch history together. The graph-color commit-count limit is disabled; 256 commits are loaded initially. Ellama is configured with auto-scroll, `C-c e`, an Org Ctrl+C/Ctrl+C hook and a global context header-line mode. The latter shares header-line space with the breadcrumb; the presence of both settings does not imply that their formats can never interact. No API credentials or commented credential examples are reproduced here.
 
 Packages selected in Customize but without an active declaration/call in the reviewed startup chain include historical entries such as `breadcrumb` and `undo-tree`. The personal `my-context-breadcrumb` is a separate implementation; a package selection list is not an activation list.
 
@@ -1426,7 +1426,7 @@ The large breadcrumb/Markdown internals and local vendor-library internals are n
 (setq font-lock-maximum-decoration t)
 (setq font-lock-support-mode 'jit-lock-mode)
 (setq magit-log-color-graph-limit nil)
-(setq magit-log-arguments '("--graph" "--decorate" "--color"))
+(load-file "~/emacstools/my-magit-log.el")
 (setopt ellama-auto-scroll t)
 (setq treesit-language-source-alist '((c "https://github.com/tree-sitter/tree-sitter-c" "v0.23.6") (cpp "https://github.com/tree-sitter/tree-sitter-cpp" "v0.23.4") (python "https://github.com/tree-sitter/tree-sitter-python" "v0.23.6") (bash "https://github.com/tree-sitter/tree-sitter-bash" "v0.23.3") (cmake "https://github.com/uyha/tree-sitter-cmake" "v0.7.4") (json "https://github.com/tree-sitter/tree-sitter-json" "v0.24.8") (rust "https://github.com/tree-sitter/tree-sitter-rust" "v0.23.3")))
 (setq treesit-font-lock-level 4)
@@ -2683,3 +2683,79 @@ all that preceding source context. Compare `clangd --check=/path/to/file.c
 completion/navigation work in one buffer but fail in the other. Sharing necessary
 declarations through headers is the durable source-level solution; changing
 containers or restarting Eglot does not supply those declarations.
+
+### Colored Magit log graphs
+
+`emacstools/my-magit-log.el` applies colored graphs, ref labels and topological
+ordering by default. The old `setq magit-log-arguments` had no effect in the
+installed Magit version: `magit-log-arguments` is a function, and defaults are
+read from the `magit-log-mode` properties. The initial limit stays at 256 commits;
+Magit's normal controls can load more. Special searches that disable graphs
+remain supported, and log menu toggles continue to work after applying defaults.
+
+Reload with `M-: (load-file "~/emacstools/my-magit-log.el")`. Open a log with
+`M-x magit-log-current` or `l l` in Magit; press `g` in existing log buffers to
+redraw them. `M-x my/magit-log-apply-defaults` reapplies the shared defaults.
+No Git repository/global configuration or additional packages are changed.
+
+The right log margin shows the author and an absolute timestamp
+(`YYYY-MM-DD HH:MM:SS`) in the local time zone, using the commit's author date.
+Reloading `my-magit-log.el` also refreshes margins in existing log buffers.
+
+### Bright graph palette and Nerd Font nodes
+
+The default graph style is now `nerd`: commit nodes use **nf-cod-git_commit**
+(U+EAFC, ``) in Symbols Nerd Font Mono; connectors use `│`, `╱`, `╲` and `─`.
+On graphical displays without that font, the node falls back to `●`. Terminal
+Emacs needs its terminal font to provide Nerd symbols. Set
+`my/magit-log-graph-style` to `unicode` for a plain `●` node, or `ascii` for the
+original Git characters. The display property preserves the original graph
+text, commit sections, copying and navigation.
+
+`my/magit-log-graph-colors` selects six distinct bright hues: blue (`#7195FF`),
+green (`#86E05A`), yellow (`#FFE34D`), magenta (`#F176E5`), cyan (`#4DE0E0`)
+and red (`#FF7070`). Gray and dark blue are excluded from the default palette. Set it to nil
+to use Git's own palette. Colors are passed through a command-scoped
+[`log.graphColors`](https://git-scm.com/docs/git-config#Documentation/git-config.txt-loggraphColors)
+override for Magit logs, with bold lanes; no global ANSI faces or Git config
+files are changed. Available terminal colors depend on terminal capabilities.
+
+Reload with `M-: (load-file "~/emacstools/my-magit-log.el")`. Existing logs
+refresh with the new graph and retain their author/date/time margins. Customize
+with `M-x customize-group RET my/magit-log RET` and reload after changing options.
+This module uses the installed Magit graph washer; recheck after major upgrades.
+
+Six isolated checks cover closing-edge and connected node/lane colors, original-text preservation, palette scoping, a real
+four-commit merge graph, commit lookup at point and timestamp margins:
+`emacs -Q --batch -l emacstools/my-magit-log-tests.el`. These validate rendering
+properties; exact graphical font appearance still depends on the installed font.
+
+Commit nodes take the color of their own graph lane. Git normally leaves its
+`*` marker uncolored. The renderer follows colored `|`, `/` and `\` edges from
+row to row, carries the lane color through consecutive commit nodes, and drops
+columns that no longer have an edge. Incoming connected lanes take priority;
+a backward edge pass handles nodes at the top of the displayed history. It does
+not search arbitrary nearby rows: that earlier heuristic could split one long
+branch into two colors or borrow a color from an unrelated branch. A graph with
+no colored connectors uses the first configured palette color. The Nerd Font
+replacement explicitly receives the lane foreground while retaining its font.
+The suite also covers a long node chain entered diagonally, merge topology, lane
+isolation, original text, timestamps and commit navigation. A read-only check
+of the 21 reported commits also confirmed one shared color matching the branch
+entry. Git can assign different palette colors in different history views;
+colors identify displayed lanes rather than permanent branch identities.
+
+Reloading `my-magit-log.el` upgrades either previous eight-color default to the
+six-color palette, including in an already-running Emacs session. Node and connector colors stay matched.
+
+Closing `/` edges now use the color of the branch entering the join, matching
+its source commit node. Git's raw graph can instead color the slash with the
+destination parent's color; retaining that after coloring nodes caused a visual
+mismatch. A final edge-color pass follows the source lane while preserving the
+continuing vertical parent's color. This is intentionally a display coloring
+change; graph characters, history and node/parent relationships remain intact.
+Six checks include the single-commit side-branch join that exposed this case.
+
+The default palette uses six hues instead of eight to avoid near-duplicate
+yellow/orange and pink/lavender pairs. Colors repeat when more than six lanes
+are needed; node/connector matching is retained.

@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "167bd080be8eb6fa3a0d809853c41c2d8cfe4cd195612bfa058486a901e6ee2a",
-    "export_sha256": "167bd080be8eb6fa3a0d809853c41c2d8cfe4cd195612bfa058486a901e6ee2a"
+    "source_sha256": "2da3a4c057c613c6058540f93a13151b6e0c2242ede6f3a699176b01614e5792",
+    "export_sha256": "2da3a4c057c613c6058540f93a13151b6e0c2242ede6f3a699176b01614e5792"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -298,5 +298,23 @@
     "destination": "tests/test_project_build.py",
     "source_sha256": "9113e79df8b82747deb76abc8f2119da47a29090fcc73a9e9b86f8aadb0a2a5c",
     "export_sha256": "9113e79df8b82747deb76abc8f2119da47a29090fcc73a9e9b86f8aadb0a2a5c"
+  },
+  {
+    "source": "emacstools/my-magit-log.el",
+    "destination": "emacstools/my-magit-log.el",
+    "source_sha256": "25ede0a3c3caaf12e6324bc7e47ec15e311c2558ab3ccd95fb0f9ed879492fca",
+    "export_sha256": "25ede0a3c3caaf12e6324bc7e47ec15e311c2558ab3ccd95fb0f9ed879492fca"
+  },
+  {
+    "source": "emacstools/my-magit-log-tests.el",
+    "destination": "emacstools/my-magit-log-tests.el",
+    "source_sha256": "f6c70c3e6eaabbd88e78c5af885bb97e21a70b2f014e1481d09fa1f164f77dc1",
+    "export_sha256": "f6c70c3e6eaabbd88e78c5af885bb97e21a70b2f014e1481d09fa1f164f77dc1"
+  },
+  {
+    "source": "readme.md",
+    "destination": "readme.md",
+    "source_sha256": "5f5d34f088f25295a785fae69d4a61ca4016dbbca043ae92bdfb85ec21f3ed5c",
+    "export_sha256": "5f5d34f088f25295a785fae69d4a61ca4016dbbca043ae92bdfb85ec21f3ed5c"
   }
 ]

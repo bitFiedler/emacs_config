@@ -1579,13 +1579,7 @@ Stop at the next timestamped record even if the closing quote is missing."
   :ensure t
   :commands (magit-status magit-dispatch)
   :config
-  ;; disable the limit entirely (always keep color)
-  (setq magit-log-color-graph-limit nil)
-  
-  ; Wait until the log module is loaded
-  (with-eval-after-load 'magit-log
-    (setq magit-log-arguments '("--graph" "--decorate" "--color")))
-  )
+  (load-file "~/emacstools/my-magit-log.el"))
 
 (use-package magit-gitflow
   :ensure t
