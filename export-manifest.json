@@ -314,8 +314,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "407d9207ff28b8c9afad43a7387f9fe2dff74358ad1492609895a868b79f409a",
-    "export_sha256": "407d9207ff28b8c9afad43a7387f9fe2dff74358ad1492609895a868b79f409a"
+    "source_sha256": "ce758aa42a9e1a0e599b98f6301056b48493f8a11c4ee205806b7e6826461015",
+    "export_sha256": "ce758aa42a9e1a0e599b98f6301056b48493f8a11c4ee205806b7e6826461015"
   },
   {
     "source": "emacstools/my-notes.el",

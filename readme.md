@@ -2869,3 +2869,5 @@ Apply with `M-: (load-file "~/emacstools/my-clipboard-export.el")`, then mark an
 ## Planned local-file-history feature — research only
 
 [local-file-history research and design](docs/local-file-history.md) compares the current backups/persistent undo with CLion Local History, `real-backup`, `backup-each-save` and Magit WIP. It proposes a local revision browser, independent zstd snapshots, Ediff by default with configurable comparison, and a staged path toward unsaved checkpoints and known rename/delete recovery. Commands and defaults in that document are proposals only. No implementation has been generated or enabled, and current backup/auto-save/undo settings are unchanged.
+
+The guide also lists planned Customize options for every policy and walks through revision selection, read-only previews, comparison with unsaved text, Ediff hunk recovery, whole-buffer restoration and deleted-file recovery. Proposed picker actions and bindings are not active yet.

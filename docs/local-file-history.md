@@ -115,6 +115,43 @@ wanted changes into the live buffer. Recovering a deleted file must offer its
 old path or another destination, checking for a newly existing file and normal
 overwrite conflicts. Never recreate a deleted file merely by browsing history.
 
+### Proposed browsing workflow
+
+These commands, actions and picker bindings describe the intended interface;
+they are not installed commands yet.
+
+1. In the file being edited, run `M-x local-file-history`. Show its revisions,
+   newest first, with date/time, saved/draft/manual event, optional label and
+   size. Moving through the list shows read-only snapshot contents on demand;
+   it does not change the source buffer or start Ediff repeatedly.
+2. Select a revision and press `RET` for **Compare with current buffer**. In
+   Helm, `TAB` should expose the action menu: compare with current buffer,
+   compare with disk, compare two revisions, view, restore, label/unlabel.
+   The built-in fallback must expose the same actions through its own menu.
+3. For the default two-buffer Ediff session, **A is the historical snapshot**
+   and **B is the current editable buffer**, including unsaved edits. Ediff
+   highlights changed sections side by side. In its control buffer, `n`/`p`
+   move between differences, `a` copies the selected difference from A into B,
+   and `q` quits. These are existing two-buffer Ediff bindings, verified in
+   the installed `ediff-util.el`; they are not new global shortcuts.
+4. Before the first Ediff copy into B, preserve a safety checkpoint of its
+   current contents. Integrating this protection with Ediff is required before
+   advertising selected-change restoration. Historical A remains read-only.
+   Quitting Ediff should restore the previous window layout; copied changes
+   stay in B, undoable and unsaved until `C-x C-s`.
+
+**Restore whole revision** is a separate explicit action, with a preview and
+confirmation of the chosen revision. It checkpoints current text and replaces
+the buffer as one undoable edit. Comparing or viewing alone never restores.
+**Compare two revisions** asks for a second revision and opens two read-only
+snapshots; it does not use or modify the working buffer. Custom comparison
+functions must preserve these read-only and checkpoint guarantees or offer
+view-only comparison when they cannot.
+
+For a deleted file, use `M-x local-file-history-project`, choose its known path,
+then a revision and **Recover file**. Offer the original or an alternate path.
+This works only for files already recorded; browsing does not recreate them.
+
 ## Capture model: saved files and drafts are different
 
 | Event | Proposed record |
@@ -235,8 +272,46 @@ These values are suggestions, not activated settings:
 | Remote/encrypted-buffer capture | Off initially. |
 | External monitoring | Enrolled files only, with best-effort notifications. |
 
-Active editing days must have a defined meaning per file, not depend on opening
-Emacs at weekends. A per-file or global capacity limit can shorten effective
+### Planned customization interface
+
+**All policies in the table are intended to be configurable.** The future
+interface should be `M-x customize-group RET local-file-history RET`, with
+settings also assignable in the init file. The names below are proposed API
+names, not variables that already exist. Changing a capture option should
+affect future captures; changing retention must offer a cleanup preview before
+any newly eligible history is deleted.
+
+| Proposed option | Type and starting value |
+| --- | --- |
+| `local-file-history-directory` | Directory; `~/.emacs.d/local-file-history/`. |
+| `local-file-history-max-file-size` | Bytes; 20 MiB, with an explicit unlimited choice. Applies to files and serialized drafts. |
+| `local-file-history-draft-checkpoints` | Boolean; enabled once draft serialization is implemented and verified. |
+| `local-file-history-idle-delay` | Seconds; 30. Unchanged payloads are always coalesced. |
+| `local-file-history-diff-function` | Comparison adapter; Ediff by default, ordinary Diff or a user function as alternatives. |
+| `local-file-history-picker` | `auto`, `helm` or `builtin`; `auto` prefers Helm when available. |
+| `local-file-history-zstd-program` | Executable path/name; `zstd`. |
+| `local-file-history-compression-level` | Valid zstd level; 3. |
+| `local-file-history-compression-checksum` | Boolean; enabled. Disabling the frame checksum must not disable payload-hash validation. |
+| `local-file-history-compression-workers` | Positive integer; 1 queued job worker. Compressor thread count is a separate implementation concern. |
+| `local-file-history-retention-days` | Positive integer; 30. |
+| `local-file-history-retention-basis` | `active-editing-days` or `calendar-days`; active editing days by default. |
+| `local-file-history-max-revisions` | Per-file unpinned revision limit; 200. |
+| `local-file-history-max-storage-bytes` | Compressed-object soft budget; 1 GiB. Report staging/database usage separately. |
+| `local-file-history-protect-labeled-revisions` | Boolean; enabled. Disabling protection requires a cleanup preview; removing a label must not itself delete content. |
+| `local-file-history-keep-newest` | Protected newest valid revisions per file; 2, with at least 1 required during ordinary pruning. |
+| `local-file-history-remote-capture` | Disabled initially; enabling must remain unavailable until a remote backend is implemented and tested. |
+| `local-file-history-encrypted-capture` | Disabled initially; a future supported policy must avoid silently storing decrypted plaintext. |
+| `local-file-history-external-monitoring` | `enrolled-files` or `off`; enrolled files by default, with best-effort notifications. Broader project monitoring is future scope. |
+
+Configuration cannot enable a backend that has not been implemented. The
+initial saved-file milestone may expose only its supported subset. Never
+publishing incomplete snapshots and never pruning the last valid revision
+through ordinary cleanup are correctness guarantees, not optional switches.
+
+An active editing day should mean a local calendar date on which that file
+records distinct edited content, rather than merely being visited. A weekend
+without edits therefore does not consume active-day retention. The exact date
+accounting must be tested across time-zone changes. A per-file or global capacity limit can shorten effective
 retention: show that explicitly. Do not prune labeled/protected revisions to
 silently meet the quota. If protected content alone exceeds the cap, report it
 and let the user adjust limits or explicitly remove labels/history.
