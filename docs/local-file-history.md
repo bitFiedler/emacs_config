@@ -439,6 +439,192 @@ each device. Compression is not encryption. A snapshot may retain content after
 it is deleted from its source. Do not sync databases between devices by copying
 an open database or placing live SQLite storage on an arbitrary network share.
 
+## Interruption integrity and recovery contract
+
+**Required behavior:** after abrupt power loss, SSH/graphical-forwarding loss,
+an Emacs crash, a killed worker or another interrupted session, every acknowledged completed
+revision that has not deliberately been pruned remains discoverable and
+restorable. An interrupted new revision may be absent or recoverable as pending
+work; it must not damage earlier revisions or appear as a valid completed
+entry pointing at missing/incomplete content. Preserve at least the configured
+newest valid revisions during ordinary pruning. This is a requirement to prove
+with tests, not a guarantee of an implementation that does not exist yet.
+
+SQLite supports recovery of interrupted transactions, but its transaction does
+not include external `.zst` files. The module must impose an explicit ordering
+on object publication and metadata commit. See [SQLite atomic commit](https://www.sqlite.org/atomiccommit.html).
+
+### SSH, graphical forwarding and process failures
+
+The history store and worker live on the machine running Emacs. An SSH/X11
+connection is a presentation/session connection, not the storage transport.
+Losing that connection may leave Emacs running or may cause Emacs and its child
+processes to exit, depending on the session setup. Correctness must cover both
+outcomes; do not require a normal Emacs shutdown hook to commit or repair history.
+
+| Interruption | Required behavior |
+| --- | --- |
+| SSH/forwarded display disconnect, Emacs remains alive | Keep committed history valid. Recording can continue while Emacs/worker remain alive; a hidden or disconnected UI must not hold a permanent store lock. |
+| Emacs exits/crashes or the remote session kills its process group | Preserve committed history. Recover already-durable jobs on the next worker start; incomplete uncommitted input is never advertised as a valid revision. |
+| Worker gets SIGHUP, SIGTERM or SIGKILL | Handle graceful signals where possible, but rely on durable ordering and SQLite recovery for uncatchable termination. No correctness dependency on a final cleanup handler. |
+| UI pipe closes while the worker is committing | A lost reply is not a rollback request. A completed commit stays committed; retry/query by request ID resolves whether it finished. Handle broken-pipe errors without damaging storage. |
+| Request times out or a result arrives after cancellation | Show unknown/pending status until reconciled; do not blindly repeat an operation with a new identity. Ignore stale UI results and keep committed snapshots intact. |
+| Network home/store becomes unavailable | Report unsupported/unavailable storage and stop mutation; do not initialize an empty replacement or claim success. A local reliable store is the initial supported configuration. |
+
+A worker without a live UI need not become an always-on daemon. On input EOF,
+it may finish its current bounded publication operation or leave a durable job
+for restart, then exit. If the entire process tree is killed immediately,
+recovery must still work. Do not discard durable pending jobs just because the
+client process has disappeared; distinguish active ownership from abandoned
+work using OS locks and durable job state, not PID existence alone.
+
+The worker must never edit a source file directly in response to a delayed
+restore request. It supplies verified replacement data; Elisp validates the
+still-live buffer and applies the edit. If Emacs has gone away, no restore or
+save occurs in its absence. A broken connection is never permission to delete,
+prune or reset history. Explicit pruning already in progress follows the same
+crash-safe reference-before-object-deletion protocol as any other interruption.
+
+**Stored-history integrity and latest-edit recovery are different promises.**
+Unsaved text still only in Emacs memory, or not yet durably captured, can be
+lost when Emacs dies. With a 30-second idle delay, continuous typing may defer
+the checkpoint for longer than 30 seconds. Existing auto-save remains useful;
+a manual checkpoint must show a durable-success acknowledgement when the user
+needs certainty. Shorter idle timing or a later configurable maximum-interval
+checkpoint can reduce exposure, but neither guarantees recovery of every
+keystroke. No acknowledged revision may be sacrificed to recover that draft.
+
+### Conservative database policy
+
+Use **rollback journaling (`journal_mode=DELETE`) with `synchronous=EXTRA`** as
+the initial durability policy. Enable foreign-key enforcement, use explicit
+transactions and bounded busy handling, and verify effective settings on every
+worker connection. Serialize store mutation/recovery across processes using an
+OS-managed lock, with a consistent lock order around database transactions.
+The lock is released on process death; a leftover lock-file pathname alone
+must not block recovery forever. Readers and active comparisons need object
+leases coordinated with pruning; do not hold a database transaction open for
+the lifetime of Helm or Ediff.
+
+SQLite documents EXTRA's additional directory sync for DELETE-journal commits;
+WAL with FULL is another durable option, but is not needed for the initial
+single-mutation-at-a-time design. Do not use OFF or NORMAL as a hidden speed
+optimization. Any later journal-mode change requires separate recovery tests.
+See [SQLite synchronous settings](https://www.sqlite.org/pragma.html#pragma_synchronous).
+
+Keep the store on a supported local filesystem. On WSL, use its Linux-side
+home filesystem as the initial target rather than assuming equivalent locking
+and durability on a Windows-mounted or network path. Verify the actual SQLite
+runtime, filesystem and sync behavior on each supported platform. Never promise
+power-loss durability where the backend cannot supply the required operations.
+
+### Durable publication sequence
+
+1. Capture an immutable input with representation/coding metadata and a unique
+   request ID. Jobs surviving a crash need a durable job manifest; an in-memory
+   queue is not a recovery journal. Do not call a stage durable until its
+   contents and directory entry have been synced successfully.
+2. Write a uniquely named temporary compressed object in the store, on the
+   same filesystem as its final destination. Finish compression and verify
+   decompressed bytes/hash/size and the zstd checksum before publication.
+3. Flush and `fsync` the completed object. Publish atomically under its content
+   hash without replacing an existing object blindly; validate a reused object.
+   Sync the destination directory and any newly created parent directories
+   needed to make that path durable. File close or rename alone is insufficient.
+   See the [Linux fsync contract](https://man7.org/linux/man-pages/man2/fsync.2.html).
+4. Only after the object is durably present, commit the revision, path/event,
+   label and object-reference metadata in one SQLite transaction. Check all
+   return values and treat failed writes, syncs or commits as failures.
+5. Only after successful commit send **completed/durable** to Emacs. Preserve
+   idempotent request IDs: if power loss occurs after commit but before the
+   acknowledgement, a retry must find the existing revision rather than add
+   duplicates. A committed but unacknowledged revision may appear after recovery.
+6. Remove obsolete staging/job records only after their revision is committed
+   or their interrupted state is classified. Sync cleanup directory changes;
+   a crash during cleanup may leave residue, never a broken committed entry.
+
+Previously valid objects are immutable. A new capture never overwrites the
+previous revision's payload. Hashes/checksums detect damaged content; they do
+not themselves repair it or provide a second copy.
+
+### Startup reconciliation and dangling state
+
+Run store recovery in the worker before enabling mutation or destructive
+cleanup. Emacs can show **recovering history** while this runs. First acquire
+the recovery/store lock, open the database normally and let SQLite recover its
+own journal. **Never delete SQLite journal, WAL or SHM files as temporary-file
+cleanup.** Removing recovery files can cause data loss; see [SQLite corruption hazards](https://www.sqlite.org/howtocorrupt.html).
+
+| State after interruption | Required recovery action |
+| --- | --- |
+| Incomplete temporary object | Never list as a revision. Remove only after confirming no live worker owns it and no recovery job needs it. |
+| Complete staged payload with a valid job manifest | Verify and resume idempotently; otherwise quarantine and report the failure. Do not discard the sole recoverable captured input automatically. |
+| Published object without a committed revision | Reconcile against jobs/requests. Reuse it if a verified pending job can complete; otherwise classify as an orphan and reclaim after a configured grace period and reference/lease checks. |
+| Metadata transaction interrupted | Let SQLite recover to a committed transaction boundary; no hand-edited partial rows. |
+| Committed revision with valid object | Keep and expose it, including commits whose acknowledgement was lost. |
+| Committed reference missing its object, or failing checksum | Treat as an integrity fault, not routine dangling state. Disable that restore, retain evidence and other valid revisions, and report degraded status. |
+| Pruning interrupted after reference removal | Keep surviving revisions intact; resume collection of unreferenced objects. |
+
+A reference to a missing/corrupt object is not an expected outcome of a correctly
+implemented power-loss sequence on supported storage. It warrants investigation,
+not silently deleting its metadata and reporting success. Do not auto-assign
+unknown objects to filenames based only on similar content.
+
+Run `quick_check` and a separate foreign-key check as an initial database health
+gate, with full `integrity_check` after suspicious failures or on request.
+These checks do not validate compressed objects; verify objects on restore
+and perform a resumable background scrub. Prioritize the newest protected
+revisions, keeping unverified/recovering status visible. Checks and repair must
+not impose a full synchronous scan during Emacs startup.
+
+If database checks fail, stop recording/pruning into that store and enter
+degraded recovery mode. Preserve the database and its recovery files, never
+replace them automatically with an empty database. Maintain generation-based
+metadata backups using SQLite's backup API rather than copying an open database
+file. Metadata backups must be synced/published safely and reference existing
+objects; coordinate their lifetime with object collection. Backup generations
+are additional recovery aids, not proof that every newer revision's metadata
+can be recovered from arbitrary corruption. Any repair/rebuild must operate on
+a preserved copy and report recovered versus unavailable revisions explicitly.
+
+Pruning must first durably commit removal of eligible revision references,
+then unlink only objects with no surviving revision, pending job, active
+comparison or retained metadata-backup reference. Sync deletion directories.
+Never delete a payload first and remove its live metadata afterward. Recovery
+and garbage collection must be idempotent if power is lost during recovery too.
+
+### Failure boundaries and acceptance tests
+
+The intended guarantee assumes a functioning filesystem/device that honors
+locking and sync requests. Physical media failure, lying write caches or a
+filesystem that loses acknowledged durable writes cannot be solved by SQLite
+or checksums alone. An independent backup protects against loss of the history
+device. [SQLite describes these storage assumptions](https://www.sqlite.org/atomiccommit.html#hardware_assumptions).
+
+The default strict recovery action must refuse to modify the buffer if its
+safety checkpoint cannot be committed. Ordinary editing/saving remains subject
+to the separately documented best-effort policy: an unfinished capture is
+clearly pending, not protected history. Waiting for durability can add latency;
+run the work asynchronously and never weaken sync ordering to hide that cost.
+
+Before calling this power-loss safe, test failure at every publication,
+metadata, acknowledgement and pruning boundary. Include kill/restart tests,
+disk-full and failed-fsync/commit injection, stale workers, concurrent instances,
+corrupt/truncated objects and repeated interruption during recovery. A killed
+process does not simulate power loss because OS caches survive: add VM or
+filesystem fault tests that drop/reorder unflushed writes, including the WSL
+target environment. After every recovery, assert database integrity and that
+all surviving acknowledged revisions restore byte-for-byte; no committed
+reference may point at an absent object. Verify dangling-state cleanup too.
+
+Also test SSH/X11 disconnects with Emacs surviving and with process-group
+termination, broken stdin/stdout pipes during commit/acknowledgement, worker
+death with the UI alive, reconnect/retry after an unknown result, and repeated
+interruption during reconciliation. Verify that no delayed result modifies
+a new/dead buffer or writes its source file, and that abandoned jobs cannot
+block future sessions indefinitely. Faults affecting history must not modify
+the user's source files or existing backups/auto-saves.
+
 ## Implementation language and asynchronous boundaries
 
 **Recommendation: an Elisp integration with a separate Python engine**, not
