@@ -65,6 +65,71 @@ That recommendation is a design judgment, not a claim that every available
 package has been exhaustively surveyed. Do not vendor or rename an upstream
 package's implementation merely to obtain the requested feature name.
 
+For this proposal, **use the dedicated implementation**, not `real-backup` as
+an active dependency. No `real-backup` submodule is needed at this stage. If
+that decision changes, the owner's requirement is to add the upstream
+`https://github.com/abougouffa/real-backup` as a pinned Git submodule at
+`emacstools/real-backup`, rather than copying its implementation into the repo
+or installing a second independent package copy. Document the adapter boundary
+and prevent two capture systems from recording the same events accidentally.
+
+## Separate configuration file
+
+Keep **all personal settings for this feature** in the planned
+`emacstools/local-file-history-config.el`, linked by the installer as
+`~/emacstools/local-file-history-config.el`. This includes activation, storage
+location, capture/exclusion policies, idle timing, compression, retention,
+budgets, comparison/picker choices, icon/face overrides and feature-specific
+bindings. The init should contain only the small integration/load entry.
+
+The reusable implementation belongs in `emacstools/local-file-history.el`.
+Declare public options and faces there with sensible package defaults; keep
+the owner's chosen values in the separate config file. Do not move unrelated
+Emacs configuration or existing backup settings as part of this feature.
+Runtime databases, snapshots and worker state belong in the device-local
+history directory, never in the config file or Git.
+
+Reloading the configuration must update supported settings without duplicate
+hooks, timers or workers. Changes needing a store reopen or worker restart
+must be reported and handled deliberately. Customize remains an option browser;
+the separate tracked config is the authoritative source for shared personal
+values. Saving a Customize override into device-local `custom.el` must not
+silently create a competing shared default.
+
+These filenames and integration steps are design requirements only; no Lisp
+files or load entry have been created yet.
+
+## Nerd Icons presentation
+
+Use the existing `nerd-icons` package for history lists, Helm change candidates,
+previews and status displays. Prefer mode/file-specific icons for paths and
+`nf-cod-file_code` when no specific icon is available. Suggested event icons
+below are present in the installed Nerd Icons Codicon data:
+
+| Meaning | Nerd icon name |
+| --- | --- |
+| History/revision browser | `nf-cod-history` |
+| Saved snapshot | `nf-cod-save` |
+| Unsaved draft | `nf-cod-edit` |
+| Labeled/protected checkpoint | `nf-cod-tag` |
+| Added / removed / modified text | `nf-cod-diff_added` / `nf-cod-diff_removed` / `nf-cod-diff_modified` |
+| Marked change | `nf-cod-check` |
+| Deleted file | `nf-cod-trash` |
+| Failed capture, stale change or conflict | `nf-cod-warning` |
+
+Keep labels and text summaries beside icons; color or glyph shape alone must
+not carry essential meaning. Use aligned, compact columns and a stable mark
+column so pressing `SPC` does not move the candidate text. Match the editor
+background and use readable theme faces for additions, removals, selection and
+warnings; avoid bright framing and low-contrast dark blue. Previews must keep
+diff syntax readable without overriding source text unnecessarily.
+
+Provide `local-file-history-use-icons` (default enabled when supported) and
+customizable faces. In terminal Emacs use the user's Nerd Font when available;
+allow a text-only fallback for missing fonts or unavailable `nerd-icons`.
+Font availability detection is imperfect in terminals, so an explicit off
+setting must always work. Loading history must not install packages or fonts.
+
 ## Proposed public interface
 
 The package and feature name should be **`local-file-history`**, without `my/`.
@@ -345,7 +410,7 @@ These values are suggestions, not activated settings:
 
 **All policies in the table are intended to be configurable.** The future
 interface should be `M-x customize-group RET local-file-history RET`, with
-settings also assignable in the init file. The names below are proposed API
+personal settings stored in `local-file-history-config.el`. The names below are proposed API
 names, not variables that already exist. Changing a capture option should
 affect future captures; changing retention must offer a cleanup preview before
 any newly eligible history is deleted.
