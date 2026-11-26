@@ -50,3 +50,30 @@ unloaded until needed, that Markdown appears among the registered export
 backends, and that headings, lists and links export to both a temporary buffer
 and a `.md` file while preserving source text. It did not load the live init
 or execute source blocks.
+
+
+## “Unable to resolve link: :space:” and shell examples
+
+Org can interpret `[[:space:]]` in an unprotected shell regex as a bracket link
+to `:space:`. Put shell commands in a valid source block:
+
+```org
+#+begin_src shell
+printf '%s\n' 'hello' | grep '^[[:space:]]*hello'
+#+end_src
+```
+
+The closing marker must be `#+end_src`, on its own line. A trailing character
+such as `#+end_src>` prevents Org from recognizing the block correctly and can
+expose its contents to link parsing. For a short inline fragment, Org verbatim
+markup can also protect it: `=[[:space:]]=`.
+
+Do not use `org-export-with-broken-links` merely to hide this syntax problem:
+`t` skips unresolved links and can omit regex text. For actual unresolved links
+that should remain visible in an exported draft, add
+`#+OPTIONS: broken-links:mark` to that document; Org then emits a broken-link
+marker. The global default remains unchanged.
+
+A regression check reproduced the `:space:` export error with malformed block
+endings, then confirmed that corrected endings export successfully and preserve
+`[[:space:]]`. Source-block execution was disabled for that check.
