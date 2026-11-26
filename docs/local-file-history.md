@@ -82,7 +82,9 @@ location, capture/exclusion policies, idle timing, compression, retention,
 budgets, comparison/picker choices, icon/face overrides and feature-specific
 bindings. The init should contain only the small integration/load entry.
 
-The reusable implementation belongs in `emacstools/local-file-history.el`.
+The reusable Emacs integration belongs in `emacstools/local-file-history.el`;
+the recommended storage/comparison engine is a separate
+`emacstools/local-file-history-worker.py` process, as described below.
 Declare public options and faces there with sensible package defaults; keep
 the owner's chosen values in the separate config file. Do not move unrelated
 Emacs configuration or existing backup settings as part of this feature.
@@ -415,7 +417,9 @@ and one worker job initially. Enable zstd frame integrity checking and verify
 the payload hash on retrieval. Zstd does not preserve file paths or attributes,
 so metadata must record them separately. [Official zstd CLI reference](https://raw.githubusercontent.com/facebook/zstd/dev/programs/zstd.1.md)
 
-Use SQLite for indexed revision/path/label metadata on supported Emacs builds.
+Use SQLite for indexed revision/path/label metadata through the Python worker.
+Check Python's `sqlite3` availability separately; the earlier successful check
+of Emacs's SQLite support does not verify the worker's Python environment.
 Record a schema version, file identity, visited and canonical paths, event,
 timestamp, content hash, representation/coding, byte sizes and relevant file
 modes. A stable file identity must not depend only on inode numbers: atomic
@@ -434,6 +438,93 @@ Create history directories with private permissions and keep them local to
 each device. Compression is not encryption. A snapshot may retain content after
 it is deleted from its source. Do not sync databases between devices by copying
 an open database or placing live SQLite storage on an arbitrary network share.
+
+## Implementation language and asynchronous boundaries
+
+**Recommendation: an Elisp integration with a separate Python engine**, not
+an all-Elisp implementation. This is an architecture recommendation, not code
+already generated. Keep all personal settings in the separate config file;
+send the worker an explicit validated set of relevant settings rather than
+introducing another independently maintained configuration file.
+
+| Responsibility | Proposed owner | Execution |
+| --- | --- | --- |
+| Modes, save hooks, idle scheduling, buffer/region identity and modification ticks | Elisp | Brief work in Emacs's event loop. |
+| Helm, Nerd Icons, previews, Ediff setup and messages | Elisp | Incremental UI updates in Emacs. |
+| Freeze buffer text/disk preimage before it changes | Elisp/capture boundary | Some synchronous copying/staging is unavoidable; enforce size limits and measure latency. |
+| Hashing staged payloads, zstd, verification, metadata transactions | Python worker + zstd subprocess | Outside the Emacs process. |
+| Revision queries, decompression, history-wide diff/region mapping, deduplication | Python worker | Paged/progressive results, with cancellation. |
+| Retention, object garbage collection, staging repair | Python worker | Background work with store-wide coordination. |
+| Validate live buffer and apply recovered changes, normal saving | Elisp | Short synchronous validation and one atomic undoable edit; ordinary save still performs disk I/O. |
+
+An idle timer only delays Elisp work; when its callback runs, a long operation
+can still delay editing. Emacs Lisp threads are mostly cooperative, so they
+are not a sufficient responsiveness strategy for this workload. A subprocess
+can run alongside Emacs; keep its process filters/callbacks bounded too.
+See the [Emacs thread model](https://raw.githubusercontent.com/emacs-mirror/emacs/master/doc/lispref/threads.texi)
+and [asynchronous process facilities](https://raw.githubusercontent.com/emacs-mirror/emacs/master/doc/lispref/processes.texi).
+
+Python is a practical starting point for filesystem operations, hashing,
+subprocess control and SQLite metadata without a native build step. Python's
+[`sqlite3` module](https://docs.python.org/3/library/sqlite3.html) provides the
+database interface, but its availability must be checked. Keep zstd as the
+configured external compressor. A Rust engine could be considered later if
+profiling demonstrates a bottleneck; it introduces native builds/binaries and
+does not remove the need for brief Emacs-side capture and application steps.
+An external batch Emacs could also isolate Elisp work, but adds Emacs startup
+and runtime coupling without a clear advantage here. These are design tradeoffs,
+not performance measurements.
+
+Python's [`difflib`](https://docs.python.org/3/library/difflib.html) is a possible
+comparison backend, not an unconditional performance choice. Its matching can
+be quadratic in the worst case. Benchmark large/repetitive logs, bound each
+request, and keep the engine replaceable if needed. Moving computation to a
+worker makes the editor more responsive; it does not make that computation
+instantaneous or automatically resolve ambiguous region mappings.
+
+### Worker connection and lifecycle
+
+- Start one persistent worker lazily for the Emacs instance through
+  `make-process`, not a new Python interpreter for each save or candidate.
+  Separate Emacs instances may have separate workers; coordinate writes,
+  publication and pruning against the shared device-local store. One worker
+  per Emacs does not by itself guarantee one writer per store.
+- Use a versioned framed request/response protocol over private process pipes,
+  with request IDs, progress, errors and cancellation. Reserve stdout for
+  protocol messages and stderr for diagnostic logging. No public TCP service
+  is needed. Cancel long scans between bounded units of work; interrupt an
+  active comparison subprocess when required, rather than leaving obsolete
+  scans running until completion.
+- Pass immutable staged payloads, never an instruction to read the live file
+  later. Preserve raw bytes/draft representation exactly across the boundary;
+  do not assume JSON Unicode strings represent arbitrary Emacs raw-byte text.
+  Bulk payloads should use private staging files or a tested binary transport.
+- Send candidate summaries in bounded batches. Fetch preview contents only
+  when needed, and discard responses for cancelled requests, changed regions
+  or outdated buffer modification ticks. Neither serialization nor rendering
+  of a huge response should block Emacs for an unbounded interval.
+- Distinguish **captured/staged**, **queued** and **durably committed** status.
+  A normal save may continue after its preimage is safely staged while
+  compression completes later, under the documented best-effort policy.
+  This is not the same as having committed durable history. Protecting against
+  power loss also needs explicit filesystem durability handling and tests.
+- Before recovery modifies a buffer, require successful protection of the
+  current state. Show asynchronous checkpoint progress and keep the UI
+  responsive; do not apply edits until success is acknowledged. If the user
+  edits while waiting, invalidate/retry the operation. Failure leaves the
+  buffer untouched. Final validation and application run together in Emacs.
+- Bound queue size and staged bytes. Report overload or worker failure rather
+  than silently dropping promised revisions. On worker exit, retain staged
+  data for reconciliation and offer/retry restart without an infinite loop.
+  On Emacs exit, offer a bounded drain/leave-pending policy; no hanging exit or
+  implied recording while Emacs is closed. A standalone always-on daemon is
+  outside the initial scope.
+
+Thus the target is **background execution for expensive work, with small,
+measured synchronous boundaries**, rather than a promise of zero blocking.
+The language split does not change the capture/region-recovery flowcharts;
+it assigns their steps to Emacs or the worker. No worker, protocol or extra
+dependency has been installed by documenting this recommendation.
 
 ## Performance, failures and external changes
 
