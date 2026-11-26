@@ -3,4 +3,5 @@
 	url = https://github.com/akermu/emacs-libvterm
 [submodule "emacstools/emacs-lsp-booster"]
 	path = emacstools/emacs-lsp-booster
-	url = https://github.com/blahgeek/emacs-lsp-booster
+	url = https://github.com/bitFiedler/emacs-lsp-booster.git
+	branch = bugfix/Issue/43

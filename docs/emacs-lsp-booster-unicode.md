@@ -5,7 +5,7 @@ The local branch `bugfix/Issue/43` in the
 `4e56b719913d872ea922bab4a2484d0dca4068b6`, based on upstream
 `004bb508c9a2d2877b9145fcccd5437f23a0b669`.
 The portable mail patch is [emacs-lsp-booster-unicode.patch](patches/emacs-lsp-booster-unicode.patch).
-Nothing has been pushed and no pull request has been opened.
+The fix branch is published in [the owner’s fork](https://github.com/bitFiedler/emacs-lsp-booster/tree/bugfix/Issue/43). No pull request was opened by this configuration task.
 
 ## Upstream issue and proposed submission
 
@@ -84,13 +84,27 @@ git am /absolute/path/to/emacs-lsp-booster-unicode.patch
 cargo test --locked
 ```
 
-The configuration repo pins this **local, unpublished** submodule commit.
-Before publishing that parent repo update for other devices, publish the
-submodule branch to an accessible fork/upstream or supply the commit through
-an explicit local transfer. A fresh `git submodule update` cannot fetch a
-commit that exists only in this checkout. The mail patch is included for
-review and manual application; applying it elsewhere can produce a different
-commit hash because committer metadata differs.
+## Temporary fork source
+
+Until upstream merges the fix, `.gitmodules` uses
+`https://github.com/bitFiedler/emacs-lsp-booster.git`, branch `bugfix/Issue/43`.
+The pinned commit was verified on that remote. Local `origin` points to this
+fork; `upstream` points to `https://github.com/blahgeek/emacs-lsp-booster`.
+
+Existing checkouts should run:
+
+```sh
+git submodule sync -- emacstools/emacs-lsp-booster
+git submodule update --init -- emacstools/emacs-lsp-booster
+```
+
+Normal updates use the parent repository's exact commit pin. The configured
+branch is used only for explicit `git submodule update --remote` operations.
+Fresh submodule clones get the fork as `origin`; add the original repository
+as `upstream` manually if needed. After the patch is merged, switch the URL
+back to the original repository, remove the temporary branch setting and pin
+an upstream commit containing the fix. Do not switch back before that.
+The portable mail patch remains available for review/manual application.
 
 ## Local installation and use
 

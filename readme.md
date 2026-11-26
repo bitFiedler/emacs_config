@@ -83,7 +83,7 @@ Validation: `python3 -m unittest discover -s tests -v` exercises fresh/repeated 
 
 ## Native dependencies: submodules, Linux and macOS builds
 
-The parent repository pins [emacs-libvterm](https://github.com/akermu/emacs-libvterm) and [emacs-lsp-booster](https://github.com/blahgeek/emacs-lsp-booster) as Git submodules. Their source stays in upstream repositories; native outputs are built separately on each device.
+The parent repository pins [emacs-libvterm](https://github.com/akermu/emacs-libvterm) and [emacs-lsp-booster](https://github.com/bitFiedler/emacs-lsp-booster) as Git submodules. Their source stays in upstream repositories; native outputs are built separately on each device.
 
 For a new checkout:
 
@@ -140,7 +140,7 @@ Recover deployment using `python3 install.py --list-backups` and `python3 instal
 
 The Rust booster executable works with the separate `jdtsmith/eglot-booster` Lisp integration already configured through Quelpa; adding the Rust submodule does not replace that package. Configured language servers must still be installed separately.
 
-The booster submodule now contains the local Unicode fix `4e56b71` on branch `bugfix/Issue/43`. It targets [upstream issue #43](https://github.com/blahgeek/emacs-lsp-booster/issues/43) and preserves UTF-8 hover text when Eglot reads generated Lisp from a binary buffer. The commit and submission proposal disclose that OpenAI Codex developed the fix and tests. See the [patch notes and upstream submission instructions](docs/emacs-lsp-booster-unicode.md) and [mail patch](docs/patches/emacs-lsp-booster-unicode.patch). The patched release is installed at `~/.local/bin/emacs-lsp-booster`; reconnect existing Eglot sessions to use it. The pinned commit is currently local and unpublished: publish it to an accessible fork/upstream before sharing the parent submodule update with other devices. No temporary Elisp decoder workaround is needed.
+The booster submodule now contains the local Unicode fix `4e56b71` on branch `bugfix/Issue/43`. It targets [upstream issue #43](https://github.com/blahgeek/emacs-lsp-booster/issues/43) and preserves UTF-8 hover text when Eglot reads generated Lisp from a binary buffer. The commit and submission proposal disclose that OpenAI Codex developed the fix and tests. See the [patch notes and upstream submission instructions](docs/emacs-lsp-booster-unicode.md) and [mail patch](docs/patches/emacs-lsp-booster-unicode.patch). The patched release is installed at `~/.local/bin/emacs-lsp-booster`; reconnect existing Eglot sessions to use it. Until the fix is merged upstream, the booster submodule uses the owner’s fork `https://github.com/bitFiedler/emacs-lsp-booster.git`, branch `bugfix/Issue/43`. The pinned commit is published there. The local `origin` remote is the fork and `upstream` is `blahgeek/emacs-lsp-booster`. Normal submodule updates keep the exact pinned revision; the branch setting applies to explicit `git submodule update --remote`. No temporary Elisp decoder workaround is needed.
 
 Validation uses temporary homes for deployment/rollback, missing submodule rejection and executable permissions, plus command construction checks. Native compilation and macOS execution must be verified on the target device.
 
