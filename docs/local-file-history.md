@@ -505,6 +505,80 @@ and cleanup policy settings belong in `local-file-history-config.el`. Keep
 destructive per-operation choices interactive rather than enabling them through
 a sticky global force setting. No management commands are implemented yet.
 
+## Interaction with Vundo and persistent undo
+
+Keep the existing `C-c u` Vundo command and `undo-fu-session` configuration.
+They complement the new history store; no replacement or automatic import of
+one system's records into the other is proposed.
+
+| System | Role |
+| --- | --- |
+| Native undo + Vundo | Fine-grained editing history and branch navigation for a buffer. Vundo visualizes native undo; it is not a separate snapshot archive. |
+| `undo-fu-session` | Persists the native undo data between eligible sessions. Its stored buffer length/checksum must match before data is restored. |
+| `local-file-history` | Independently retained complete snapshots, manual labels, draft checkpoints and recovery of known files, even when the old undo chain is unavailable. |
+
+See the [Vundo documentation](https://raw.githubusercontent.com/casouri/vundo/master/README.txt)
+and [`undo-fu-session` implementation](https://raw.githubusercontent.com/emacsmirror/undo-fu-session/master/undo-fu-session.el).
+The installed sources were also checked: `undo-fu-session` validates buffer
+size and SHA-1 before loading persisted undo data; Vundo uses `buffer-undo-list`
+and exposes entry/exit hooks. The new archive must not depend on either
+package's private serialized undo format.
+
+### Applying a revision enters normal undo
+
+After a durable safety checkpoint, a whole-buffer restore or one Helm batch
+of marked hunks should be **one normal undo step**, with boundaries separating
+it from adjacent typing. Preserve the existing undo list; never disable undo,
+clear it or reload the file to apply a revision. A successful restore can then
+be undone/redone through the normal commands or Vundo. If the user returns to
+an earlier state and edits, ordinary undo branching behavior applies.
+
+For example, current text C becomes R after restoring historical content:
+`C → R`. Vundo can move back to C and forward to R while those undo records
+remain available. This does not import every intermediate edit from the date
+of the historical snapshot; the snapshot supplies content, not an old undo tree.
+Ediff hunk copies are also ordinary edits, with sensible boundaries per copy.
+Simply previewing history never changes the source buffer or its undo tree.
+
+Atomic error rollback and one-step undo grouping are separate implementation
+requirements: use supported change-group/undo-boundary facilities and test
+both. Undo can still be trimmed by Emacs's configured limits; large restores
+must report if undo is unavailable or would exceed supported capacity rather
+than promising permanent undoability. The durable pre-restore checkpoint
+remains independently available according to history retention.
+
+### Avoid recording Vundo's temporary navigation
+
+Moving between Vundo nodes temporarily changes the source buffer. With its
+default rollback-on-quit policy, `RET` accepts the selected state, while `q`
+or `C-g` returns to the entry state. Do not treat every traversed node as a
+new draft checkpoint. Use the supported `vundo-pre-enter-hook` and
+`vundo-post-exit-hook` to defer automatic idle checkpoints during navigation,
+then resume normal scheduling for the final state. Honor the user's actual
+`vundo-roll-back-on-quit` setting and clean up deferral if the Vundo/source
+buffer is killed or an error interrupts navigation.
+
+Explicit save/manual-checkpoint actions remain deliberate captures, even if
+invoked while Vundo is open. Avoid broad after-change suppression that would
+lose those actions. Ordinary undo/redo outside Vundo can settle into a new
+idle checkpoint; identical content reuses its existing object. Optional
+cross-links between a restore operation and its source revision may help
+explain it, but are not needed for Vundo to recognize the normal undo step.
+
+### Independent persistence, backup and cleanup
+
+`undo-fu-session` can preserve the resulting undo history through its normal
+lifecycle, subject to its eligibility/content checks. Do not promise its latest
+undo data survives a killed session or every history-store restore. If a file
+was changed externally or old undo data no longer matches, the archive can
+still supply retained snapshots without forcing incompatible undo data to load.
+
+History exports/cleanup cover the new store only. They do not bundle, import,
+delete or reset `~/.emacs.d/undo-fu-session/` or native undo lists. Restoring a
+history-store backup does not change the open source buffer or its undo tree.
+Conversely, trimming undo data does not prune archive revisions. All guarantees
+remain conditional on the corresponding history/undo records still being retained.
+
 ## Capture model: saved files and drafts are different
 
 | Event | Proposed record |
@@ -969,6 +1043,14 @@ deleted automatically. Any later legacy-backup import should copy originals,
 mark inferred timestamps and preserve the original backup set.
 
 ## Required verification before use
+
+- Vundo/native undo: whole restore and marked-hunk batches undo/redo in one
+  step, preserve earlier edits/branches, roll back failed applications and
+  handle undo-disabled/over-limit buffers. Verify Vundo accept/rollback/changed
+  quit policy, no capture of temporary navigation, explicit saves while open,
+  interrupted entry/exit and recorder resumption. Test persistent-undo reload
+  with matching contents and safe rejection of mismatched old data. Confirm
+  archive cleanup/store restore leaves native/persistent undo untouched.
 
 - Management: export while saves/pruning occur, pending-job inclusion boundary,
   independently usable backups, destination removal/full disk/disconnect during
