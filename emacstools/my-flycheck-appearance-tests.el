@@ -16,6 +16,16 @@
     (my/flycheck-enable-in-programming-buffer)
     (should-not flycheck-mode)))
 
+(ert-deftest my/flycheck-excludes-scratch ()
+  (with-temp-buffer
+    (cl-letf (((symbol-function 'buffer-name) (lambda (&optional _) "*scratch*")))
+      (lisp-interaction-mode)
+      (should-not flycheck-mode)
+      (flycheck-mode 1)
+      (should flycheck-mode)
+      (my/flycheck-enable-in-programming-buffer)
+      (should-not flycheck-mode))))
+
 (ert-deftest my/flycheck-preserves-existing-margin ()
   (with-temp-buffer
     (setq-local left-margin-width 5)

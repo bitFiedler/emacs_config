@@ -89,7 +89,7 @@ These instructions apply to this repository. They record the owner's preferences
 
 ## Editing, search, preview and integrations
 
-- Enable Flycheck in programming modes. Use Nerd Font diagnostic markers on the left and clear, bright underlines with a subtle background tint; retain syntax foreground colors and existing Eglot/Flymake behavior.
+- Enable Flycheck in programming modes except `*scratch*`. Use Nerd Font diagnostic markers on the left and clear, bright underlines with a subtle background tint; retain syntax foreground colors and existing Eglot/Flymake behavior.
 - ShellCheck diagnostic explanations and fix examples should be available offline, on hover, in an idle popup and from the keyboard, including for Eglot/Flymake diagnostics. Keep the wiki as a separate local upstream checkout and update it only through an explicit command.
 - Shell-script modes (`sh-mode`, `bash-ts-mode`) should detect tabs versus spaces and indentation width from existing code, honoring explicit local settings. Use a four-column fallback for ambiguous/missing width evidence; literal tabs cannot reveal their display width. Keep contextual SMIE indentation guessing disabled so malformed layout cannot teach zero-column block bodies. Do not apply this editing policy to interactive `shell-mode`.
 - Keep `C-<f5>` for reloading a buffer while preserving position where possible.

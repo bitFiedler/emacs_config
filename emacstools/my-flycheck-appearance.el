@@ -30,9 +30,13 @@
 (autoload 'flycheck-mode "flycheck" nil t)
 
 (defun my/flycheck-enable-in-programming-buffer ()
-  "Enable Flycheck in programming buffers, leaving other modes alone."
-  (when (derived-mode-p 'prog-mode)
-    (flycheck-mode 1)))
+  "Enable Flycheck in programming buffers except the scratch buffer."
+  (cond
+   ((equal (buffer-name) "*scratch*")
+    (when (bound-and-true-p flycheck-mode)
+      (flycheck-mode -1)))
+   ((derived-mode-p 'prog-mode)
+    (flycheck-mode 1))))
 
 (defun my/flycheck--margins ()
   "Use the chosen graphical markers, or terminal margin glyphs.
@@ -135,8 +139,9 @@ Preserve existing larger margins and the right margin and fringes."
 ;; A targeted reload also activates checks in existing programming buffers.
 (dolist (buffer (buffer-list))
   (with-current-buffer buffer
-    (when (and (derived-mode-p 'prog-mode)
-               (not (bound-and-true-p flycheck-mode)))
+    (when (or (equal (buffer-name) "*scratch*")
+              (and (derived-mode-p 'prog-mode)
+                   (not (bound-and-true-p flycheck-mode))))
       (my/flycheck-enable-in-programming-buffer))))
 
 (provide 'my-flycheck-appearance)

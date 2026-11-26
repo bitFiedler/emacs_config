@@ -12,7 +12,8 @@ settings and verification.
 
 `emacstools/my-flycheck-appearance.el` enables Flycheck through `prog-mode-hook`
 and activates it in already-open programming buffers when the module is
-reloaded. Text, Helm, and interactive shell buffers are not enabled by this
+reloaded. `*scratch*` is excluded even in Lisp Interaction mode; reloading also
+disables Flycheck there if it was already enabled. Text, Helm, and interactive shell buffers are not enabled by this
 hook. Checker selection stays automatic; missing external checker programs
 are not installed automatically. Use `M-x flycheck-verify-setup` to check the
 current buffer. ShellCheck setup is described in [shell indentation](shell-indentation.md).
@@ -80,7 +81,7 @@ uses the same approach as the graphical bookmark marker.
 
 ## Verification
 
-Nine isolated ERT checks cover programming-only activation, preserved larger
+Ten isolated ERT checks cover programming-only activation, scratch exclusion, preserved larger
 margins, restored small margins, graphical fringe selection without margin
 growth, removal of the old graphical margin, severity-specific narrow/wide
 bitmaps, 80% graphical font glyphs, Nerd Font icon/underline configuration and actual ShellCheck diagnostics
