@@ -278,6 +278,7 @@
          (my/eglot-modeline--display
           (concat " " (nerd-icons-mdicon "nf-md-rocket_launch_outline"
                                          :face 'my/eglot-modeline-warning) " "))
+         (my/eglot-modeline--status-face 'my/eglot-modeline-warning)
          (doom-modeline-mode t))
     (my/eglot-modeline--install-doom)
     (my/eglot-modeline--install-doom)
@@ -293,8 +294,41 @@
              (text (eval (cadar forms)))
              (face (get-text-property 1 'face text)))
         (should (equal (plist-get face :family) nerd-icons-font-family))
-        (should (eq (plist-get face :inherit) 'my/eglot-modeline-warning))
+        (should (eq (plist-get face :inherit) 'mode-line-inactive))
+        (should (equal (plist-get face :foreground)
+                       (face-foreground 'my/eglot-modeline-warning nil t)))
+        (should-not (plist-member face :background))
         (should (= (aref text 1) #xf14df))))))
+
+(ert-deftest my/eglot-modeline-background-follows-window-and-keeps-font ()
+  (require 'package)
+  (package-initialize)
+  (require 'doom-modeline)
+  (let* ((my/eglot-modeline--display
+          (concat " " (propertize (string #xf14df)
+                                  'face '(:family "Symbols Nerd Font Mono"
+                                          :height 1.0 :inherit mode-line)
+                                  'help-echo "Eglot: warning") " "))
+         (my/eglot-modeline--status-face 'mode-line)
+         (doom-modeline-mode t))
+    (dolist (active '(t nil))
+      (cl-letf (((symbol-function 'doom-modeline--active) (lambda () active)))
+        (dolist (status '(mode-line my/eglot-modeline-warning my/eglot-modeline-error))
+          (setq my/eglot-modeline--status-face status)
+          (let* ((text (my/eglot-modeline--doom-render))
+                 (face (get-text-property 1 'face text))
+                 (base (if active 'mode-line 'mode-line-inactive)))
+            (should (eq (plist-get face :inherit) base))
+            (should (eq (plist-get (get-text-property 0 'face text) :inherit) base))
+            (should-not (plist-member face :background))
+            (should (equal (plist-get face :family) "Symbols Nerd Font Mono"))
+            (if (eq status 'mode-line)
+                (should-not (plist-member face :foreground))
+              (should (equal (plist-get face :foreground) (face-foreground status nil t))))
+            (should (equal (get-text-property 1 'help-echo text) "Eglot: warning"))))))
+    ;; Rendering a different window never changes the cached active glyph.
+    (should (eq (plist-get (get-text-property 1 'face my/eglot-modeline--display) :inherit)
+                'mode-line))))
 
 (ert-deftest my/eglot-modeline-install-idempotent-and-local-info-preserved ()
   (with-temp-buffer

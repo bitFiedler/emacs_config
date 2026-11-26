@@ -15,6 +15,8 @@
 (declare-function jsonrpc--process "jsonrpc")
 (declare-function eglot--server-buffer-name "eglot")
 (declare-function doom-modeline-def-modeline "doom-modeline-core")
+(declare-function doom-modeline--active "doom-modeline-core")
+(defvar doom-modeline-mode)
 (defvar doom-modeline--fn-alist)
 (defvar doom-modeline--modelines)
 
@@ -50,6 +52,7 @@ Errors are red, warnings orange, and notes retain the normal color."
 (defvar-local my/eglot-modeline--errors 0)
 (defvar-local my/eglot-modeline--warnings 0)
 (defvar-local my/eglot-modeline--display nil)
+(defvar-local my/eglot-modeline--status-face nil)
 (defvar my/eglot-modeline--buffers (make-hash-table :test #'eq :weakness 'key)
   "Server to tracked buffers, including failed initialization buffers.")
 (defvar my/eglot-modeline--stderr (make-hash-table :test #'eq :weakness 'key)
@@ -153,6 +156,7 @@ STATUS is t for errors, `warning' for warnings, and nil for normal state."
                          (_ my/eglot-modeline-normal-face)))
                  (issue (car state))
                  (icon (my/eglot-modeline--icon face)))
+            (setq my/eglot-modeline--status-face face)
             (concat " "
                     (propertize icon
                                 'help-echo (concat (cdr state)
@@ -186,8 +190,36 @@ No server discovery, font loading or status work takes place in redisplay."
     (my/eglot-modeline--doom-render)))
 
 (defun my/eglot-modeline--doom-render ()
-  "Return the cached icon without Doom's inactive misc-info text styling."
-  (when my/eglot-modeline-enabled my/eglot-modeline--display))
+  "Render cached status with the displayed window's mode-line background.
+Keep the Nerd Font family/height and warning/error foreground, without
+inheriting an active mode-line background into inactive windows."
+  (when (and my/eglot-modeline-enabled my/eglot-modeline--display)
+    (let* ((active (if (and (bound-and-true-p doom-modeline-mode)
+                            (fboundp 'doom-modeline--active))
+                       (doom-modeline--active)
+                     (mode-line-window-selected-p)))
+           (base (if active 'mode-line 'mode-line-inactive))
+           (source my/eglot-modeline--display)
+           (text (copy-sequence source))
+           ;; Status faces contribute foreground only, never a background.
+           ;; Ordinary icons follow the active/inactive foreground naturally.
+           (foreground (and my/eglot-modeline--status-face
+                            (not (eq my/eglot-modeline--status-face 'mode-line))
+                            (face-foreground my/eglot-modeline--status-face nil t)))
+           (position 0))
+      (while (< position (length source))
+        (let* ((end (next-single-property-change position 'face source (length source)))
+               (old-face (get-text-property position 'face source))
+               (attributes (and (listp old-face) (keywordp (car old-face))
+                                (cl-loop for (key value) on old-face by #'cddr
+                                         unless (memq key '(:inherit :background :foreground))
+                                         append (list key value))))
+               (face (append (list :inherit base) attributes
+                             (and old-face foreground (list :foreground foreground)))))
+          (put-text-property position end 'face face text)
+          (when old-face (put-text-property position end 'font-lock-face face text))
+          (setq position end)))
+      text)))
 
 (defun my/eglot-modeline--install-doom ()
   "Register a dedicated Doom segment and add it to the existing main layout.
