@@ -116,8 +116,8 @@
   {
     "source": "emacstools/my-editing-line-numbers.el",
     "destination": "emacstools/my-editing-line-numbers.el",
-    "source_sha256": "97ceb828762232b1f3f1415b722b970c3a6d8892c2feaa368a1fad0751f34f86",
-    "export_sha256": "97ceb828762232b1f3f1415b722b970c3a6d8892c2feaa368a1fad0751f34f86"
+    "source_sha256": "d1396d3aba23fd6d5d56d71e5723298837c887200cd6f002008d56356c6479d1",
+    "export_sha256": "d1396d3aba23fd6d5d56d71e5723298837c887200cd6f002008d56356c6479d1"
   },
   {
     "source": "emacstools/my-eglot-retry-limit.el",
@@ -266,8 +266,8 @@
   {
     "source": "emacstools/my-editing-line-numbers-tests.el",
     "destination": "emacstools/my-editing-line-numbers-tests.el",
-    "source_sha256": "5876c18dce148c7889d3d6c7c41bad032ad30067dc00fcad6e3cecd86abb46b9",
-    "export_sha256": "5876c18dce148c7889d3d6c7c41bad032ad30067dc00fcad6e3cecd86abb46b9"
+    "source_sha256": "04469fada4554d3ad2eb26355112b91985fa2b17c086d21019148d4b359eab9e",
+    "export_sha256": "04469fada4554d3ad2eb26355112b91985fa2b17c086d21019148d4b359eab9e"
   },
   {
     "source": "emacstools/my-flycheck-startup-tests.el",
@@ -314,7 +314,7 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "5f5d34f088f25295a785fae69d4a61ca4016dbbca043ae92bdfb85ec21f3ed5c",
-    "export_sha256": "5f5d34f088f25295a785fae69d4a61ca4016dbbca043ae92bdfb85ec21f3ed5c"
+    "source_sha256": "94695d147c8553075c8c57f183cfdc82b404518554979498798f82f3f8c9d9bb",
+    "export_sha256": "94695d147c8553075c8c57f183cfdc82b404518554979498798f82f3f8c9d9bb"
   }
 ]

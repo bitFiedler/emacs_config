@@ -15,3 +15,25 @@ Apply the new configuration to an existing session with `M-:`:
 ```
 
 The initial fix backs up `~/.emacs` under `~/emacstools/backup/`. No contents of the history file are read or modified. Eligibility is checked with file/fundamental, programming, scratch, read-only text, Helm, Help, Dired, shell, internal, minibuffer and mode-transition cases.
+
+## Legacy syslog setup and missing numbers
+
+The installed `syslog-mode` clears buffer-local variables and calls only
+`syslog-mode-hook`, bypassing the normal `after-change-major-mode-hook` used
+by globalized minor modes. The editing-buffer policy now runs at the end of
+that legacy mode hook. It also runs after file loading, local-variable setup
+and revert to repair an inconsistent `display-line-numbers-mode` versus
+`display-line-numbers` state. All hooks call the same editing/utility predicate;
+Helm and other utility buffers stay excluded. Disabling the global policy
+still disables automatic repairs.
+
+Reload with `M-: (load-file "~/emacstools/my-editing-line-numbers.el")`.
+Reloading refreshes existing buffers, including read-only log files. The log
+contents are not changed. The minor-mode flag alone does not determine whether
+numbers are drawn: `display-line-numbers` must also be non-nil.
+
+Validation: five isolated ERT checks pass, covering Desktop repair, legacy
+syslog setup, file/local/revert hooks, utility exclusions and global disable.
+An isolated terminal Emacs opened the reported minicom log with `syslog-mode`,
+mode and display values both `t`, and a nonzero rendered number-column width.
+The buffer remained unmodified; the full live init was not loaded.

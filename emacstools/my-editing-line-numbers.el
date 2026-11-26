@@ -29,6 +29,13 @@ After changing this list, run `my/editing-line-numbers-refresh'."
   "Apply the editing-buffer policy in the current buffer."
   (display-line-numbers-mode (if (my/editing-line-numbers-buffer-p) 1 -1)))
 
+(defun my/editing-line-numbers-after-file-setup ()
+  "Repair display state after file-local setup or a legacy major mode.
+Some modes, including syslog-mode, clear locals and use run-hooks instead
+of run-mode-hooks, bypassing globalized minor-mode activation."
+  (when my/editing-line-numbers-mode
+    (my/editing-line-numbers-apply)))
+
 (define-globalized-minor-mode my/editing-line-numbers-mode
   display-line-numbers-mode my/editing-line-numbers-apply
   :group 'my-editing-line-numbers)
@@ -42,6 +49,12 @@ After changing this list, run `my/editing-line-numbers-refresh'."
         (my/editing-line-numbers-apply)))))
 
 (my/editing-line-numbers-mode 1)
+;; Legacy syslog-mode does not run after-change-major-mode-hook.  The file
+;; hooks also repair saved/local display-line-numbers=nil after file setup.
+(add-hook 'syslog-mode-hook #'my/editing-line-numbers-after-file-setup 95)
+(add-hook 'find-file-hook #'my/editing-line-numbers-after-file-setup 95)
+(add-hook 'hack-local-variables-hook #'my/editing-line-numbers-after-file-setup 95)
+(add-hook 'after-revert-hook #'my/editing-line-numbers-after-file-setup 95)
 (add-hook 'desktop-after-read-hook #'my/editing-line-numbers-refresh)
 (add-hook 'window-setup-hook #'my/editing-line-numbers-refresh 95)
 (my/editing-line-numbers-refresh)
