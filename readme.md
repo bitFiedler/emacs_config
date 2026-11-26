@@ -11,7 +11,7 @@ Used with **GNU Emacs 31.1.50**, development revision **bcfc4e7e1973**, branch `
 | mp-linux | Pop!_OS | JetBrains Mono, 11 pt |
 | N900D9658 | Debian under WSL2 | JetBrains Mono, 9 pt |
 
-Terminal Emacs uses the terminal's font. `my-device-font.el` selects graphical sizes by hostname.
+Terminal Emacs uses the terminal's font. `my-device-font.el` selects graphical sizes by monitor DPI, using the hostname sizes above only as a fallback.
 
 ## Repository layout and installation
 
@@ -333,7 +333,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | File under `~/emacstools/` | How it is used |
 |---|---|
 | `my-startup-performance.el` | Required by early init; bounded startup GC boost, restoration, terminal-query wait cap, timing report and optional wall-time profiler and WSL native executable lookup optimization |
-| `my-device-font.el` | Loaded by main init; hostname-based graphical font sizes and frame hooks |
+| `my-device-font.el` | Loaded by main init; monitor DPI font sizing, move detection and hostname fallback |
 | `my-emacs-geometry.el` | Required by early init and main init; persists graphical frame dimensions |
 | `my-emacs-sessions.el` | Required by main init; saves independent desktop sessions and restores them through Helm |
 | `my-editing-line-numbers.el` | Loaded by main init; line numbers for editing/text-file buffers, excluding tools; repairs legacy syslog and post-file/revert state |
@@ -496,7 +496,7 @@ Restart Emacs to measure the effect: reloading the init does not unload packages
 - `~/emacstools/python_config.el`
 - `~/emacstools/org_config.el`
 
-The performance changes have no hostname condition. The separate `my-device-font.el` module continues selecting 9 pt on N900D9658 and 11 pt on mp-linux.
+The performance changes have no hostname condition. The separate `my-device-font.el` module now selects fonts by monitor DPI, keeping 9 pt on N900D9658 and 11 pt on mp-linux as fallbacks.
 
 ### Validation and maintenance
 
@@ -518,7 +518,7 @@ Backups of changed configuration/modules are in `~/emacstools/backup/`; document
 | Theme displays | `((class color) (min-colors 256))`: GUI, 256-color and truecolor terminals |
 | Main text | Neutral gray `#B8B8B8`, set through the high-priority `user` theme after `custom.el` |
 | Strings | `font-lock-string-face` foreground `#FF5252` applied by the configured after-init hook |
-| Graphical font | JetBrains Mono: 9 pt on `N900D9658`, 11 pt on `mp-linux` and unlisted devices; applied to existing and new graphical frames |
+| Graphical font | JetBrains Mono: DPI bands 11/12/13 pt; hostname fallback 9 pt on `N900D9658`, 11 pt otherwise; current/new GUI frames and monitor moves |
 | Graphical background opacity | `alpha-background` 87: 87% opaque / 13% transparent, initial and new GUI frames |
 | Current line | `global-hl-line-mode` enabled; theme background, no separate terminal override |
 | Lines | Visual wrapping: `truncate-lines` and `truncate-partial-width-windows` both default nil |
@@ -536,9 +536,21 @@ The main gray foreground preserves explicit syntax colors, font family and backg
 
 A terminal needs truecolor for exact RGB values. With a terminal/multiplexer that supports it, start `COLORTERM=truecolor emacs -nw`; inspect `M-: (display-color-cells)` afterward. `16777216` means truecolor; `256` means approximation. Terminal fonts and transparency belong to the terminal application, not Emacs's GUI font/alpha settings. The old terminal-only hl-line/region/Man/Company colors and ineffective tmux `RGB` keyboard-capability setting have been removed.
 
-### Device-specific font sizes
+### Monitor-aware font sizes
 
-`~/.emacs` loads `~/emacstools/my-device-font.el` in the font configuration block. This replaces the old unconditional `JetBrains Mono-11` setting. One shared configuration can therefore select a different font size on each device:
+`~/.emacs` loads `~/emacstools/my-device-font.el` in the font configuration block. Monitor DPI selection is enabled by default. Each graphical frame uses its dominant monitor (largest overlapping area), including when moved between monitors. The configurable starting sizes are:
+
+| Effective DPI | Font size |
+| --- | --- |
+| Below 110 | 11 pt |
+| 110 to below 140 | 12 pt |
+| 140 and above | 13 pt |
+
+At scale 1, a 27-inch 4K monitor is about 163 DPI (13 pt); a 24-inch FHD monitor about 92 DPI (11 pt). These are comfort defaults, not a blur correction. Font choice is independent of refresh rate and does not change Windows scaling or frame opacity.
+
+Horizontal DPI is calculated as `25.4 × reported pixel width / reported width in mm`. The effective DPI used for selection divides that result by `frame-scale-factor`, avoiding an additional increase when compositor scaling is already active. Reporting varies between display backends; inspect the values after changing scaling. Missing, zero or implausible dimensions (outside 50–500 DPI) use the existing device fallback. Plausible but incorrect measurements cannot be detected automatically. With Waypipe, monitor information comes through the remote display connection.
+
+Fallback sizes:
 
 | Short hostname | Environment | GUI font size |
 | --- | --- | --- |
@@ -546,15 +558,21 @@ A terminal needs truecolor for exact RGB values. With a terminal/multiplexer tha
 | `mp-linux` | Pop!_OS | 11 pt |
 | Any other hostname | Any | 11 pt fallback |
 
-Selection uses Emacs's `system-name`, ignoring capitalization and the domain suffix. It deliberately matches the device rather than the operating system: another Debian/WSL installation does not automatically receive this machine's font size. Inspect the detected name with `M-: (system-name)`. If the WSL distribution uses a different hostname, add that name to `my/device-font-sizes`.
+Fallback selection uses Emacs's `system-name`, ignoring capitalization and the domain suffix. It deliberately matches the device rather than the operating system: another Debian/WSL installation does not automatically receive this machine's font size. Inspect the detected name with `M-: (system-name)`. If the WSL distribution uses a different hostname, add that name to `my/device-font-sizes`.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `my/device-font-family` | `"JetBrains Mono"` | Graphical editing font family |
 | `my/device-font-sizes` | `(("N900D9658" . 9) ("mp-linux" . 11))` | Per-device sizes in points |
-| `my/device-font-default-size` | `11` | Size for unmatched devices |
+| `my/device-font-default-size` | `11` | Fallback size for unmatched devices |
+| `my/device-font-use-monitor-dpi` | `t` | Prefer monitor DPI; nil restores hostname-only selection |
+| `my/device-font-dpi-sizes` | `((140 . 13) (110 . 12) (0 . 11))` | Minimum effective DPI → point size; highest matching threshold wins |
+| `my/device-font-monitor-max-size` | `13` | Maximum automatically selected point size; hostname fallback unchanged |
+| `my/device-font-monitor-interval` | `2` | Seconds between checks; nil for manual updates only |
 
-`my/device-font-size` returns the selected size; `my/device-font` returns its font specification. `my/fontify-frame` applies it only to graphical frames. `my/apply-device-font` updates all existing graphical frames, the default font for future frames, and the frame-creation hook. Reloading is idempotent and supports daemon/client frames. Terminal font size remains controlled by the terminal application.
+`my/device-font-size` retains hostname lookup; `my/device-font-frame-size` selects monitor size with fallback. `my/device-font-monitor-info` returns the measurements and `my/device-font` returns the selected font specification. Use **`M-x my/device-font-describe`** to inspect DPI, scale and chosen font.
+
+`my/apply-device-font` updates current GUI frames and installs the new-frame hook and one repeating monitor timer. Checks update only frames whose monitor/configuration signature changed; manual font changes remain until that happens or you explicitly reapply. Detection can take up to the configured interval after a move. Reloading replaces the previous timer. No timer runs in batch mode; terminal frames are skipped. New frames start with the hostname fallback until their monitor can be measured. Terminal fonts remain controlled by the terminal application.
 
 After changing these options, run `M-x my/apply-device-font`. To load this change without restarting Emacs, evaluate:
 
@@ -566,7 +584,7 @@ Keep the updated `~/.emacs` and `~/emacstools/my-device-font.el` on both devices
 
 The breadcrumb's default `my/context-breadcrumb-font-size` is nil, so it follows the selected frame's editing font size automatically. An explicit value such as 110 would override that inheritance.
 
-Validation: `emacs -Q --batch -l ~/emacstools/my-device-font-tests.el` passes two tests covering both hosts, case/domain normalization, unknown-host fallback, custom mappings, existing/new GUI frames, terminal exclusion and duplicate-hook prevention. The module also passes byte compilation with warnings treated as errors. Font rendering on the other device requires loading the synchronized config there.
+Validation: `emacs -Q --batch -l ~/emacstools/my-device-font-tests.el` passes five tests covering hostname lookup, thresholds, 4K/FHD dimensions, compositor scaling, invalid-data fallback, GUI/terminal behavior and monitor changes without repeatedly resetting manual fonts. The module also passes byte compilation with warnings treated as errors. Font rendering on the other device requires loading the synchronized config there.
 
 ### Line numbers, minibuffer and breadcrumb backgrounds
 
@@ -1277,7 +1295,8 @@ This registry comes from reading local Lisp forms without loading the complete i
 
 | Command | Purpose |
 |---|---|
-| `my/apply-device-font` | Apply the hostname-selected editing font to current and future graphical frames. |
+| `my/apply-device-font` | Apply monitor-selected fonts and refresh the monitor timer, with hostname fallback. |
+| `my/device-font-describe` | Report monitor measurements, scale and selected font. |
 
 #### `emacstools/my-startup-performance.el`
 
@@ -1311,6 +1330,10 @@ Defaults are source expressions, not evaluated live values. The main init may ov
 | `my/device-font-family` | `"JetBrains Mono"` | Graphical editing font family. |
 | `my/device-font-sizes` | `(("N900D9658" . 9) ("mp-linux" . 11))` | Case-insensitive short hostname → point-size mapping. |
 | `my/device-font-default-size` | `11` | Font size on unmatched devices. |
+| `my/device-font-use-monitor-dpi` | `t` | Prefer monitor DPI over hostname sizing. |
+| `my/device-font-dpi-sizes` | `((140 . 13) (110 . 12) (0 . 11))` | Effective DPI thresholds and point sizes. |
+| `my/device-font-monitor-max-size` | `13` | Cap on automatic monitor sizing in points. |
+| `my/device-font-monitor-interval` | `2` | Monitor polling seconds; nil disables polling. |
 | `my/helm-files-wide-window` | `t` | Full-width bottom file chooser while preserving editor splits. |
 | `my/helm-files-window-height` | `0.35` | Desired chooser height as a fraction of frame height. |
 | `my/helm-files-edit-in-minibuffer` | `t` | Visible, wrapping path input for Helm file browsing. |
@@ -1889,7 +1912,7 @@ File icons first use a known filename/regexp or extension mapping from Nerd Icon
 | Separator / hint text | `shadow` |
 | Hover | `my/context-breadcrumb-hover`, underline and no box |
 
-Syntax faces supply **colors only**. Their family, height, bold, italic, underline and boxes do not propagate into the bar. The default is the same normal editing font and size used in C/C++ buffers (your frame configuration uses JetBrains Mono at 9 pt on N900D9658 and 11 pt on mp-linux, with 11 pt as the fallback), with syntax colors and the innermost section bold. Org heading scaling, variable-pitch remaps and buffer text zoom do not resize the breadcrumb. Nerd Font icons keep their own symbol font and use the configured absolute size.
+Syntax faces supply **colors only**. Their family, height, bold, italic, underline and boxes do not propagate into the bar. The default is the same normal editing font and size used in C/C++ buffers (your frame configuration uses monitor-selected JetBrains Mono sizes, with the device sizes as fallback), with syntax colors and the innermost section bold. Org heading scaling, variable-pitch remaps and buffer text zoom do not resize the breadcrumb. Nerd Font icons keep their own symbol font and use the configured absolute size.
 
 Use `M-x customize-group RET my-context-breadcrumb RET` to adjust the new typography options. `nil` font family/size means the frame's `default` face, resolved without buffer-local remaps. Changing the frame font deliberately changes this default; set a family and integer size to fix it independently. `my/context-breadcrumb-face-attributes` takes priority over the basic font options; `my/context-breadcrumb-current-weight` overrides its weight for the innermost section. Set current-weight to nil for uniform styling. Syntax colors can still be changed with `customize-face`; a foreground in face-attributes overrides all syntax colors.
 

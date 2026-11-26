@@ -49,7 +49,7 @@ These instructions apply to this repository. They record the owner's preferences
 
 - The recorded build is GNU Emacs 31.1.50, revision `bcfc4e7e1973`, with PGTK, HarfBuzz, tree-sitter, native compilation and Xwidgets support. Verify capabilities rather than assuming them on another build.
 - The config is shared between `mp-linux` (Pop!_OS) and `N900D9658` (Debian/WSL2). Device differences should be configurable and detected rather than maintained as divergent copies.
-- Current GUI font sizes in `my-device-font.el` are JetBrains Mono **11 pt on mp-linux**, **9 pt on N900D9658**, and 11 pt fallback. Preserve the current source values; older discussion mentioned a different WSL size.
+- Current GUI font sizes in `my-device-font.el` are JetBrains Mono **11 pt on mp-linux**, **9 pt on N900D9658**, and 11 pt fallback. Keep these as fallback values. Prefer monitor DPI by default: below 110 → 11 pt, 110–139 → 12 pt, 140+ → 13 pt (automatic sizes capped at 13 pt by preference); thresholds, enablement and monitor polling are configurable. Recalculate per graphical frame when its dominant monitor changes; terminals remain untouched.
 - Keep GUI and terminal colors as similar as the display supports. Use capability checks for truecolor/256-color/limited-color behavior. Terminal font choice and transparency belong to the terminal application.
 - Main text should be neutral gray, not yellowish (`#B8B8B8` in the config). The configured graphical background opacity is **87**.
 - Match line-number, minibuffer and breadcrumb backgrounds to the editor. Avoid bright boxes or mismatched background slabs. Do not describe a face color blend as independent transparency.

@@ -104,14 +104,14 @@
   {
     "source": "emacstools/my-device-font-tests.el",
     "destination": "emacstools/my-device-font-tests.el",
-    "source_sha256": "7e3c62270ab6d917d0762e75634bd97b280f354410dbfa9999e48d09138696b4",
-    "export_sha256": "9d789f1b2a648ff29f07e03a2de84e074a4a08c4cb348e9bd41932ccdf53de54"
+    "source_sha256": "687e9876ba1702829334ee16d26c06e9818799de1661abc126522fe3ad006676",
+    "export_sha256": "687e9876ba1702829334ee16d26c06e9818799de1661abc126522fe3ad006676"
   },
   {
     "source": "emacstools/my-device-font.el",
     "destination": "emacstools/my-device-font.el",
-    "source_sha256": "d85d6af2a80d3c73302cbc22f9a1239e54b12ae51e2d7ca040f319856c417962",
-    "export_sha256": "d85d6af2a80d3c73302cbc22f9a1239e54b12ae51e2d7ca040f319856c417962"
+    "source_sha256": "f575e51e5ab908810079ba9bb863e4d654a0228234e66f10f3f904c3aaac732b",
+    "export_sha256": "f575e51e5ab908810079ba9bb863e4d654a0228234e66f10f3f904c3aaac732b"
   },
   {
     "source": "emacstools/my-editing-line-numbers.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "422c08969aec2e48418870309e5d96467ed3aec0f530cd1f77c6af17851efbc8",
-    "export_sha256": "422c08969aec2e48418870309e5d96467ed3aec0f530cd1f77c6af17851efbc8"
+    "source_sha256": "9f26fcfdef883c1c0f21008791e885c2e1ec1b09145d1e5e32cae7e078241a00",
+    "export_sha256": "9f26fcfdef883c1c0f21008791e885c2e1ec1b09145d1e5e32cae7e078241a00"
   },
   {
     "source": "emacstools/my-notes.el",
