@@ -1018,6 +1018,8 @@ The line limit is buffer-local to Eglot-managed buffers and also respects Emacs�
 | `my/eglot-eldoc-color-kind` | `t` | Color function/variable/macro and other kind labels red |
 | `my/eglot-eldoc-kind-style` | `icons` | Nerd Font kind icon; `text` restores word labels; automatic text fallback without library/glyph |
 | `my/eglot-eldoc-wrap` | `t` | Compact and wrap summaries to the echo window’s width/height budget |
+| `my/eglot-eldoc-icon-height` | `1.0` | Base size, keeping the function icon at its original readable size |
+| `my/eglot-eldoc-icon-scales` | Per-kind ratios | Match other icons’ visible height to the function glyph |
 
 Use `M-x customize-group RET my/eglot-eldoc`, then `M-x my/eglot-eldoc-install` to apply option changes. For example:
 
@@ -1032,7 +1034,7 @@ The main Eglot configuration loads the module automatically. Reload in an existi
 (load-file "~/emacstools/my-eglot-eldoc.el")
 ```
 
-Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: twenty-nine isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
+Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: thirty isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
 
 The external executables/packages must be available in Emacs's environment. These are configured invocations, not evidence that the servers are currently running. `eglot-booster-mode` is enabled through its Quelpa package. Eglot event-buffer configuration requests size 0 and full format. The Python module also sets unnecessary/deprecated diagnostic-tag faces to inherit default.
 
@@ -1064,7 +1066,17 @@ Red Nerd Font kind icons replace word labels by default:
 | Property | `nf-cod-symbol_property` |  |
 
 The `nerd-icons` library supplies each glyph’s font family; the configurable
-red kind face is added without dropping that family. Text labels remain a
+red kind face is added without dropping that family. All icons previously
+used nominal height 1.0, but their drawn heights differ in the bundled font:
+function 2048 units, variable 1320, parameter 1172, field 1806 and constant
+1470. Per-kind optical corrections now match their visible height to the
+function icon (variable ×1.5515, parameter ×1.7474, field ×1.1340,
+macro/constant ×1.3932); the function/method size stays unchanged. Enlarged
+glyphs receive a vertical adjustment to keep their centers aligned. The ratios
+are configurable for other font versions. These face-size corrections apply
+in graphical Emacs; terminal glyph size is controlled by the terminal font.
+A regression test checks the corrected ink heights; live GUI appearance still
+needs visual verification. Text labels remain a
 fallback if the library/glyph is unavailable. Terminal font coverage still
 depends on the terminal’s font. GitHub may not render these private-use glyphs.
 
@@ -1134,7 +1146,7 @@ one dismissal hook; reloading cancels the previous timer. Requests occur only
 after the configured dwell, not on every poll. Regression tests cover dwell,
 one request per target, stale replies, cursor preservation, diagnostic priority,
 TTY/disabled behavior, shared geometry, retained full-document faces and cleanup
-on reinstall/disable. Twenty-nine Eglot ElDoc tests and thirteen existing
+on reinstall/disable. Thirty Eglot ElDoc tests and thirteen existing
 ShellCheck popup tests pass in isolated batch Emacs; live GUI placement has not
 been visually verified by this change.
 

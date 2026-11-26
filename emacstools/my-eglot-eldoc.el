@@ -48,6 +48,19 @@ Icons fall back to text when the library or glyph is unavailable."
   "Pack and wrap echo summaries to the minibuffer width and line budget."
   :type 'boolean :group 'my/eglot-eldoc)
 
+(defcustom my/eglot-eldoc-icon-height 1.0
+  "Base icon height, relative to the function icon's normal font size."
+  :type 'number :group 'my/eglot-eldoc)
+
+(defcustom my/eglot-eldoc-icon-scales
+  '(("variable" . 1.5515) ("field" . 1.1340) ("parameter" . 1.7474)
+    ("macro" . 1.3932) ("constant" . 1.3932))
+  "Optical height corrections relative to the function icon.
+Ratios use glyph ink bounds in the bundled Symbols Nerd Font Mono NFM.ttf:
+function height 2048; variable 1320, field 1806, parameter 1172, constant 1470.
+Unlisted kinds use 1.0.  Adjust these ratios if using a different font version."
+  :type '(alist :key-type string :value-type number) :group 'my/eglot-eldoc)
+
 (declare-function nerd-icons-codicon "nerd-icons")
 (defconst my/eglot-eldoc--kind-icons
   '(("function" . "nf-cod-symbol_method") ("method" . "nf-cod-symbol_method")
@@ -59,9 +72,15 @@ Icons fall back to text when the library or glyph is unavailable."
 (defun my/eglot-eldoc--kind-label (kind)
   "Return a compact label for KIND, retaining Nerd Font properties."
   (let* ((name (cdr (assoc kind my/eglot-eldoc--kind-icons)))
+         (scale (or (cdr (assoc kind my/eglot-eldoc-icon-scales)) 1.0))
          (icon (and name (eq my/eglot-eldoc-kind-style 'icons)
                     (require 'nerd-icons nil t)
-                    (ignore-errors (nerd-icons-codicon name))))
+                    (ignore-errors
+                      (nerd-icons-codicon
+                       name :height (* my/eglot-eldoc-icon-height scale)
+                       ;; Glyph centers are at about 0.3 em above baseline.
+                       ;; Lower enlarged glyphs to retain the function center.
+                       :v-adjust (* my/eglot-eldoc-icon-height -0.3 (- scale 1.0))))))
          (label (if (and (stringp icon) (> (length icon) 0)
                          (char-displayable-p (aref icon 0)))
                     (copy-sequence icon) (copy-sequence kind))))
