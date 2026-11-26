@@ -13,7 +13,7 @@ anything, load Helm eagerly, start builds or enable the proposed history feature
 | `C-c b b` | Choose and run a project build task. |
 | `C-c b p` | Preview a task's command. |
 | `C-c b c` | Choose its build/Eglot container without starting a build. |
-| `C-c b r` | Repeat the last chosen task for this project. |
+| `g` in the build buffer | Repeat that build; no separate C-c b r shortcut. |
 | `C-c c` | Compare buffers with Ediff. |
 | `C-c u` | Vundo; unchanged. |
 | `C-c .` | Breadcrumb navigation; unchanged. |

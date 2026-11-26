@@ -348,8 +348,9 @@ This command does not run a build.  Restart requires an explicit action."
     (define-key map (kbd "b") #'my/helm-project-build)
     (define-key map (kbd "p") (lambda () (interactive) (my/helm-project-build t)))
     (define-key map (kbd "c") #'my/project-build-select-container)
-    (define-key map (kbd "r") #'my/project-build-repeat)
     map))
+;; Also remove the old entry from an existing map when reloading this file.
+(define-key my/project-build-map (kbd "r") nil)
 ;; Remove only our old uppercase binding when upgrading an active session.
 (when (eq (lookup-key global-map (kbd "C-c B")) my/project-build-map)
   (global-unset-key (kbd "C-c B")))

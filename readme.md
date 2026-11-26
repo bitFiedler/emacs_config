@@ -625,7 +625,7 @@ The custom main Doom modeline has bar, matches, buffer identity, remote host, po
 | `C-c C-<` | Mark all matching occurrences |
 | `M-S-<arrow>` | Drag Stuff movement where applicable |
 | `C-c c` | Compare buffers with Ediff |
-| `C-c b b` / `C-c b r` | Choose a project build / repeat its last task |
+| `C-c b b` / `g` in a build buffer | Choose a project build / repeat that build |
 | `C-c p` / `C-c P` | Print buffer / region with faces |
 | `F12` / `F11` | a2ps print buffer / region |
 | `C-c l` | Org store link |
@@ -638,7 +638,7 @@ The custom main Doom modeline has bar, matches, buffer identity, remote host, po
 
 `~/emacstools/my-key-discovery.el` enables the bundled `which-key-mode` (Emacs 30+; older builds need the package). Pause for 0.5 seconds after a prefix such as `C-c` or `C-c b` to see available continuations. `C-h` during a prefix requests help early. The popup uses a bottom side window across the frame, up to 40% of its height, and at most two columns; long descriptions naturally reduce this to one column. Description width follows the available frame width instead of the default 27-character cutoff. Readable build labels and display-only conversion of hyphenated command names into words improve scanning. Very long descriptions still use ellipsis to fit: use `C-h k` for the exact command and its documentation. Names shown by `M-x` are unchanged.
 
-Current keys: `C-c b` is the project-build prefix (`b` choose, `p` preview, `c` container, `r` repeat), `C-c c` is `ediff-buffers`, and `C-c H` is Helm. The old build prefix `C-c B` is removed when it still points at this config's build map. The old global Helm assignment at `C-c h` is removed, leaving lowercase h available for the proposed history feature. Helm Find Files keeps its own local `C-c h` file/directory history binding. Prefer lowercase keys for new personal shortcuts; Helm's uppercase key is an explicit requested exception. Other unused lowercase candidates found in the personal configuration include `C-c d`, `C-c j`, `C-c k` and `C-c o`; effective mode maps must still be checked before claiming they are universally free.
+Current keys: `C-c b` is the project-build prefix (`b` choose, `p` preview, `c` container; `g` in the build buffer repeats), `C-c c` is `ediff-buffers`, and `C-c H` is Helm. The old build prefix `C-c B` is removed when it still points at this config's build map. The old global Helm assignment at `C-c h` is removed, leaving lowercase h available for the proposed history feature. Helm Find Files keeps its own local `C-c h` file/directory history binding. Prefer lowercase keys for new personal shortcuts; Helm's uppercase key is an explicit requested exception. Other unused lowercase candidates found in the personal configuration include `C-c d`, `C-c j`, `C-c k` and `C-c o`; effective mode maps must still be checked before claiming they are universally free.
 
 Settings are in `my-key-discovery.el`; customize `my/which-key-humanize-command-names` to keep raw symbol names instead of words, or use `M-x customize-group RET which-key` for layout/timing options. Reload this module with `M-: (load-file "~/emacstools/my-key-discovery.el")` to apply the key migration and enable Which-Key in an active session without loading the full init. No history implementation or placeholder history map is enabled by that reload. The module does not load Helm or execute a build. See [key discovery](docs/key-discovery.md).
 
@@ -2581,9 +2581,9 @@ Checks for this documentation cover source/module coverage, local links, table/f
 
 ## Project build task chooser (proof of concept)
 
-`emacstools/my-project-build.el` adds native and Docker project tasks through Helm and built-in compilation mode. `C-c b b` opens the chooser, `C-c b p` previews commands without running them, and `C-c b r` repeats the current project's last task. In the build buffer use `g` to repeat, `RET` on a diagnostic, or `M-g n` / `M-g p` to navigate errors. `C-c c` compares buffers with Ediff; `C-<f5>` remains buffer reload.
+`emacstools/my-project-build.el` adds native and Docker project tasks through Helm and built-in compilation mode. `C-c b b` opens the chooser, `C-c b p` previews commands without running them, and `g` in its build buffer repeats the command. In the build buffer use `g` to repeat, `RET` on a diagnostic, or `M-g n` / `M-g p` to navigate errors. `C-c c` compares buffers with Ediff; `C-<f5>` remains buffer reload.
 
-After selecting a task with `C-c b b`, use `C-c b r` from an editing buffer in the same project to repeat its exact command, flags and working directory. Selecting a different task updates the last choice. Make decides what needs rebuilding. Repeat history is per project in the current session while its last build buffer exists.
+After selecting a task with `C-c b b`, switch to its build buffer and use `g` to repeat the exact command, flags and working directory. The redundant `C-c b r` prefix binding has been removed. `M-x my/project-build-repeat` remains available from a source buffer without a shortcut. Make decides what needs rebuilding; repeat state remains per project while its build buffer exists.
 
 Build output follows automatically while its live end is visible. Scroll up to pause that window; scroll back to the bottom or press `M->` to resume. Split windows follow independently. Reloading the module updates running build buffers without restarting their builds.
 
@@ -2592,7 +2592,7 @@ Configure named commands in project-local `my/project-build-tasks`. Optional `my
 When multiple running image/checkout-mount matches exist, `C-c b b` offers their
 names/IDs and **Reuse / connect**, **Restart selected container**, or **Cancel**.
 Restart requires confirmation and affects only the selected container. Rebuilds
-(`C-c b r`, `g`) keep the selected ID and revalidate its image/mount; they do not
+(`g` in the build buffer) keep the selected ID and revalidate its image/mount; they do not
 repeat the restart. Choose a task afresh to change containers or replace an old
 saved command. Previews remain free of Docker queries. Use `C-c b c` to choose without building. The selected container is shared with
 future Eglot connections; then use `M-x eglot` or `M-x eglot-reconnect`.
@@ -2628,7 +2628,7 @@ The first offline-help integration could raise `Symbol’s function definition i
 
 ## General Docker build auto-start
 
-The shared project-build runner now starts a background container by default when no exact image/checkout-mount match exists, reuses running matches and restarts its own stopped managed container. Explicit opt-out is `--no-auto-start` or `:docker-auto-start nil`; previews remain side-effect free. General `:docker-environment` mappings (`"TARGET_NAME=SOURCE_NAME"`) support first-available fallback sources without credential values in arguments or logs. Reload with `M-: (progn (load-file "~/emacstools/my-project-build.el") (hack-local-variables))`, then choose the task afresh with `C-c b b` before repeating with `C-c b r`. Containers remain running after builds. Sixteen runner tests and nine batch Emacs checks passed; the scrolling rendering test remains a separate terminal check. A live tool check verified background startup, tools and credential presence without compiling or cleaning a project. See [project build tasks](docs/project-build-tasks.md).
+The shared project-build runner now starts a background container by default when no exact image/checkout-mount match exists, reuses running matches and restarts its own stopped managed container. Explicit opt-out is `--no-auto-start` or `:docker-auto-start nil`; previews remain side-effect free. General `:docker-environment` mappings (`"TARGET_NAME=SOURCE_NAME"`) support first-available fallback sources without credential values in arguments or logs. Reload with `M-: (progn (load-file "~/emacstools/my-project-build.el") (hack-local-variables))`, then choose the task afresh with `C-c b b` before repeating with `g` in its build buffer. Containers remain running after builds. Sixteen runner tests and nine batch Emacs checks passed; the scrolling rendering test remains a separate terminal check. A live tool check verified background startup, tools and credential presence without compiling or cleaning a project. See [project build tasks](docs/project-build-tasks.md).
 
 ### Restoring older Python sessions with Elpy
 

@@ -90,7 +90,7 @@ These instructions apply to this repository. They record the owner's preferences
 
 ## Editing, search, preview and integrations
 
-- Prefer lowercase letters for new personal shortcuts; avoid requiring Shift for capitals. The owner explicitly moved Helm to `C-c H` as an exception, freeing `C-c h` for the proposed history feature. Builds use `C-c b` (`b` choose, `p` preview, `c` container, `r` repeat); buffer Ediff uses `C-c c`. Preserve Vundo `C-c u` and breadcrumb `C-c .`.
+- Prefer lowercase letters for new personal shortcuts; avoid requiring Shift for capitals. The owner explicitly moved Helm to `C-c H` as an exception, freeing `C-c h` for the proposed history feature. Builds use `C-c b` (`b` choose, `p` preview, `c` container); repeat with `g` in the build buffer. Buffer Ediff uses `C-c c`. Preserve Vundo `C-c u` and breadcrumb `C-c .`.
 - Enable Which-Key prefix discovery with readable labels and width-aware descriptions; keep popup text legible in split windows and preserve the real command names for `M-x`/`C-h k`.
 
 - Enable Flycheck in programming modes except `*scratch*`. Use Nerd Font diagnostic markers on the left and clear, bright underlines with a subtle background tint; retain syntax foreground colors and existing Eglot/Flymake behavior.

@@ -108,7 +108,7 @@
       (when-let* ((visited (get-file-buffer file))) (kill-buffer visited))
       (delete-directory root t))))
 
-(ert-deftest my/build-helm-selection-repeats-exact-command-from-source ()
+(ert-deftest my/build-helm-selection-repeats-exact-command-in-build-buffer ()
   (let* ((root (file-name-as-directory (make-temp-file "build repeat " t)))
          (my/project-build-root root)
          (my/project-build--last (make-hash-table :test #'equal))
@@ -140,9 +140,10 @@
           (my/build-test--wait buffer)
           (with-current-buffer buffer
             (should (equal (car compilation-arguments) "printf chosen")))
-          ;; Invoke C-c b r from the editing buffer, not the build buffer.
-          (switch-to-buffer source)
-          (call-interactively (lookup-key my/project-build-map (kbd "r")))
+          ;; Repeat with g in the build buffer; the redundant prefix is gone.
+          (should-not (lookup-key my/project-build-map (kbd "r")))
+          (switch-to-buffer buffer)
+          (call-interactively (key-binding (kbd "g")))
           (my/build-test--wait buffer)
           (with-current-buffer buffer
             (should (equal (car compilation-arguments) "printf chosen"))

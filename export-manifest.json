@@ -158,8 +158,8 @@
   {
     "source": "emacstools/my-key-discovery.el",
     "destination": "emacstools/my-key-discovery.el",
-    "source_sha256": "88e608f493450edf0fba0dce3711e3b7984146a513445f473deeb46f93684356",
-    "export_sha256": "88e608f493450edf0fba0dce3711e3b7984146a513445f473deeb46f93684356"
+    "source_sha256": "a10a372f161767b277d0b99aa87d30627ed0491812a2cde1c945b309c1859dba",
+    "export_sha256": "a10a372f161767b277d0b99aa87d30627ed0491812a2cde1c945b309c1859dba"
   },
   {
     "source": "emacstools/my-markdown-preview-tests.el",
@@ -284,8 +284,8 @@
   {
     "source": "emacstools/my-project-build.el",
     "destination": "emacstools/my-project-build.el",
-    "source_sha256": "6ed25c8335d33e13911ec85a1ac655b8b93f9dce5c7a7ace637ddf5435008e6d",
-    "export_sha256": "6ed25c8335d33e13911ec85a1ac655b8b93f9dce5c7a7ace637ddf5435008e6d"
+    "source_sha256": "410920e43d2b93e97e37e759edf4cef0ffcc76910424d69c2ba0d1eefb3af1cf",
+    "export_sha256": "410920e43d2b93e97e37e759edf4cef0ffcc76910424d69c2ba0d1eefb3af1cf"
   },
   {
     "source": "emacstools/my-project-build.py",
@@ -296,8 +296,8 @@
   {
     "source": "emacstools/my-project-build-tests.el",
     "destination": "emacstools/my-project-build-tests.el",
-    "source_sha256": "bd0523c25837eeaf8883ed83f7d07abf9db722b6b6903a4c04d5e45447274273",
-    "export_sha256": "bd0523c25837eeaf8883ed83f7d07abf9db722b6b6903a4c04d5e45447274273"
+    "source_sha256": "8a725033629c9cf571958b228f485c746d5b827f93f6f4b60e5cf7de4a188ae9",
+    "export_sha256": "8a725033629c9cf571958b228f485c746d5b827f93f6f4b60e5cf7de4a188ae9"
   },
   {
     "source": "tests/test_project_build.py",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "f63bca72255388ebb69453af67385a5f84486d7f6e99269952b65e8b4013c6dd",
-    "export_sha256": "f63bca72255388ebb69453af67385a5f84486d7f6e99269952b65e8b4013c6dd"
+    "source_sha256": "422c08969aec2e48418870309e5d96467ed3aec0f530cd1f77c6af17851efbc8",
+    "export_sha256": "422c08969aec2e48418870309e5d96467ed3aec0f530cd1f77c6af17851efbc8"
   },
   {
     "source": "emacstools/my-notes.el",

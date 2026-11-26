@@ -8,7 +8,7 @@
 | --- | --- |
 | `C-c b b` / `M-x my/helm-project-build` | Choose and run a task |
 | `C-c b p` / `C-u M-x my/helm-project-build` | Choose a task and preview its command without running it |
-| `C-c b r` / `M-x my/project-build-repeat` | Repeat this project's most recent task |
+| `g` in a build buffer | Repeat that buffer's command |
 | `g` in a build buffer | Repeat that buffer's task |
 | `C-v` / `M-v` | Page down / up; CUA remaps these to its scrolling commands |
 | `SPC` / Backspace | Additional compilation-mode page down / up shortcuts |
@@ -19,9 +19,16 @@ Helm's action menu (`TAB`) also offers **Preview command**. Previews do not cont
 
 ## Repeat the last selected build
 
-Use `C-c b b` to select a task, then `C-c b r` from a source buffer in the same project to repeat that exact command, flags and working directory. Selecting another task changes the last choice. Make decides what needs rebuilding. `g` instead repeats the task belonging to the displayed build buffer. A running task cannot be started a second time through repeat.
+Use `C-c b b` to select a task, then switch to its build buffer and press
+`g` to repeat that exact command, flags and working directory. Selecting another
+task changes the chosen command. Make decides what needs rebuilding. The
+redundant `C-c b r` binding has been removed; `M-x my/project-build-repeat`
+remains available explicitly from a source buffer if needed. A running task
+cannot be started a second time through repeat.
 
-The current session stores the last build buffer for each project. Closing that buffer removes the available repeat target; choose the task again to recreate it. The chooser-to-repeat path is covered by an isolated test that selects an action through the chooser callbacks and invokes the actual `b`/`r` keymap commands from an editing buffer.
+Repeat history is per project while its last build buffer exists. The
+chooser-to-repeat test selects a task through Helm callbacks, then invokes the
+build buffer's actual `g` binding and checks the repeated command.
 
 ## Live output scrolling
 
@@ -162,7 +169,7 @@ its environment mappings:
        (hack-local-variables))
 ```
 
-Use `C-c b b`, then `C-c b r` for repeats. Older build buffers keep their
+Use `C-c b b`, then `g` in the build buffer for repeats. Older build buffers keep their
 saved arguments. The background container stays running after the build or
 build-buffer closure. Native tasks are unchanged. The generic startup is a
 minimal unprivileged environment; specialized device, KVM and signing setups
@@ -215,8 +222,8 @@ prompt; no running match follows the existing auto-start policy. Docker errors
 are reported rather than treated as missing containers. The selected container is shared with future Eglot connections; existing language
 servers keep their connection until reconnected.
 
-The resulting compilation command contains `--container ID`. `C-c b r` and `g`
-reuse that ID, without repeating the restart action. Each invocation revalidates
+The resulting compilation command contains `--container ID`. `g` in the build buffer
+reuses that ID, without repeating the restart action. Each invocation revalidates
 the image and exact bind mount. If that selected container is stopped,
 auto-start starts that same validated container; if it was deleted, choose the
 task again with `C-c b b`. Choosing a task afresh also lets you change the
