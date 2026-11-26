@@ -277,8 +277,11 @@ Recognition examines C/C++ expression statements and their called function names
 | Section | Symbol | Nerd Font name | Code point |
 |---|---|---|---|
 | File fallback |  | `nf-cod-file_code` | U+EAE9 |
-| Class / struct / enum |  | `nf-cod-symbol_class` | U+EB5B |
-| Namespace / module |  | `nf-cod-symbol_class` | U+EB5B |
+| Class |  | `nf-cod-symbol_class` | U+EB5B |
+| Struct |  | `nf-cod-symbol_structure` | U+EA91 |
+| Enum |  | `nf-cod-symbol_enum` | U+EA95 |
+| Interface |  | `nf-cod-symbol_interface` | U+EB61 |
+| Namespace / module |  | `nf-cod-symbol_namespace` | U+EA8B |
 | Function / method |  | `nf-cod-symbol_method` | U+EA8C |
 | Control flow |  | `nf-cod-source_control` | U+EA68 |
 | Leaf statement |  | `nf-cod-symbol_event` | U+EA86 |
@@ -291,7 +294,7 @@ Recognition examines C/C++ expression statements and their called function names
 
 Private-use symbols can appear as boxes in viewers without a Nerd Font.
 
-File icons first use a known filename/regexp or extension mapping from Nerd Icons. Otherwise they use the current major mode or its parents. Without either mapping they fall back to `nf-cod-file_code`. File icons require show-file and icons to be enabled; your file section is currently disabled. Non-file mappings live in the internal constant `my/context-breadcrumb--icons`; there is no individual icon Customize option.
+File icons first use a known filename/regexp or extension mapping from Nerd Icons. Otherwise they use the current major mode or its parents. Without either mapping they fall back to `nf-cod-file_code`. File icons require show-file and icons to be enabled; your file section is currently disabled. Semantic icon names and optical sizing now come from `my-symbol-icons.el`, shared with Eglot. Customize `my/symbol-icon-mapping` and `my/symbol-icon-scales`; JSON/YAML/Elisp keys and file-type selection retain their special handling. See [the shared mapping reference](my-symbol-icons.md). Namespace icons now use `symbol_namespace`; structures and enums have distinct icons. Existing colors and class/struct navigation remain intact.
 
 ## Faces and appearance
 

@@ -377,4 +377,12 @@
           (should (< (abs (- (* (plist-get args :height) (cdr pair)) 2048)) 1))
           (should (<= (plist-get args :v-adjust) 0)))))))
 
+(ert-deftest my/eglot-eldoc-additional-server-kinds ()
+  (dolist (kind '("interface" "struct" "enum" "enumMember" "typeParameter" "reference" "constructor"))
+    (let ((doc (format "```text\n(%s) Example\n```" kind)))
+      (should (equal (my/eglot-eldoc--summary doc) (concat kind " Example")))
+      (should (my/symbol-icon-name kind))))
+  (should (equal (my/eglot-eldoc--summary "struct `Example`\n```cpp\nstruct Example {};\n```")
+                 "struct struct Example {};")))
+
 (ert-run-tests-batch-and-exit)

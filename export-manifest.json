@@ -80,14 +80,14 @@
   {
     "source": "emacstools/my-context-breadcrumb-tests.el",
     "destination": "emacstools/my-context-breadcrumb-tests.el",
-    "source_sha256": "c2b621ada10ef56ef4eafb0ae2f1ae0cbb295388fc3a1491f8ad173c0233043b",
-    "export_sha256": "c2b621ada10ef56ef4eafb0ae2f1ae0cbb295388fc3a1491f8ad173c0233043b"
+    "source_sha256": "52c0e835d254044779d91d32e170cc7bb1caba18d7ca740573897026e9c37ea8",
+    "export_sha256": "52c0e835d254044779d91d32e170cc7bb1caba18d7ca740573897026e9c37ea8"
   },
   {
     "source": "emacstools/my-context-breadcrumb.el",
     "destination": "emacstools/my-context-breadcrumb.el",
-    "source_sha256": "80d0ca9521dc188bd854701e01e1a26df06d88bebf24eebc66525c1a26d49e7b",
-    "export_sha256": "80d0ca9521dc188bd854701e01e1a26df06d88bebf24eebc66525c1a26d49e7b"
+    "source_sha256": "18cc2f322444ceedec611aedb58adce98467b93b3cfc9f625347e823b7954a6d",
+    "export_sha256": "18cc2f322444ceedec611aedb58adce98467b93b3cfc9f625347e823b7954a6d"
   },
   {
     "source": "emacstools/my-deadgrep-recursion-tests.el",
@@ -398,13 +398,25 @@
   {
     "source": "emacstools/my-eglot-eldoc.el",
     "destination": "emacstools/my-eglot-eldoc.el",
-    "source_sha256": "bda53a6adbf47a6b4c8712c7389021a678af712f628c19453fc23cbb0cdb4109",
-    "export_sha256": "bda53a6adbf47a6b4c8712c7389021a678af712f628c19453fc23cbb0cdb4109"
+    "source_sha256": "d0e7f47fc364a131cbcd66d1fd538204d5d5abe2de8bfd0ffbffd3ae44b49aee",
+    "export_sha256": "d0e7f47fc364a131cbcd66d1fd538204d5d5abe2de8bfd0ffbffd3ae44b49aee"
   },
   {
     "source": "emacstools/my-eglot-eldoc-tests.el",
     "destination": "emacstools/my-eglot-eldoc-tests.el",
-    "source_sha256": "e59e6ab5b3aacc25bee7f7db6b55549df51933d6608070a605549a14fc985383",
-    "export_sha256": "e59e6ab5b3aacc25bee7f7db6b55549df51933d6608070a605549a14fc985383"
+    "source_sha256": "0980f1b1e3c2cdc06b772f436f2c6edede276b1dbb35814e2e78e8ffa74391f0",
+    "export_sha256": "0980f1b1e3c2cdc06b772f436f2c6edede276b1dbb35814e2e78e8ffa74391f0"
+  },
+  {
+    "source": "emacstools/my-symbol-icons.el",
+    "destination": "emacstools/my-symbol-icons.el",
+    "source_sha256": "8216e56fb12a15fda8a056ae39254a16a73f064f5cfd559bdfb1d5731aadae13",
+    "export_sha256": "8216e56fb12a15fda8a056ae39254a16a73f064f5cfd559bdfb1d5731aadae13"
+  },
+  {
+    "source": "emacstools/my-symbol-icons-tests.el",
+    "destination": "emacstools/my-symbol-icons-tests.el",
+    "source_sha256": "4d89aa59159326e9234f4e1532122bcba86cdbba5bc0262326d5652bfff845ce",
+    "export_sha256": "4d89aa59159326e9234f4e1532122bcba86cdbba5bc0262326d5652bfff845ce"
   }
 ]

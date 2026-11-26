@@ -948,4 +948,25 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
         (should (string-match-p ":frame-alpha-background" (buffer-string)))
         (should (string-match-p ":source-face-remaps" (buffer-string)))))))
 
+(ert-deftest audit-shared-struct-enum-namespace-icons ()
+  (audit-context "namespace Outer { struct Record { enum Choice { One, Two }; }; }" #'c++-ts-mode
+    (goto-char (point-min)) (search-forward "One")
+    (let ((kinds (mapcar #'my/context-breadcrumb--entry-kind (my/context-breadcrumb-entries))))
+      (should (memq 'namespace kinds))
+      (should (memq 'struct kinds))
+      (should (memq 'enum kinds)))
+    (should (equal (my/symbol-icon-name 'namespace) "nf-cod-symbol_namespace"))
+    (should (equal (my/symbol-icon-name 'struct) "nf-cod-symbol_structure"))
+    (my/context-breadcrumb-class)
+    (should (looking-at "enum Choice"))))
+
+(ert-deftest audit-shared-breadcrumb-key-exception ()
+  (let (received)
+    (cl-letf (((symbol-function 'my/symbol-icon)
+               (lambda (kind &rest _) (setq received kind) "X")))
+      (my/context-breadcrumb--symbol-icon 'property)
+      (should (eq received 'key))
+      (my/context-breadcrumb--symbol-icon 'namespace)
+      (should (eq received 'namespace)))))
+
 (ert-run-tests-batch-and-exit)

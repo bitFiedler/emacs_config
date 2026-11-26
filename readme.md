@@ -371,6 +371,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-clipboard-export.el` | Wraps the configured clipboard writer; replaces undecodable raw bytes only in external clipboard text |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
 | `my-eglot-modeline.el` | Dedicated Doom Nerd Font rocket (standard mode-line fallback); normal, orange warning and red error status |
+| `my-symbol-icons.el` | Shared VS Code semantic icon kinds and optical sizes for breadcrumbs and Eglot; caller-owned colors |
 | `my-eglot-eldoc.el` | Type/declaration-first Eglot echo summaries and asynchronous bounded mouse documentation |
 | `my-eglot-xref-keys.el` | Eglot-managed buffers use Xref definition/back/reference keys ahead of competing tag modes |
 | `emacs-libvterm/` | Added to `load-path`; local vterm Lisp and native module |
@@ -1019,7 +1020,7 @@ The line limit is buffer-local to Eglot-managed buffers and also respects Emacs�
 | `my/eglot-eldoc-kind-style` | `icons` | Nerd Font kind icon; `text` restores word labels; automatic text fallback without library/glyph |
 | `my/eglot-eldoc-wrap` | `t` | Compact and wrap summaries to the echo window’s width/height budget |
 | `my/eglot-eldoc-icon-height` | `1.0` | Base size, keeping the function icon at its original readable size |
-| `my/eglot-eldoc-icon-scales` | Per-kind ratios | Match other icons’ visible height to the function glyph |
+| `my/symbol-icon-scales` | Per-kind ratios | Shared optical sizing; `my/eglot-eldoc-icon-scales` remains an alias |
 
 Use `M-x customize-group RET my/eglot-eldoc`, then `M-x my/eglot-eldoc-install` to apply option changes. For example:
 
@@ -1034,13 +1035,24 @@ The main Eglot configuration loads the module automatically. Reload in an existi
 (load-file "~/emacstools/my-eglot-eldoc.el")
 ```
 
-Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: thirty isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
+Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: thirty-one isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
 
 The external executables/packages must be available in Emacs's environment. These are configured invocations, not evidence that the servers are currently running. `eglot-booster-mode` is enabled through its Quelpa package. Eglot event-buffer configuration requests size 0 and full format. The Python module also sets unnecessary/deprecated diagnostic-tag faces to inherit default.
 
 `my-eglot-retry-limit.el` keys retries by project plus language/mode group, reuses live/initializing connections and limits server starts to 10 per key. A connection must remain running for 60 seconds before its start budget resets. This avoids Python/clangd buffers in one project causing endless replacement sessions. Budgets and timers live in the current Emacs process, not a persistent disk database.
 
 `M-x my/eglot-reset-retries` clears stopped budgets; then `M-x eglot` explicitly reconnects. `M-x my/eglot-close-exited-event-buffers` closes finished Eglot JSONRPC event buffers containing the exit marker, preserving source buffers, stderr and live-server event buffers. Cleanup is also scheduled after process exit. For normal connection control use `eglot`, `eglot-reconnect`, `eglot-shutdown` and Eglot's buffer-local commands as appropriate.
+
+#### Shared semantic icon mapping
+
+`my-symbol-icons.el` now supplies all VS Code completion kinds to breadcrumbs
+and Eglot: functions/methods/constructors, variables, fields, type parameters,
+constants, classes, interfaces, structures, events, operators, modules,
+properties, enums/members, references, keywords, files/folders, colors, units,
+snippets and text. It also covers the existing breadcrumb-specific extensions.
+See [the complete mapping, aliases, configuration and reload instructions](docs/my-symbol-icons.md).
+Both features keep their existing colors. New kinds appear only when the parser
+or server supplies them; this does not alter completion candidate UIs.
 
 #### Compact signatures and kind icons
 
@@ -1146,7 +1158,7 @@ one dismissal hook; reloading cancels the previous timer. Requests occur only
 after the configured dwell, not on every poll. Regression tests cover dwell,
 one request per target, stale replies, cursor preservation, diagnostic priority,
 TTY/disabled behavior, shared geometry, retained full-document faces and cleanup
-on reinstall/disable. Thirty Eglot ElDoc tests and thirteen existing
+on reinstall/disable. Thirty-one Eglot ElDoc tests and thirteen existing
 ShellCheck popup tests pass in isolated batch Emacs; live GUI placement has not
 been visually verified by this change.
 
@@ -2083,8 +2095,11 @@ Recognition examines C/C++ expression statements and their called function names
 | Section | Symbol | Nerd Font name | Code point |
 |---|---|---|---|
 | File fallback |  | `nf-cod-file_code` | U+EAE9 |
-| Class / struct / enum |  | `nf-cod-symbol_class` |  |
-| Namespace / module |  | `nf-cod-symbol_class` |  |
+| Class |  | `nf-cod-symbol_class` | U+EB5B |
+| Struct |  | `nf-cod-symbol_structure` | U+EA91 |
+| Enum |  | `nf-cod-symbol_enum` | U+EA95 |
+| Interface |  | `nf-cod-symbol_interface` | U+EB61 |
+| Namespace / module |  | `nf-cod-symbol_namespace` | U+EA8B |
 | Function / method |  | `nf-cod-symbol_method` |  |
 | Control flow |  | `nf-cod-source_control` | U+EA68 |
 | Leaf statement |  | `nf-cod-symbol_event` | U+EA86 |
@@ -2097,7 +2112,7 @@ Recognition examines C/C++ expression statements and their called function names
 
 Private-use symbols can appear as boxes in viewers without a Nerd Font.
 
-File icons first use a known filename/regexp or extension mapping from Nerd Icons. Otherwise they use the current major mode or its parents. Without either mapping they fall back to `nf-cod-file_code`. File icons require show-file and icons to be enabled; your file section is currently disabled. Non-file mappings live in the internal constant `my/context-breadcrumb--icons`; there is no individual icon Customize option.
+File icons first use a known filename/regexp or extension mapping from Nerd Icons. Otherwise they use the current major mode or its parents. Without either mapping they fall back to `nf-cod-file_code`. File icons require show-file and icons to be enabled; your file section is currently disabled. Semantic icon names and optical sizing now come from `my-symbol-icons.el`, shared with Eglot. Customize `my/symbol-icon-mapping` and `my/symbol-icon-scales`; JSON/YAML/Elisp keys and file-type selection retain their special handling. See [the shared mapping reference](docs/my-symbol-icons.md). Namespace icons now use `symbol_namespace`; structures and enums have distinct icons. Existing colors and class/struct navigation remain intact.
 
 ### Faces and appearance
 

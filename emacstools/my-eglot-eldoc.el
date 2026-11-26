@@ -3,6 +3,13 @@
 (require 'cl-lib)
 (require 'eldoc)
 (require 'subr-x)
+(defvar my/symbol-icon-mapping)
+(declare-function my/symbol-icon "my-symbol-icons" (kind &rest args))
+(declare-function my/symbol-icon-name "my-symbol-icons" (kind))
+(unless (featurep 'my-symbol-icons)
+  (load (expand-file-name "my-symbol-icons.el"
+                          (file-name-directory (or load-file-name buffer-file-name))) nil t))
+
 
 (declare-function eglot-managed-p "eglot")
 
@@ -52,35 +59,17 @@ Icons fall back to text when the library or glyph is unavailable."
   "Base icon height, relative to the function icon's normal font size."
   :type 'number :group 'my/eglot-eldoc)
 
-(defcustom my/eglot-eldoc-icon-scales
-  '(("variable" . 1.5515) ("field" . 1.1340) ("parameter" . 1.7474)
-    ("macro" . 1.3932) ("constant" . 1.3932))
-  "Optical height corrections relative to the function icon.
-Ratios use glyph ink bounds in the bundled Symbols Nerd Font Mono NFM.ttf:
-function height 2048; variable 1320, field 1806, parameter 1172, constant 1470.
-Unlisted kinds use 1.0.  Adjust these ratios if using a different font version."
-  :type '(alist :key-type string :value-type number) :group 'my/eglot-eldoc)
+(defvaralias 'my/eglot-eldoc-icon-scales 'my/symbol-icon-scales)
 
-(declare-function nerd-icons-codicon "nerd-icons")
 (defconst my/eglot-eldoc--kind-icons
-  '(("function" . "nf-cod-symbol_method") ("method" . "nf-cod-symbol_method")
-    ("variable" . "nf-cod-symbol_variable") ("field" . "nf-cod-symbol_field")
-    ("parameter" . "nf-cod-symbol_parameter") ("macro" . "nf-cod-symbol_constant")
-    ("constant" . "nf-cod-symbol_constant") ("class" . "nf-cod-symbol_class")
-    ("module" . "nf-cod-symbol_namespace") ("property" . "nf-cod-symbol_property")))
+  (mapcar (lambda (entry) (cons (symbol-name (car entry)) (cdr entry)))
+          my/symbol-icon-mapping)
+  "Compatibility view of the shared semantic mapping.")
 
 (defun my/eglot-eldoc--kind-label (kind)
   "Return a compact label for KIND, retaining Nerd Font properties."
-  (let* ((name (cdr (assoc kind my/eglot-eldoc--kind-icons)))
-         (scale (or (cdr (assoc kind my/eglot-eldoc-icon-scales)) 1.0))
-         (icon (and name (eq my/eglot-eldoc-kind-style 'icons)
-                    (require 'nerd-icons nil t)
-                    (ignore-errors
-                      (nerd-icons-codicon
-                       name :height (* my/eglot-eldoc-icon-height scale)
-                       ;; Glyph centers are at about 0.3 em above baseline.
-                       ;; Lower enlarged glyphs to retain the function center.
-                       :v-adjust (* my/eglot-eldoc-icon-height -0.3 (- scale 1.0))))))
+  (let* ((icon (and (eq my/eglot-eldoc-kind-style 'icons)
+                    (my/symbol-icon kind :height my/eglot-eldoc-icon-height)))
          (label (if (and (stringp icon) (> (length icon) 0)
                          (char-displayable-p (aref icon 0)))
                     (copy-sequence icon) (copy-sequence kind))))
@@ -180,7 +169,7 @@ Unrecognized modes keep plain code; the kind label can still be colored."
                                   (python-mode . python-mode)
                                   (emacs-lisp-mode . emacs-lisp-mode)
                                   (sh-mode . sh-mode) (bash-ts-mode . sh-mode))))))
-      (if (not (assoc kind my/eglot-eldoc--kind-icons))
+      (if (not (my/symbol-icon-name kind))
           summary
         (when (and my/eglot-eldoc-syntax-highlighting mode)
           (setq code
@@ -233,7 +222,7 @@ Other server formats fall back to their original full documentation."
   (when (stringp documentation)
     (let ((text (substring-no-properties documentation)) kind name type declaration)
       (when (string-match
-             "\\`[ \t\n#*]*\\(variable\\|field\\|parameter\\|function\\|method\\|macro\\)[ \t]+`?\\([^` \t\n]+\\)"
+             "\\`[ \t\n#*]*\\(variable\\|field\\|parameter\\|function\\|method\\|macro\\|constructor\\|class\\|interface\\|struct\\|namespace\\|module\\|constant\\|property\\|enumMember\\|enum\\|typeParameter\\|event\\|operator\\|reference\\|keyword\\|file\\|folder\\|color\\|unit\\|snippet\\|text\\)[ \t]+`?\\([^` \t\n]+\\)"
              text)
         (setq kind (match-string 1 text) name (match-string 2 text))
         (when (string-match "^Type:[ \t]*`?\\([^`\n]+\\)" text)
@@ -250,6 +239,8 @@ Other server formats fall back to their original full documentation."
           (concat kind " " declaration))
          ((and (equal kind "macro") declaration)
           (concat "macro " (string-remove-prefix "#define " declaration)))
+         ((and declaration (my/symbol-icon-name kind))
+          (concat kind " " declaration))
          (t documentation))))))
 
 (defun my/eglot-eldoc--summary (documentation &optional mode)
@@ -265,7 +256,7 @@ to the original hover rather than guessing types from documentation prose."
                        (car (split-string text "\n[ \t]*\n"))))
                kind)
           (cond
-           ((string-match "\\`[ \t]*([ \t]*\\(function\\|method\\|variable\\|parameter\\|property\\|class\\|module\\|constant\\))[ \t]*" code)
+           ((string-match "\\`[ \t]*([ \t]*\\(function\\|method\\|constructor\\|variable\\|parameter\\|typeParameter\\|property\\|class\\|module\\|constant\\|interface\\|struct\\|event\\|operator\\|enumMember\\|enum\\|reference\\|keyword\\|file\\|folder\\|color\\|unit\\|snippet\\|text\\))[ \t]*" code)
             (setq kind (match-string 1 code) code (substring code (match-end 0))))
            ((and (or fenced (memq mode '(python-mode python-ts-mode)))
                  (string-match-p "\\`[ \t]*\\(?:async[ \t]+\\)?def[ \t]+" code))
@@ -369,7 +360,7 @@ Reapply using `my/eglot-eldoc-install' after changing this option."
           (setq text (copy-sequence text))
           (when (and my/eglot-eldoc-color-kind
                      (string-match
-                      "\\`[ \t\n#*]*\\(variable\\|field\\|parameter\\|function\\|method\\|macro\\)\\_>"
+                      "\\`[ \t\n#*]*\\(variable\\|field\\|parameter\\|function\\|method\\|macro\\|constructor\\|class\\|interface\\|struct\\|namespace\\|module\\|constant\\|property\\|enumMember\\|enum\\|typeParameter\\|event\\|operator\\|reference\\|keyword\\|file\\|folder\\|color\\|unit\\|snippet\\|text\\)\\_>"
                       text))
             (put-text-property (match-beginning 1) (match-end 1)
                                'face 'my/eglot-eldoc-kind text))

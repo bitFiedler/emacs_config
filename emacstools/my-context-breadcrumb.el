@@ -8,6 +8,13 @@
 
 (require 'cl-lib)
 (require 'subr-x)
+(defvar my/symbol-icon-mapping)
+(declare-function my/symbol-icon "my-symbol-icons" (kind &rest args))
+(declare-function my/symbol-icon-name "my-symbol-icons" (kind))
+(unless (featurep 'my-symbol-icons)
+  (load (expand-file-name "my-symbol-icons.el"
+                          (file-name-directory (or load-file-name buffer-file-name))) nil t))
+
 (require 'treesit)
 (require 'xref)
 (require 'pulse)
@@ -386,9 +393,14 @@ Only already installed grammars are used; no downloads or mode changes."
       (my/context-breadcrumb--describe-json node))
      ((eq (treesit-language-at (treesit-node-start node)) 'yaml)
       (my/context-breadcrumb--describe-yaml node))
-     ((member type '("class_definition" "class_specifier" "struct_specifier"
-                     "class_declaration" "struct_item" "enum_specifier" "enum_item"))
-      (list 'class (my/context-breadcrumb--name node) "class"))
+     ((member type '("class_definition" "class_specifier" "class_declaration"
+                     "struct_specifier" "struct_item" "enum_specifier" "enum_item"
+                     "interface_declaration"))
+      (let ((kind (cond ((member type '("struct_specifier" "struct_item")) 'struct)
+                        ((member type '("enum_specifier" "enum_item")) 'enum)
+                        ((equal type "interface_declaration") 'interface)
+                        (t 'class))))
+        (list kind (my/context-breadcrumb--name node) (symbol-name kind))))
      ((member type '("namespace_definition" "namespace_declaration" "mod_item"))
       (let ((name (or (my/context-breadcrumb--text
                        (my/context-breadcrumb--field node "name")) "(anonymous)")))
@@ -801,8 +813,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                                 (fboundp 'nerd-icons-codicon))
                                        (if (eq kind 'file)
                                            (my/context-breadcrumb--file-icon 'shadow)
-                                         (nerd-icons-codicon
-                                          (alist-get kind my/context-breadcrumb--icons))))
+                                         (my/context-breadcrumb--symbol-icon kind)))
                           do (setf (my/context-breadcrumb--entry-start target)
                                    (copy-marker (my/context-breadcrumb--entry-start entry)))
                           collect
@@ -888,7 +899,11 @@ Helm is loaded on demand and is not required for the ordinary picker."
 
 (defun my/context-breadcrumb--jump-kind (kind)
   (let ((entry (car (last (cl-remove-if-not
-                           (lambda (e) (eq (my/context-breadcrumb--entry-kind e) kind))
+                           (lambda (e)
+                             (if (eq kind 'class)
+                                 (memq (my/context-breadcrumb--entry-kind e)
+                                       '(class struct enum interface))
+                               (eq (my/context-breadcrumb--entry-kind e) kind)))
                            (my/context-breadcrumb-entries))))))
     (unless entry (user-error "No enclosing %s" kind))
     (my/context-breadcrumb--jump entry)))
@@ -908,12 +923,15 @@ Helm is loaded on demand and is not required for the ordinary picker."
     (my/context-breadcrumb--jump entry)))
 
 (defconst my/context-breadcrumb--icons
-  '((file . "nf-cod-file_code") (class . "nf-cod-symbol_class")
-    (namespace . "nf-cod-symbol_class") (function . "nf-cod-symbol_method")
-    (branch . "nf-cod-source_control") (statement . "nf-cod-symbol_event")
-    (macro . "nf-cod-symbol_constant")
-    (property . "nf-cod-symbol_key") (array-item . "nf-cod-symbol_array")
-    (heading . "nf-cod-list_tree") (block . "nf-cod-file_code")))
+  (mapcar (lambda (entry)
+            (cons (car entry)
+                  (if (eq (car entry) 'property) "nf-cod-symbol_key" (cdr entry))))
+          my/symbol-icon-mapping)
+  "Compatibility mapping; JSON/YAML/Elisp keys keep the key glyph.")
+
+(defun my/context-breadcrumb--symbol-icon (kind &rest args)
+  "Render semantic KIND through the shared mapping, retaining key semantics."
+  (apply #'my/symbol-icon (if (eq kind 'property) 'key kind) args))
 
 (defun my/context-breadcrumb--file-icon (face)
   "Choose a known filename icon, then a known major-mode icon, then Codicon."
@@ -1028,7 +1046,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
          (label (if detail (my/context-breadcrumb--entry-label entry)
                   (my/context-breadcrumb--entry-short entry)))
          (face (pcase kind ('function 'my/context-breadcrumb-name)
-                      ('class 'font-lock-type-face)
+                      ((or 'class 'struct 'enum 'interface) 'font-lock-type-face)
                       ('namespace 'font-lock-constant-face)
                       ('property 'font-lock-property-name-face)
                       ('array-item 'font-lock-number-face)
@@ -1040,7 +1058,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
                           (or current (not my/context-breadcrumb--compact-render))
                           (fboundp 'nerd-icons-codicon))
                  (if (eq kind 'file) (my/context-breadcrumb--file-icon face)
-                   (nerd-icons-codicon (alist-get kind my/context-breadcrumb--icons)
+                   (my/context-breadcrumb--symbol-icon kind
                                        :face face :height 0.9 :v-adjust 0.0))))
          (hint-visible (and (not my/context-breadcrumb--compact-render)
                             (my/context-breadcrumb--hint-visible-p entry window)))
