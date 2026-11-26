@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "29b4485b43ea5fb90a23a2987ae49a78473a967f0bb9e3392309c9fcc2c43120",
-    "export_sha256": "29b4485b43ea5fb90a23a2987ae49a78473a967f0bb9e3392309c9fcc2c43120"
+    "source_sha256": "79d0113398038670688f139de428e61c5badffd52aa048b06cde017be2707dfc",
+    "export_sha256": "79d0113398038670688f139de428e61c5badffd52aa048b06cde017be2707dfc"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "8eecc508d288d2d0d777bd1a0fcdcc69f6ab28e61eb8b810637113e080041e85",
-    "export_sha256": "8eecc508d288d2d0d777bd1a0fcdcc69f6ab28e61eb8b810637113e080041e85"
+    "source_sha256": "8773c1db9331bbd829ea5d29d84aceeba853c92bdc1490173daf90bde8542489",
+    "export_sha256": "8773c1db9331bbd829ea5d29d84aceeba853c92bdc1490173daf90bde8542489"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -386,13 +386,13 @@
   {
     "source": "emacstools/my-eglot-modeline.el",
     "destination": "emacstools/my-eglot-modeline.el",
-    "source_sha256": "113847bb0cf34a79c3145c84b96e4805170a4f99c9a602b4325c16759dbcfa8d",
-    "export_sha256": "113847bb0cf34a79c3145c84b96e4805170a4f99c9a602b4325c16759dbcfa8d"
+    "source_sha256": "429cce499dda70a59c8160c31e8541be107e3bcf62bea5e70e162fab9af3de4a",
+    "export_sha256": "429cce499dda70a59c8160c31e8541be107e3bcf62bea5e70e162fab9af3de4a"
   },
   {
     "source": "emacstools/my-eglot-modeline-tests.el",
     "destination": "emacstools/my-eglot-modeline-tests.el",
-    "source_sha256": "a9d22efd1ec874dad9a4a43f55b8c5f4c8d588484bfb1a2c0409befc84aff8d5",
-    "export_sha256": "a9d22efd1ec874dad9a4a43f55b8c5f4c8d588484bfb1a2c0409befc84aff8d5"
+    "source_sha256": "7c70f29434503cf873d0005a10b3dca95679ef47657c7c331d7c6d9e92424e67",
+    "export_sha256": "7c70f29434503cf873d0005a10b3dca95679ef47657c7c331d7c6d9e92424e67"
   }
 ]

@@ -12,6 +12,11 @@
 (declare-function nerd-icons-mdicon "nerd-icons")
 (declare-function eglot-stderr-buffer "eglot")
 (declare-function jsonrpc-stderr-buffer "jsonrpc")
+(declare-function jsonrpc--process "jsonrpc")
+(declare-function eglot--server-buffer-name "eglot")
+(declare-function doom-modeline-def-modeline "doom-modeline-core")
+(defvar doom-modeline--fn-alist)
+(defvar doom-modeline--modelines)
 
 (defgroup my/eglot-modeline nil
   "Eglot connection status in the mode line."
@@ -47,6 +52,8 @@ Errors are red, warnings orange, and notes retain the normal color."
 (defvar-local my/eglot-modeline--display nil)
 (defvar my/eglot-modeline--buffers (make-hash-table :test #'eq :weakness 'key)
   "Server to tracked buffers, including failed initialization buffers.")
+(defvar my/eglot-modeline--stderr (make-hash-table :test #'eq :weakness 'key)
+  "Server to original stderr buffer name and pipe, for deleted-buffer recovery.")
 (defvar my/eglot-modeline--icons (make-hash-table :test #'eq))
 (defvar my/eglot-modeline--mouse-map
   (let ((map (make-sparse-keymap)))
@@ -60,6 +67,7 @@ Errors are red, warnings orange, and notes retain the normal color."
   (setq my/eglot-modeline--server server
         my/eglot-modeline--failure nil)
   (when server
+    (my/eglot-modeline--remember-stderr server)
     (puthash server (cl-adjoin (current-buffer) (gethash server my/eglot-modeline--buffers))
              my/eglot-modeline--buffers))
   (my/eglot-modeline--refresh))
@@ -174,7 +182,71 @@ STATUS is t for errors, `warning' for warnings, and nil for normal state."
 (defun my/eglot-modeline-render ()
   "Return this displayed buffer's cached indicator, including inactive splits.
 No server discovery, font loading or status work takes place in redisplay."
+  (unless (bound-and-true-p doom-modeline-mode)
+    (my/eglot-modeline--doom-render)))
+
+(defun my/eglot-modeline--doom-render ()
+  "Return the cached icon without Doom's inactive misc-info text styling."
   (when my/eglot-modeline-enabled my/eglot-modeline--display))
+
+(defun my/eglot-modeline--install-doom ()
+  "Register a dedicated Doom segment and add it to the existing main layout.
+Preserve the owner's left/right segment choices.  Cached glyph properties
+must bypass `doom-modeline-display-text', which removes the Nerd Font
+family in inactive misc-info fields."
+  (when (fboundp 'doom-modeline-def-modeline)
+    (add-to-list 'doom-modeline--fn-alist
+                 '(my-eglot . my/eglot-modeline--doom-render))
+    (when-let* ((main (assq 'main doom-modeline--modelines)))
+      (let ((left (cadr main)) (right (caddr main)))
+        (unless (or (memq 'my-eglot left) (memq 'my-eglot right))
+          (doom-modeline-def-modeline 'main left (cons 'my-eglot right)))))))
+
+(defun my/eglot-modeline--remember-stderr (server)
+  "Remember SERVER's live stderr buffer and associated pipe when available."
+  (when-let* ((buffer (ignore-errors (jsonrpc-stderr-buffer server)))
+              (_ (buffer-live-p buffer)))
+    (puthash server (list :name (buffer-name buffer) :pipe (get-buffer-process buffer))
+             my/eglot-modeline--stderr)
+    buffer))
+
+(defun my/eglot-modeline--stderr-buffer (server)
+  "Return SERVER's stderr, recovering a deleted view without reconnecting.
+Keep any surviving stderr stream attached to a recreated read-only buffer.
+When no stream remains, clearly describe the missing log rather than
+presenting an empty buffer as recovered historical stderr."
+  (or (my/eglot-modeline--remember-stderr server)
+      (let* ((saved (gethash server my/eglot-modeline--stderr))
+             (process (ignore-errors (jsonrpc--process server)))
+             (name (or (plist-get saved :name)
+                       (ignore-errors (concat " " (eglot--server-buffer-name server "stderr")))))
+             (existing (and name (get-buffer name)))
+             (pipe (or (and (process-live-p (plist-get saved :pipe))
+                            (plist-get saved :pipe))
+                       (and (processp process)
+                            (get-process (concat (process-name process) " stderr")))))
+             (buffer (and (processp process)
+                          (or existing
+                              (get-buffer-create (or name "*Eglot stderr unavailable*"))))))
+        (unless buffer
+          (user-error "Eglot has no retained process for displaying stderr"))
+        (unless existing
+          (with-current-buffer buffer
+            (let ((inhibit-read-only t))
+              (insert "The previous Eglot stderr buffer is no longer available.\n"
+                      "Previously deleted log text cannot be recovered.\n\n"
+                      (if (process-live-p pipe)
+                          "Reattached the existing stderr stream; new output appears below.\n\n"
+                        "No live stderr stream remains; this view contains status information only.\n\n")
+                      (or (cdr (my/eglot-modeline--state)) "Eglot status unavailable") "\n\n"))
+            (special-mode)))
+        (when (process-live-p pipe)
+          ;; Change only the existing stderr pipe's target, never LSP stdout.
+          (set-process-buffer pipe buffer))
+        (process-put process 'jsonrpc-stderr buffer)
+        (puthash server (list :name (buffer-name buffer) :pipe pipe)
+                 my/eglot-modeline--stderr)
+        buffer)))
 
 (defun my/eglot-modeline-show-stderr (&optional event)
   "Open the clicked window's Eglot stderr in another window on an issue.
@@ -184,14 +256,19 @@ allow inspecting stderr after an unexpected exit without reconnecting."
   (let* ((window (and (mouse-event-p event) (posn-window (event-start event))))
          (buffer (if (window-live-p window) (window-buffer window) (current-buffer))))
     (with-current-buffer buffer
+      ;; Resolve only on an explicit click, never during redisplay.  Prefer the
+      ;; currently managed server if a reconnect replaced the retained one.
+      (when (and (featurep 'eglot) (eglot-managed-p))
+        (when-let* ((current (eglot-current-server)))
+          (unless (eq current my/eglot-modeline--server)
+            (my/eglot-modeline--track current))))
       (unless (car (my/eglot-modeline--state))
         (user-error "This buffer has no Eglot warning or error"))
       (let ((server my/eglot-modeline--server))
         (unless server
           (user-error "Eglot failed before a server/stderr buffer was created: %s"
                       (or my/eglot-modeline--failure "no retained server")))
-        (unless (buffer-live-p (jsonrpc-stderr-buffer server))
-          (user-error "The Eglot stderr buffer is no longer available"))
+        (my/eglot-modeline--stderr-buffer server)
         (let ((display-buffer-overriding-action
                '((display-buffer-reuse-window display-buffer-below-selected)
                  (inhibit-same-window . t) (reusable-frames . nil)
@@ -205,6 +282,7 @@ allow inspecting stderr after an unexpected exit without reconnecting."
 Works with the configured Doom modeline and standard mode lines containing
 `mode-line-misc-info'.  Reloading never connects or restarts Eglot."
   (interactive)
+  (my/eglot-modeline--install-doom)
   (setq-default mode-line-misc-info
                 (append (cl-remove my/eglot-modeline--entry
                                    (default-value 'mode-line-misc-info) :test #'equal)
@@ -219,6 +297,9 @@ Works with the configured Doom modeline and standard mode lines containing
           (my/eglot-modeline--managed)
         (my/eglot-modeline--refresh))))
   (force-mode-line-update t))
+
+(with-eval-after-load 'doom-modeline
+  (my/eglot-modeline--install-doom))
 
 (with-eval-after-load 'eglot
   (add-hook 'eglot-server-initialized-hook #'my/eglot-modeline--track)

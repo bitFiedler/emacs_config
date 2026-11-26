@@ -326,7 +326,8 @@ This follows existing frame alpha; it does not change frame opacity."
       buffer-position
       parrot
       selection-info)
-    '(misc-info    ;; right side
+    '(my-eglot     ;; dedicated Nerd Font status, including inactive windows
+      misc-info    ;; right side
       minor-modes
       input-method
       buffer-encoding
