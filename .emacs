@@ -1754,6 +1754,7 @@ Stop at the next timestamped record even if the closing quote is missing."
   (setq eglot-extend-to-xref t)
   ;; eglot-ensure manages connections; do not reconnect on major-mode changes.
   (load "~/emacstools/my-eglot-retry-limit.el" nil t)
+  (load "~/emacstools/my-eglot-xref-keys.el" nil t)
 
   ;; c/c++
   ;; sudo apt install -y clang-20 clangd-20 lld-20

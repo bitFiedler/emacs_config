@@ -366,6 +366,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-yaml-ts-font-lock.el` | Loaded by main init; prevents whole YAML scalar/script blocks turning string-colored |
 | `my-wayland-clipboard.el` | Loaded conditionally for graphical Wayland with `wl-paste`; fresh clipboard reads |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
+| `my-eglot-xref-keys.el` | Eglot-managed buffers use Xref definition/back/reference keys ahead of competing tag modes |
 | `emacs-libvterm/` | Added to `load-path`; local vterm Lisp and native module |
 | `ws-butler/` | Local load path for whitespace-on-save handling |
 
@@ -646,7 +647,7 @@ Helm intentionally makes its candidate display writable while rebuilding results
 
 Helm configuration enables fuzzy matching across command/buffer/file/imenu/tag/history sources, icons in file browsing, cyan file extensions, 40-character buffer labels, 8-line scroll steps, recent-file history, same-window splitting and header-line input for general Helm commands. Find Files overrides that presentation with a full-width bottom window and visible wrapping minibuffer input. A minibuffer overlay hides the redundant input area when header-line input is active. `curl` is used for suggestions when available. In Helm, `TAB` / `C-i` performs the persistent action and `C-z` opens actions.
 
-GNU Global navigation is enabled through `helm-gtags-mode` in Dired, Eshell, C/C++ classic/TS and assembly hooks. Its keys include `C-.` (DWIM), `C-,` (pop stack), `M-.` (xref definition), `s-<backspace>` (mark rings), and `C-t` (transpose characters). The init sets a variable spelled `helmg-gtags-ignore-case`; it is documented as written, not assumed to configure `helm-gtags-ignore-case` successfully. The C/C++ module also enables `ggtags-mode` and unbinds its navigation map's `M-s` so Deadgrep remains available.
+GNU Global navigation is enabled through `helm-gtags-mode` in Dired, Eshell, C/C++ classic/TS and assembly hooks. Its keys include `C-.` (DWIM), `C-,` (pop stack), `M-.` (xref definition), `s-<backspace>` (mark rings), and `C-t` (transpose characters). The init sets a variable spelled `helmg-gtags-ignore-case`; it is documented as written, not assumed to configure `helm-gtags-ignore-case` successfully. The C/C++ module also enables `ggtags-mode` and unbinds its navigation map's `M-s` so Deadgrep remains available. Since both tag modes are enabled, binding `M-.` in the Helm map alone does not establish precedence over `ggtags-mode-map`. The Eglot-only override below resolves this conflict.
 
 Deadgrep now adds a **Recursive: on off** header row. Click a choice or press uppercase **R** to toggle and rerun the current search. New results buffers default to recursive on. Off searches only files directly inside the displayed search directory; **D** changes that directory. Recursion is local to each results buffer and persists when that same buffer is reused. The full integrated guide below covers depth-argument ownership and reloading.
 
@@ -2818,3 +2819,20 @@ The feature is named **Terminal log rendering** (`syslog-terminal-rendering-mode
 `C-v` pages down and `M-v` (`Alt-v`, or `Esc` followed by `v`) pages up. With the enabled `cua-selection-mode`, the effective commands are `cua-scroll-up` and `cua-scroll-down`. Compilation mode additionally binds `SPC` and Backspace to page down/up; these do not replace `C-v` / `M-v`. Project build buffers inherit these bindings.
 
 If `C-h k` followed by `Ctrl+V` reports `xterm-paste`, the terminal has intercepted the shortcut and sent bracketed-paste input. Remove `Ctrl+V` from the terminal's Paste shortcuts and retain a different paste shortcut such as `Ctrl+Shift+V`. Do not rebind `xterm-paste` to scrolling, because it handles actual clipboard paste events too. No terminal key bindings are changed automatically by this repository. See [terminal paging](docs/terminal-colors.md#paging-and-terminal-paste-shortcuts).
+
+
+## Xref navigation while Eglot is active
+
+`my-eglot-xref-keys.el` gives these shortcuts priority over ordinary minor-mode maps in **Eglot-managed buffers**, including classic and Tree-sitter C/C++ modes:
+
+| Key | Command |
+| --- | --- |
+| `M-.` | `xref-find-definitions` |
+| `M-,` | `xref-go-back` |
+| `M-?` | `xref-find-references` |
+
+Both `ggtags-mode` and `helm-gtags-mode` are enabled by existing C/C++ hooks. Their maps can compete: putting `M-.` in the Helm map does not override an earlier GGTAGS map. The new module uses an Eglot-controlled emulation map, ahead of ordinary minor-mode maps, without disabling either tag mode. Explicit Helm GTAGS `C-.` / `C-,` bindings are retained. When Eglot stops managing the buffer, its override releases automatically and ordinary tag bindings apply again.
+
+Where Eglot has installed its Xref backend, the module gives that backend priority over GNU Global backends, including ones enabled later. It respects Eglot configurations that opt out of Xref. The keys call standard Xref commands; actual definitions and references still depend on clangd's compilation database, index and source visibility.
+
+Apply to already-managed buffers without restarting Eglot using `M-: (load-file "~/emacstools/my-eglot-xref-keys.el")`. Use `C-h k M-.` to inspect the effective command and `M-: (xref-find-backend)` to inspect backend selection. Three isolated tests cover competing minor modes, releasing keys on disconnect, later tag activation and disabled Xref support. A separate installed-package check reproduced `ggtags-find-tag-dwim` before the override and verified all three Xref commands afterward; it did not start a language server.

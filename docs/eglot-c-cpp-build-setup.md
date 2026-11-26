@@ -115,6 +115,21 @@ For upstream Eglot instructions, use the [GNU Eglot manual](https://www.gnu.org/
 | Rename | `M-x eglot-rename` |
 | Code actions | `M-x eglot-code-actions` |
 
+The personal `my-eglot-xref-keys.el` module ensures `M-.` calls
+`xref-find-definitions`, `M-,` calls `xref-go-back`, and `M-?` calls
+`xref-find-references` while Eglot manages the buffer. Its emulation map takes
+precedence over competing `ggtags-mode` / `helm-gtags-mode` minor-mode maps;
+binding a key only in the Helm map cannot guarantee that precedence.
+Eglot's installed Xref backend is prioritized ahead of tag backends, without
+forcing Xref support if Eglot is configured to stay out of it. Explicit tag
+shortcuts remain available; the override releases when Eglot disconnects.
+
+Reload without restarting Eglot using
+`M-: (load-file "~/emacstools/my-eglot-xref-keys.el")`.
+Inspect the key with `C-h k M-.` and backend with
+`M-: (xref-find-backend)`. A key binding alone cannot repair a missing compiler
+database or make clangd index code outside its compilation context.
+
 The server must advertise the relevant feature. Reference/symbol coverage depends on available commands and index progress; inactive kernel variants and unbuilt files are not guaranteed complete. Eglot edits unsaved text through LSP, while generated headers and other unopened dependencies still need valid on-disk state.
 
 ## Troubleshooting by symptom
