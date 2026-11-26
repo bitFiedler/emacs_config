@@ -226,6 +226,10 @@ The future implementation file would be `local-file-history.el`.
 | `local-file-history-restore-file` | Recover a missing file to a chosen destination. |
 | `local-file-history-status` | Show recording state, dependency failures, pending work and storage usage. |
 | `local-file-history-prune` | Preview/run retention cleanup in this history store only. |
+| `local-file-history-manage` | Open the history management interface: backup, verify, restore and cleanup. |
+| `local-file-history-backup` | Export a consistent, self-contained history backup to another location. |
+| `local-file-history-backup-verify` | Verify a selected exported backup, including metadata and referenced objects. |
+| `local-file-history-backup-restore` | Validate and restore a history store backup; does not restore source files. |
 
 Disabling recording must leave existing history browsable. No global shortcut
 should be allocated until checked against current bindings. Initial access
@@ -364,6 +368,142 @@ Application must follow these rules:
 The whole-file browser can continue to use Ediff for normal inspection. This
 region picker adds direct selective recovery with the requested `SPC`/`a`
 workflow; safe batch application needs its own implementation and tests.
+
+## Management interface: backup, restore and forced cleanup
+
+Provide `M-x local-file-history-manage` as a dedicated read-only management
+buffer, with Nerd Icons, clearly named actions and Helm selection of stores,
+backup destinations, archives and cleanup scope. Use built-in selection when
+Helm is unavailable. Keep management separate from the region-change picker;
+its `SPC`/`a` editing workflow must remain unchanged.
+
+Show the active store/device/generation, health, revision/file/protected counts,
+compressed-object bytes, database/staging/quarantine usage, queued jobs and
+last successfully verified backup. Report backup and cleanup progress with
+cancel controls. Unknown or unverified states must be labeled as such rather
+than displaying a reassuring success icon.
+
+| Proposed key, in management buffer only | Action |
+| --- | --- |
+| `b` | Back up history to a chosen destination. |
+| `v` | Verify an exported history backup. |
+| `R` | Restore a history backup, with validation and activation preview. |
+| `c` | Preview/run normal cleanup now, without waiting for its schedule. |
+| `f` | Open advanced/forced cleanup choices and their impact preview. |
+| `g` | Refresh status. |
+| `q` | Quit the management buffer. |
+
+### Exporting the complete history elsewhere
+
+The default export should contain **all committed revisions in the selected
+store**, including labels, file/path identities, coding metadata and every
+referenced immutable object. This is different from the earlier metadata-only
+recovery backups. Include a versioned manifest with store/schema identifiers,
+backup ID, UTC creation time, object inventory and hashes. Do not export live
+locks, SQLite journals, transient process state or incomplete staging as normal
+history. Offer to drain pending captures first, or explicitly report that the
+backup contains only revisions committed at its snapshot boundary.
+
+Create a consistent metadata snapshot using SQLite's backup API, while holding
+the store's mutation coordination long enough to establish its exact object
+inventory and durable backup lease. Pin those objects against pruning until
+copy/verification completes or the interrupted backup is reconciled. New
+captures may then proceed while the background worker copies the pinned set.
+SQLite's backup API covers the database, **not** the external objects; do not
+assume an ordinary recursive copy of the live directory is a consistent export.
+See the [SQLite backup API](https://www.sqlite.org/backup.html).
+
+Use a new uniquely named backup directory at the chosen destination; never
+overwrite an existing verified backup in place. Copy independent `.zst`
+objects, a standalone metadata database and the manifest. Avoid hard links to
+the live store: an independent backup must not share its only payload files.
+Normalize transient worker/job/lease bookkeeping in the copied database only;
+it must not revive stale runtime ownership when restored.
+Already compressed objects do not need an additional outer compression pass.
+Verify metadata integrity, reference completeness, decompressed content hashes
+and byte sizes; sync the destination files/directories and publish a completion
+marker last. The UI reports **verified complete** only after all steps succeed.
+
+A cancelled, disconnected or disk-full export remains clearly partial and
+must not be offered as a complete restore source. Reconcile its durable job
+and object lease on restart, offering resume or removal of its own partial
+directory. Never remove unrelated files at the destination. Verification and
+completion markers are not substitutes for destination filesystem durability;
+report when a destination cannot supply the required sync/rename semantics.
+
+Allow another local directory, mounted external device or supported mounted
+backup destination. An SSH transfer backend can be added separately; it must
+verify at the receiver and distinguish partial transfer from a completed backup.
+Do not place the destination inside the live store, and exclude exports from
+automatic history enrollment. Backups remain unchanged if the live store is
+later pruned. Export retention/deletion is a separate explicit policy; normal
+history cleanup must not delete exported backups.
+
+### Restoring history safely
+
+**Restore history** restores the history database/objects, not the user's source
+files. Recovering source content still requires selecting a file/revision and
+applying the normal recovery workflow. Restoring an archive must never execute
+configuration from it or silently alter Emacs settings.
+
+1. Choose an export through Helm; show its device, timestamp, revision count,
+   schema compatibility and verification result. Reject incomplete/incompatible
+   or corrupt exports without touching the active history.
+2. Import into a separate staging generation and verify the database, manifest
+   and every referenced object. Validate paths and reject traversal, unexpected
+   symlinks or references outside the selected archive/store. Validate required
+   format migrations on this copy, never the original backup or active store.
+3. Offer **open as read-only history** or **replace the active history**.
+   Browsing an archive need not stop live recording. Cross-device/project path
+   mapping must be previewed explicitly before any later source-file recovery.
+   Store merging is future scope; do not silently combine conflicting identities.
+4. Before replacement, stop admission of new jobs, drain or durably preserve
+   pending captures, and coordinate every worker using the store. Invalidate old
+   picker requests and preserve the old store as a rollback generation. Workers
+   must revalidate the active generation before any subsequent operation.
+5. Activate only the verified, fully synced generation through an atomic,
+   durably synced generation-pointer update. Never overwrite an open SQLite
+   database or delete the old store first. On interruption, startup must find
+   either the old active generation or the new verified one, not a mixed store.
+6. Reopen the active generation, run its health gate and report completion.
+   Keep the previous generation available for an explicit rollback; show its
+   space separately and remove it only through management cleanup.
+
+Keeping internal generations is a storage-layout extension to implement and
+test; restoring via an unsafe directory swap is not an acceptable shortcut.
+Backup source/destination stores must not alias through symlinks or nested paths.
+
+### Cleanup now and force options
+
+Normal `c` cleanup runs existing retention immediately. Advanced `f` cleanup
+should offer precise choices rather than treating "force" as "delete everything":
+
+| Choice | Effect and boundaries |
+| --- | --- |
+| Reconcile pending/temporary data | Recover valid jobs, then remove confirmed abandoned partials. Never destroy a live worker's input or a sole recoverable capture. |
+| Collect orphan objects now | Bypass the normal orphan grace period only after a complete reference/job/lease check. Never bypass those checks. |
+| Prune revisions by file/project/date/count | Preview the chosen scope; optionally disregard age/budget policies, while keeping labels and newest-valid protection by default. |
+| Include labeled/protected revisions | Separate explicit destructive choice, listing affected labels and surviving revisions; keep at least the newest valid revision per file. |
+| Remove an old restore generation | Show which generation and size; refuse active/leased generations. Preserve the active history. |
+| Clear history for selected files or the entire store | Separate destructive action that can remove the last revision, with an exact scope/count preview and explicit typed confirmation. Offer a verified export first; never imply ordinary Undo can recover deleted history. |
+
+Every cleanup starts with a dry-run plan and estimated reclaimed compressed
+bytes accounting for shared objects and leases. Revalidate under the store lock
+before committing; if the plan has changed materially, present the new plan.
+Run in the worker with progress/cancellation at safe transaction boundaries.
+Keep database transactions bounded and make interrupted cleanup resumable.
+Cancellation stops future batches; it does not undo already committed deletion.
+
+Force options may relax retention policy, **never** integrity, active leases or
+reference-before-object deletion ordering. Exports and ordinary Emacs backups,
+auto-saves, persistent undo and source files remain outside this cleanup scope.
+An explicit clear operation explains the user's deliberate exception to newest
+revision protection; it is never an automatic response to quota pressure.
+
+All destination preferences, export verification defaults, orphan grace period
+and cleanup policy settings belong in `local-file-history-config.el`. Keep
+destructive per-operation choices interactive rather than enabling them through
+a sticky global force setting. No management commands are implemented yet.
 
 ## Capture model: saved files and drafts are different
 
@@ -829,6 +969,15 @@ deleted automatically. Any later legacy-backup import should copy originals,
 mark inferred timestamps and preserve the original backup set.
 
 ## Required verification before use
+
+- Management: export while saves/pruning occur, pending-job inclusion boundary,
+  independently usable backups, destination removal/full disk/disconnect during
+  transfer, failed verification, resume/cancel and lost completion replies.
+  Restore corrupted/incomplete/incompatible exports without changing the live
+  store; exercise generation activation/rollback with concurrent Emacs workers
+  and interruption at every boundary. Verify cleanup previews, shared-object
+  accounting, protected-revision choices, active leases, explicit clear scope
+  and untouched source files/ordinary backups/exported backups.
 
 - Region picker: unsaved current text, identical-hunk coalescing, distinct
   alternatives, empty/no-match history, region-boundary insertions, historical
