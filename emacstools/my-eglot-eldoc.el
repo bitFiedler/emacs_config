@@ -14,7 +14,7 @@
   "Show the full Eglot hover in the echo area, within its line limit."
   :type 'boolean :group 'my/eglot-eldoc)
 
-(defcustom my/eglot-eldoc-max-lines 3
+(defcustom my/eglot-eldoc-max-lines 5
   "Maximum echo-area screen lines for Eglot documentation.
 Also constrained by `max-mini-window-height'.  Full documentation remains
 available with `eldoc-doc-buffer'.  Reapply with `my/eglot-eldoc-install'."
@@ -39,6 +39,113 @@ comments.  `full' uses the entire hover within the configured line limit."
   "Face for function, variable, macro and other echo-summary labels."
   :group 'my/eglot-eldoc)
 
+(defcustom my/eglot-eldoc-kind-style 'icons
+  "Represent summary kinds with Nerd Font icons or text labels.
+Icons fall back to text when the library or glyph is unavailable."
+  :type '(choice (const icons) (const text)) :group 'my/eglot-eldoc)
+
+(defcustom my/eglot-eldoc-wrap t
+  "Pack and wrap echo summaries to the minibuffer width and line budget."
+  :type 'boolean :group 'my/eglot-eldoc)
+
+(declare-function nerd-icons-codicon "nerd-icons")
+(defconst my/eglot-eldoc--kind-icons
+  '(("function" . "nf-cod-symbol_method") ("method" . "nf-cod-symbol_method")
+    ("variable" . "nf-cod-symbol_variable") ("field" . "nf-cod-symbol_field")
+    ("parameter" . "nf-cod-symbol_parameter") ("macro" . "nf-cod-symbol_constant")
+    ("constant" . "nf-cod-symbol_constant") ("class" . "nf-cod-symbol_class")
+    ("module" . "nf-cod-symbol_namespace") ("property" . "nf-cod-symbol_property")))
+
+(defun my/eglot-eldoc--kind-label (kind)
+  "Return a compact label for KIND, retaining Nerd Font properties."
+  (let* ((name (cdr (assoc kind my/eglot-eldoc--kind-icons)))
+         (icon (and name (eq my/eglot-eldoc-kind-style 'icons)
+                    (require 'nerd-icons nil t)
+                    (ignore-errors (nerd-icons-codicon name))))
+         (label (if (and (stringp icon) (> (length icon) 0)
+                         (char-displayable-p (aref icon 0)))
+                    (copy-sequence icon) (copy-sequence kind))))
+    (when my/eglot-eldoc-color-kind
+      ;; Add our color ahead of the icon face, retaining its font family.
+      (add-face-text-property 0 (length label) 'my/eglot-eldoc-kind nil label))
+    label))
+
+(defun my/eglot-eldoc--compact (text)
+  "Collapse layout whitespace in TEXT while preserving quoted literals.
+Quote and escape tracking also keeps commas/spaces in defaults intact."
+  (let ((i 0) quote escaped space result)
+    (while (< i (length text))
+      (let ((c (aref text i)))
+        (cond
+         (quote
+          (push (char-to-string c) result)
+          (cond (escaped (setq escaped nil))
+                ((eq c ?\\) (setq escaped t))
+                ((eq c quote) (setq quote nil))))
+         ((memq c '(?\" ?\'))
+          (when space (push " " result) (setq space nil))
+          (setq quote c) (push (char-to-string c) result))
+         ((memq c '(?\s ?\t ?\n ?\r)) (setq space t))
+         (t
+          (when (and space result
+                     (not (memq c '(?\) ?\] ?,))))
+            (unless (member (car result) '("(" "[")) (push " " result)))
+          (setq space nil) (push (char-to-string c) result))))
+      (cl-incf i))
+    (apply #'concat (nreverse result))))
+
+(defun my/eglot-eldoc--layout (text width lines)
+  "Wrap propertized TEXT to WIDTH columns and at most LINES rows.
+Prefer whitespace/comma breaks outside quoted literals.  Oversized tokens
+and exhausted line budgets are clipped with an explicit ellipsis."
+  (let ((i 0) quote escaped breaks rows)
+    (while (< i (length text))
+      (let ((c (aref text i)))
+        (cond
+         (quote (cond (escaped (setq escaped nil))
+                      ((eq c ?\\) (setq escaped t))
+                      ((eq c quote) (setq quote nil))))
+         ((memq c '(?\" ?\')) (setq quote c))
+         ((eq c ?\s) (push i breaks))
+         ((eq c ?,) (push (1+ i) breaks))))
+      (cl-incf i))
+    (setq breaks (nreverse (cons (length text) breaks)))
+    (let ((start 0))
+      (while (< start (length text))
+        (setq breaks (cl-remove-if (lambda (end) (<= end start)) breaks))
+        (let* ((fitting (cl-loop for end in breaks
+                                 while (<= (string-width (substring text start end)) width)
+                                 collect end into fits
+                                 finally return (car (last fits))))
+               (end (or fitting (car breaks)))
+               (row (string-trim-right (substring text start end))))
+          (when (> (string-width row) width)
+            (setq row (concat (truncate-string-to-width row (max 1 (- width 2))) " …")))
+          (push row rows)
+          (setq start end)
+          (while (and (< start (length text)) (eq (aref text start) ?\s))
+            (cl-incf start))))
+      (setq rows (nreverse rows))
+      (when (> (length rows) lines)
+        (setq rows (cl-subseq rows 0 lines))
+        (setf (car (last rows))
+              (concat (truncate-string-to-width (car (last rows)) (max 1 (- width 2))) " …")))
+      ;; Individual oversized tokens already carry their own omission marker.
+      (mapconcat #'identity rows "\n"))))
+
+(defun my/eglot-eldoc--echo (documentation mode)
+  "Build a compact, width-aware echo summary from DOCUMENTATION for MODE."
+  (when-let* ((summary (my/eglot-eldoc--summary documentation mode))
+              (text (my/eglot-eldoc--fontify summary mode)))
+    (if (not my/eglot-eldoc-wrap) text
+      (let* ((mini (minibuffer-window))
+             (width (max 12 (- (window-body-width mini) 4)))
+             (height (if (floatp max-mini-window-height)
+                         (floor (* (frame-height (window-frame mini)) max-mini-window-height))
+                       max-mini-window-height))
+             (lines (max 1 (min my/eglot-eldoc-max-lines (or height 3)))))
+        (my/eglot-eldoc--layout text width lines)))))
+
 (defun my/eglot-eldoc--fontify (summary mode)
   "Fontify SUMMARY for source MODE without running user mode hooks.
 Tree-sitter modes use their classic counterparts so no grammar is required.
@@ -54,7 +161,7 @@ Unrecognized modes keep plain code; the kind label can still be colored."
                                   (python-mode . python-mode)
                                   (emacs-lisp-mode . emacs-lisp-mode)
                                   (sh-mode . sh-mode) (bash-ts-mode . sh-mode))))))
-      (if (not (member kind '("function" "method" "variable" "field" "parameter" "macro")))
+      (if (not (assoc kind my/eglot-eldoc--kind-icons))
           summary
         (when (and my/eglot-eldoc-syntax-highlighting mode)
           (setq code
@@ -64,14 +171,12 @@ Unrecognized modes keep plain code; the kind label can still be colored."
                       (when (equal kind "macro") (insert "#define "))
                       (let ((start (point)))
                         (insert code)
-                        (delay-mode-hooks (funcall mode))
-                        (font-lock-ensure)
+                        (let ((inhibit-message t) (message-log-max nil))
+                          (delay-mode-hooks (funcall mode))
+                          (font-lock-ensure))
                         (buffer-substring start (point-max))))
                   (error code))))
-        (concat (if my/eglot-eldoc-color-kind
-                    (propertize kind 'face 'my/eglot-eldoc-kind)
-                  kind)
-                " " code)))))
+        (concat (my/eglot-eldoc--kind-label kind) " " code)))))
 
 (defvar-local my/eglot-eldoc--saved nil)
 
@@ -102,7 +207,7 @@ Unrecognized modes keep plain code; the kind label can still be colored."
                 "[ \t\n\r]+" " "
                 (replace-regexp-in-string "`" "" text))))
 
-(defun my/eglot-eldoc--summary (documentation)
+(defun my/eglot-eldoc--clang-summary (documentation)
   "Extract a type-first echo summary from clangd DOCUMENTATION.
 Use actual Type fields/declarations only; never infer an unavailable type.
 Other server formats fall back to their original full documentation."
@@ -118,7 +223,7 @@ Other server formats fall back to their original full documentation."
         (when (string-match "^```[^\n]*\n\\(\\(?:.\\|\n\\)*?\\)\n```" text)
           (setq declaration (match-string 1 text))
           (setq declaration (replace-regexp-in-string "^[ \t]*//[^\n]*\n" "" declaration))
-          (setq declaration (my/eglot-eldoc--plain declaration)))
+          (setq declaration (my/eglot-eldoc--compact declaration)))
         (cond
          ((and (member kind '("variable" "field" "parameter")) type)
           (format "%s %s %s" kind type name))
@@ -127,6 +232,31 @@ Other server formats fall back to their original full documentation."
          ((and (equal kind "macro") declaration)
           (concat "macro " (string-remove-prefix "#define " declaration)))
          (t documentation))))))
+
+(defun my/eglot-eldoc--summary (documentation &optional mode)
+  "Extract a compact declaration from DOCUMENTATION in source MODE.
+Recognize clangd kind/type headings, Python def signatures and explicit
+parenthesized kind labels used by Python servers.  Unknown formats fall back
+to the original hover rather than guessing types from documentation prose."
+  (or (my/eglot-eldoc--clang-summary documentation)
+      (when (stringp documentation)
+        (let* ((text (substring-no-properties documentation))
+               (fenced (string-match "^```[^\n]*\n\\(\\(?:.\\|\n\\)*?\\)\n```" text))
+               (code (if fenced (match-string 1 text)
+                       (car (split-string text "\n[ \t]*\n"))))
+               kind)
+          (cond
+           ((string-match "\\`[ \t]*([ \t]*\\(function\\|method\\|variable\\|parameter\\|property\\|class\\|module\\|constant\\))[ \t]*" code)
+            (setq kind (match-string 1 code) code (substring code (match-end 0))))
+           ((and (or fenced (memq mode '(python-mode python-ts-mode)))
+                 (string-match-p "\\`[ \t]*\\(?:async[ \t]+\\)?def[ \t]+" code))
+            (setq kind "function"))
+           ((and fenced
+                 (string-match-p
+                  "\\`[ \t]*\\(?:fn[ \t]+\\|func[ \t]+\\|function[ \t]+\\)?[[:alpha:]_][[:alnum:]_.]*[ \t]*("
+                  code))
+            (setq kind "function")))
+          (when kind (concat kind " " (my/eglot-eldoc--compact code)))))))
 
 (defun my/eglot-eldoc--hover (original callback &rest args)
   "Let ORIGINAL supply full hover to CALLBACK rather than a first-line echo.
@@ -141,9 +271,7 @@ Eglot's asynchronous request/cancellation behavior unchanged."
              (apply callback documentation
                     (plist-put metadata :echo
                                (and (eq my/eglot-eldoc-echo-style 'summary)
-                                    (my/eglot-eldoc--fontify
-                                     (my/eglot-eldoc--summary documentation)
-                                     source-mode)))))
+                                    (my/eglot-eldoc--echo documentation source-mode)))))
            args))))
 
 (defcustom my/eglot-eldoc-mouse-enabled t
@@ -216,7 +344,7 @@ Reapply using `my/eglot-eldoc-install' after changing this option."
 (defun my/eglot-eldoc--mouse-text (text mode)
   "Format mouse TEXT for MODE, retaining full documentation by default."
   (let ((summary (and (eq my/eglot-eldoc-mouse-style 'summary)
-                      (my/eglot-eldoc--summary text))))
+                      (my/eglot-eldoc--summary text mode))))
     (or (my/eglot-eldoc--fontify summary mode)
         (when (stringp text)
           (setq text (copy-sequence text))

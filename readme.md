@@ -997,9 +997,9 @@ The Eglot declaration runs `eglot-ensure` from C/C++ classic and TS, Python clas
 
 ### Multiline Eglot documentation in the echo area
 
-`my-eglot-eldoc.el` shows **type/declaration-first summaries** in the multiline echo area (up to three screen lines by default). Simply sending the full Markdown hover wasted those lines on headings, blank lines, separators and ElDoc’s truncation notice. The hover callback now supplies a dedicated `:echo` summary while preserving the full document, text properties, metadata and asynchronous behavior for `eldoc-doc-buffer` and other displays.
+`my-eglot-eldoc.el` shows **type/declaration-first summaries** in the multiline echo area (up to five screen lines by default). Simply sending the full Markdown hover wasted those lines on headings, blank lines, separators and ElDoc’s truncation notice. The hover callback now supplies a dedicated `:echo` summary while preserving the full document, text properties, metadata and asynchronous behavior for `eldoc-doc-buffer` and other displays.
 
-For clangd's known hover format:
+For clangd's known hover format (text labels shown here; the default uses the icons listed below):
 
 - `### variable cmd` plus `Type: uint16_t (aka unsigned short)` becomes **`variable uint16_t cmd`**. The underlying alias remains in the full document.
 - Function/method hovers use the actual declaration, including return type, pointer stars, qualifiers and parameters; for example `function static struct cdev_dings *MYDEVICE(const struct usbibb_dev *hw_dev_control, int grp_i, int dev_i)`.
@@ -1007,15 +1007,17 @@ For clangd's known hover format:
 
 Long declarations wrap within the available echo area. Markdown spacing and long comments stay in the full document. Unrecognized server formats fall back to their original documentation; the formatter does not invent missing types or infer return types from an unparsed arrow. A valid compilation database/headers remain necessary for accurate clangd types.
 
-The line limit is buffer-local to Eglot-managed buffers and also respects Emacs’s `max-mini-window-height`. On disconnect or when disabled and reapplied, the previous local/default setting is restored, preserving subsequent unrelated user edits. Other ElDoc providers, function signature callbacks and mouse popups are unchanged. Use `M-x eldoc-doc-buffer` for complete documentation beyond the echo-area limit.
+The line limit is buffer-local to Eglot-managed buffers and also respects Emacs’s `max-mini-window-height`. On disconnect or when disabled and reapplied, the previous local/default setting is restored, preserving subsequent unrelated user edits. Other ElDoc providers and signature-help callbacks remain unchanged; mouse documentation is configured separately below. Use `M-x eldoc-doc-buffer` for complete documentation beyond the echo-area limit.
 
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `my/eglot-eldoc-multiline` | `t` | Enable multiline hover handling |
 | `my/eglot-eldoc-echo-style` | `summary` | Type/declaration-first summary; `full` restores full Markdown hover in the echo area |
-| `my/eglot-eldoc-max-lines` | `3` | Maximum screen lines; choose a positive integer |
+| `my/eglot-eldoc-max-lines` | `5` | Maximum screen lines; choose a positive integer |
 | `my/eglot-eldoc-syntax-highlighting` | `t` | Syntax colors for summary code, using classic source-language modes without user hooks |
 | `my/eglot-eldoc-color-kind` | `t` | Color function/variable/macro and other kind labels red |
+| `my/eglot-eldoc-kind-style` | `icons` | Nerd Font kind icon; `text` restores word labels; automatic text fallback without library/glyph |
+| `my/eglot-eldoc-wrap` | `t` | Compact and wrap summaries to the echo window’s width/height budget |
 
 Use `M-x customize-group RET my/eglot-eldoc`, then `M-x my/eglot-eldoc-install` to apply option changes. For example:
 
@@ -1030,13 +1032,63 @@ The main Eglot configuration loads the module automatically. Reload in an existi
 (load-file "~/emacstools/my-eglot-eldoc.el")
 ```
 
-Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: twenty-one isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
+Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: twenty-nine isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
 
 The external executables/packages must be available in Emacs's environment. These are configured invocations, not evidence that the servers are currently running. `eglot-booster-mode` is enabled through its Quelpa package. Eglot event-buffer configuration requests size 0 and full format. The Python module also sets unnecessary/deprecated diagnostic-tag faces to inherit default.
 
 `my-eglot-retry-limit.el` keys retries by project plus language/mode group, reuses live/initializing connections and limits server starts to 10 per key. A connection must remain running for 60 seconds before its start budget resets. This avoids Python/clangd buffers in one project causing endless replacement sessions. Budgets and timers live in the current Emacs process, not a persistent disk database.
 
 `M-x my/eglot-reset-retries` clears stopped budgets; then `M-x eglot` explicitly reconnects. `M-x my/eglot-close-exited-event-buffers` closes finished Eglot JSONRPC event buffers containing the exit marker, preserving source buffers, stderr and live-server event buffers. Cleanup is also scheduled after process exit. For normal connection control use `eglot`, `eglot-reconnect`, `eglot-shutdown` and Eglot's buffer-local commands as appropriate.
+
+#### Compact signatures and kind icons
+
+Multiline signatures are packed before display, rather than keeping one
+argument per source line. The extractor recognizes clangd headings and fenced
+code, Pyright’s `(function) def ...` / `(method)` / `(variable)` forms, pylsp’s
+fenced `utime(...) -> None` form, and fenced named functions (`fn`, `func`,
+`function`). Unknown server formats retain their original hover. The common
+width/layout stage also applies to recognized C/C++ and other language
+signatures; it does not require tree-sitter or a server-specific configuration.
+
+Red Nerd Font kind icons replace word labels by default:
+
+| Kind | Icon name | Symbol |
+| --- | --- | --- |
+| Function / method | `nf-cod-symbol_method` |  |
+| Variable | `nf-cod-symbol_variable` |  |
+| Field | `nf-cod-symbol_field` |  |
+| Parameter | `nf-cod-symbol_parameter` |  |
+| Macro / constant | `nf-cod-symbol_constant` |  |
+| Class | `nf-cod-symbol_class` |  |
+| Module | `nf-cod-symbol_namespace` |  |
+| Property | `nf-cod-symbol_property` |  |
+
+The `nerd-icons` library supplies each glyph’s font family; the configurable
+red kind face is added without dropping that family. Text labels remain a
+fallback if the library/glyph is unavailable. Terminal font coverage still
+depends on the terminal’s font. GitHub may not render these private-use glyphs.
+
+Wrapping uses the **minibuffer window’s width**, not the selected source split,
+with a small safety margin. It packs arguments and wraps at whitespace/commas
+outside quoted literals, retaining types, pointers, defaults, keyword-only `*`
+and return annotations. Whitespace inside quoted defaults is preserved.
+The default budget is now **five lines**, constrained by
+`max-mini-window-height`; it grows only as needed. Oversized tokens or excess
+lines get an explicit `…`. Use `M-x eldoc-doc-buffer` for the untouched full
+signature/documentation. Increasing `my/eglot-eldoc-max-lines` cannot bypass a
+smaller frame-level `max-mini-window-height` limit. Full echo style bypasses
+compact formatting.
+
+Tested with actual asynchronous hover responses from both locally installed
+Pyright and pylsp for **`os.utime`**: all parameters, including `ns`, `dir_fd`
+and `follow_symlinks`, fit at 80 columns. No `os.utime` call or file timestamp
+change was performed. Regression cases cover multiline Python/C++ signatures,
+Rust/Go fenced forms, literal defaults, widths from 24–110 columns, explicit
+omission, icon font/color preservation and the real ElDoc echo renderer.
+
+References: [Pyright hover representation](https://github.com/microsoft/pyright/blob/main/packages/pyright-internal/src/languageService/hoverProvider.ts),
+[typeshed’s os declarations](https://github.com/python/typeshed/blob/main/stdlib/os/__init__.pyi),
+and [Emacs minibuffer height controls](https://www.gnu.org/software/emacs/manual/html_node/emacs/Minibuffer-Edit.html).
 
 #### Mouse-triggered Eglot documentation
 
@@ -1082,7 +1134,7 @@ one dismissal hook; reloading cancels the previous timer. Requests occur only
 after the configured dwell, not on every poll. Regression tests cover dwell,
 one request per target, stale replies, cursor preservation, diagnostic priority,
 TTY/disabled behavior, shared geometry, retained full-document faces and cleanup
-on reinstall/disable. Twenty-one Eglot ElDoc tests and thirteen existing
+on reinstall/disable. Twenty-nine Eglot ElDoc tests and thirteen existing
 ShellCheck popup tests pass in isolated batch Emacs; live GUI placement has not
 been visually verified by this change.
 
@@ -2019,12 +2071,12 @@ Recognition examines C/C++ expression statements and their called function names
 | Section | Symbol | Nerd Font name | Code point |
 |---|---|---|---|
 | File fallback |  | `nf-cod-file_code` | U+EAE9 |
-| Class / struct / enum |  | `nf-cod-symbol_class` | U+EB5B |
-| Namespace / module |  | `nf-cod-symbol_class` | U+EB5B |
-| Function / method |  | `nf-cod-symbol_method` | U+EA8C |
+| Class / struct / enum |  | `nf-cod-symbol_class` |  |
+| Namespace / module |  | `nf-cod-symbol_class` |  |
+| Function / method |  | `nf-cod-symbol_method` |  |
 | Control flow |  | `nf-cod-source_control` | U+EA68 |
 | Leaf statement |  | `nf-cod-symbol_event` | U+EA86 |
-| Macro-like call |  | `nf-cod-symbol_constant` | U+EB5D |
+| Macro-like call |  | `nf-cod-symbol_constant` |  |
 | JSON / YAML key |  | `nf-cod-symbol_key` | U+EA93 |
 | JSON array / YAML sequence item |  | `nf-cod-symbol_array` | U+EA8A |
 | Org heading |  | `nf-cod-list_tree` | U+EB86 |

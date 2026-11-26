@@ -5,6 +5,8 @@
 (load (expand-file-name "my-eglot-eldoc.el"
                         (file-name-directory (or load-file-name buffer-file-name))) nil t)
 
+(setq my/eglot-eldoc-kind-style 'text)
+
 (ert-deftest my/eglot-eldoc-full-hover-preserves-document-and-metadata ()
   (let ((doc (propertize "variable port_ini_state\n\nType: enum port_state\nDefinition..."
                          'face 'font-lock-type-face)) result metadata)
@@ -272,5 +274,89 @@
     (should (eq (get-text-property 4 'face text) 'my/eglot-eldoc-kind))
     (should (eq (get-text-property (string-match "Type" text) 'face text)
                 'font-lock-type-face))))
+
+(defconst my/eglot-test-utime-hover
+  "```python\n(function) def utime(\n    path: FileDescriptorOrPath,\n    times: tuple[int, int] | tuple[float, float] | None = None,\n    *,\n    ns: tuple[int, int] = ...,\n    dir_fd: int | None = None,\n    follow_symlinks: bool = True\n) -> None\n```"
+  "Actual local Pyright response for os.utime, captured without calling it.")
+
+(ert-deftest my/eglot-eldoc-python-multiline-utime ()
+  (let ((summary (my/eglot-eldoc--summary my/eglot-test-utime-hover 'python-mode)))
+    (should (string-prefix-p "function def utime(path:" summary))
+    (dolist (arg '("times:" "ns:" "dir_fd:" "follow_symlinks:" "-> None"))
+      (should (string-match-p (regexp-quote arg) summary)))
+    (should-not (string-match-p "\n" summary))
+    (dolist (width '(76 116 176))
+      (let ((text (my/eglot-eldoc--layout summary width 5)))
+        (should (<= (length (split-string text "\n")) 5))
+        (should-not (string-match-p "…" text))
+        (should (string-match-p "follow_symlinks:" text))
+        (dolist (row (split-string text "\n")) (should (<= (string-width row) width)))))))
+
+(ert-deftest my/eglot-eldoc-narrow-layout-is-explicit ()
+  (let* ((summary (my/eglot-eldoc--summary my/eglot-test-utime-hover 'python-mode))
+         (text (my/eglot-eldoc--layout summary 36 3)))
+    (should (= (length (split-string text "\n")) 3))
+    (should (string-suffix-p "…" text))
+    (dolist (row (split-string text "\n")) (should (<= (string-width row) 36)))))
+
+(ert-deftest my/eglot-eldoc-python-plain-and-literal-default ()
+  (let ((doc "(method) def example(\n    self,\n    value: str = \"two  spaces, here\",\n    callback: Callable[[int, str], None] = None\n) -> bool\n\nLong documentation"))
+    (let ((summary (my/eglot-eldoc--summary doc 'python-ts-mode)))
+      (should (string-prefix-p "method def example(self," summary))
+      (should (string-match-p "two  spaces, here" summary))
+      (should-not (string-match-p "Long documentation" summary))
+      (let ((text (my/eglot-eldoc--layout summary 52 6)))
+        (should (string-match-p "two  spaces, here" text))
+        (should-not (string-match-p "…" text))))))
+
+(ert-deftest my/eglot-eldoc-cpp-multiline-layout-keeps-pointer-and-tail ()
+  (let* ((doc "function `work`\n```cpp\nconst char *work(\n    int first,\n    const char *second,\n    bool last = true)\n```")
+         (summary (my/eglot-eldoc--summary doc 'c++-ts-mode))
+         (text (my/eglot-eldoc--layout summary 40 5)))
+    (should (string-match-p "const char \u002a" text))
+    (should (string-match-p "last = true)" text))
+    (should-not (string-match-p "…" text))))
+
+(ert-deftest my/eglot-eldoc-kind-icon-keeps-font-and-color ()
+  (let ((my/eglot-eldoc-kind-style 'icons))
+    (cl-letf (((symbol-function 'require) (lambda (&rest _) t))
+              ((symbol-function 'char-displayable-p) (lambda (_) t))
+              ((symbol-function 'nerd-icons-codicon)
+               (lambda (_) (propertize "X" 'face '(:family "Symbols Nerd Font Mono")))))
+      (let* ((label (my/eglot-eldoc--kind-label "function"))
+             (face (get-text-property 0 'face label)))
+        (should (equal label "X"))
+        (should (memq 'my/eglot-eldoc-kind face))
+        (should (member '(:family "Symbols Nerd Font Mono") face))))
+    (cl-letf (((symbol-function 'require) (lambda (&rest _) nil)))
+      (should (equal (my/eglot-eldoc--kind-label "method") "method")))))
+
+(ert-deftest my/eglot-eldoc-utime-echo-respects-frame-budget ()
+  (let ((my/eglot-eldoc-max-lines 5) (max-mini-window-height 5)
+        (my/eglot-eldoc-kind-style 'text))
+    (cl-letf (((symbol-function 'window-body-width) (lambda (&rest _) 80)))
+      (let ((text (my/eglot-eldoc--echo my/eglot-test-utime-hover 'python-mode)))
+        (should (string-match-p "follow_symlinks:" text))
+        (should-not (string-match-p "…" text))
+        (with-temp-buffer
+          (eldoc--echo-area-render (list (cons my/eglot-test-utime-hover (list :echo text))))
+          (should (equal (eldoc--echo-area-substring 5) text)))))))
+
+(ert-deftest my/eglot-eldoc-pylsp-utime-and-other-fenced-functions ()
+  (let ((doc "```python\nutime(path: _FdOrAnyPath, times: Optional[Union[Tuple[int, int], Tuple[float, float]]]=..., *, ns: Tuple[int, int]=..., dir_fd: Optional[int]=..., follow_symlinks: bool=...) -> None\n```\n\n\n"))
+    (should (string-prefix-p "function utime(" (my/eglot-eldoc--summary doc 'python-mode))))
+  (dolist (doc '("```rust\nfn example(\n first: i32,\n second: &str\n) -> bool\n```"
+                 "```go\nfunc example(\n first int,\n second string\n) bool\n```"))
+    (let ((summary (my/eglot-eldoc--summary doc)))
+      (should (string-prefix-p "function " summary))
+      (should-not (string-match-p "\n" summary)))))
+
+(ert-deftest my/eglot-eldoc-layout-comma-exactly-at-boundary ()
+  (dolist (width (number-sequence 24 110))
+    (let ((text (my/eglot-eldoc--layout
+                 "X def utime(path: FileDescriptorOrPath, times: tuple[int, int] | None = None, *, ns: tuple[int, int] = ..., dir_fd: int | None = None, follow_symlinks: bool = True) -> None"
+                 width 30)))
+      (should (string-match-p "follow_symlinks:" text))
+      (should (string-suffix-p "None" text)))))
 
 (ert-run-tests-batch-and-exit)
