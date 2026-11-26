@@ -140,6 +140,8 @@ Recover deployment using `python3 install.py --list-backups` and `python3 instal
 
 The Rust booster executable works with the separate `jdtsmith/eglot-booster` Lisp integration already configured through Quelpa; adding the Rust submodule does not replace that package. Configured language servers must still be installed separately.
 
+The booster submodule now contains the local Unicode fix `b799c93` on branch `fix/unicode-string-constants`. It preserves UTF-8 hover text when Eglot reads generated Lisp from a binary buffer. See the [patch notes and upstream submission instructions](docs/emacs-lsp-booster-unicode.md) and [mail patch](docs/patches/emacs-lsp-booster-unicode.patch). The patched release is installed at `~/.local/bin/emacs-lsp-booster`; reconnect existing Eglot sessions to use it. The pinned commit is currently local and unpublished: publish it to an accessible fork/upstream before sharing the parent submodule update with other devices. No temporary Elisp decoder workaround is needed.
+
 Validation uses temporary homes for deployment/rollback, missing submodule rejection and executable permissions, plus command construction checks. Native compilation and macOS execution must be verified on the target device.
 
 ## Dependencies and package sources
