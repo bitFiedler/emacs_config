@@ -80,14 +80,14 @@
   {
     "source": "emacstools/my-context-breadcrumb-tests.el",
     "destination": "emacstools/my-context-breadcrumb-tests.el",
-    "source_sha256": "900ccffcbe16af9492115f9b2d80dab810def1d0eca6bf3779c8664dffa93dd3",
-    "export_sha256": "900ccffcbe16af9492115f9b2d80dab810def1d0eca6bf3779c8664dffa93dd3"
+    "source_sha256": "02aa882bdb415f33a28ebda26381c2af875505278855d41ff5505bcf1e815128",
+    "export_sha256": "02aa882bdb415f33a28ebda26381c2af875505278855d41ff5505bcf1e815128"
   },
   {
     "source": "emacstools/my-context-breadcrumb.el",
     "destination": "emacstools/my-context-breadcrumb.el",
-    "source_sha256": "d61771196ba4276124d0e838543aff34cda432285f4aa9b7d5fea7dd0282eab7",
-    "export_sha256": "d61771196ba4276124d0e838543aff34cda432285f4aa9b7d5fea7dd0282eab7"
+    "source_sha256": "bec349d6acb2de2fa37d62b2a96742619572ccc22cae1101ca35c4a438e1baaa",
+    "export_sha256": "bec349d6acb2de2fa37d62b2a96742619572ccc22cae1101ca35c4a438e1baaa"
   },
   {
     "source": "emacstools/my-deadgrep-recursion-tests.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "72ba594bed068a3784180c809fe7819af1c898c3e3ed96e5beaccc72dc806921",
-    "export_sha256": "72ba594bed068a3784180c809fe7819af1c898c3e3ed96e5beaccc72dc806921"
+    "source_sha256": "e84944ad977c9e0a43fef2d26e8c04a5cfc59c7a81723df8c7b8decab0bb13e7",
+    "export_sha256": "e84944ad977c9e0a43fef2d26e8c04a5cfc59c7a81723df8c7b8decab0bb13e7"
   },
   {
     "source": "emacstools/my-notes.el",

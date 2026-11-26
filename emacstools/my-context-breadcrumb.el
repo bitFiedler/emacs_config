@@ -735,7 +735,8 @@ Use the actual branch containing point, not a sibling's condition."
 
 (defun my/context-breadcrumb-helm ()
   "Navigate the full current breadcrumb path using Helm.
-The final, initially selected entry is the current line and exact point.
+Select the breadcrumb at the exact entry point, or append and select
+an indented current-line entry when no breadcrumb targets that point.
 Follow selection by default; C-c f toggles following for this session.
 RET accepts; C-g restores the entry point and scrolling.  Return from an
 accepted jump with C-c . b.  Previews never add xref history entries.
@@ -754,7 +755,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
          ;; owns the initial state of each new breadcrumb session.
          (helm-follow-mode-persistent nil)
          (helm-full-frame nil)
-         accepted active candidates)
+         accepted active candidates initial-candidate)
     (unless entries (user-error "No syntax context at point"))
     (cl-labels
      ((restore-origin
@@ -777,7 +778,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                 (eq (window-buffer window) buffer) window)
                            (get-buffer-window buffer))))
             (with-selected-window target-window
-              (if (eq (my/context-breadcrumb--entry-kind entry) 'current-line)
+              (if (= (my/context-breadcrumb--entry-start entry) origin)
                   (restore-origin)
                 (my/context-breadcrumb--jump entry buffer target-window t))))))
       (accept
@@ -786,7 +787,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
           (user-error "Breadcrumb source buffer was closed"))
         ;; Xref must return to the pre-Helm point, not the last preview.
         (restore-origin)
-        (unless (eq (my/context-breadcrumb--entry-kind entry) 'current-line)
+        (unless (= (my/context-breadcrumb--entry-start entry) origin)
           (my/context-breadcrumb--jump entry buffer window))
         (setq accepted t)))
      (unwind-protect
@@ -822,12 +823,18 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                 target)))
            ;; Keep the exact column, including when the line is blank.  This
            ;; entry is picker-only: the displayed breadcrumb path is unchanged.
-           (setq candidates
+           (setq initial-candidate
+                 (car (last (cl-remove-if-not
+                             (lambda (candidate)
+                               (= (my/context-breadcrumb--entry-start (cdr candidate)) origin))
+                             candidates))))
+           (unless initial-candidate
+             (setq candidates
                  (append candidates
                          (list
                           (cons (format "%d %s%sCurrent line: %s  [line %d]"
                                         (1+ (length candidates))
-                                        (make-string (* 2 (max 0 (1- (length entries)))) ?\s)
+                                        (make-string (* 2 (length entries)) ?\s)
                                         (if (and my/context-breadcrumb-icons
                                                  (fboundp 'nerd-icons-codicon))
                                             (concat (nerd-icons-codicon "nf-cod-location") " ")
@@ -839,6 +846,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                 (my/context-breadcrumb--entry-create
                                  :kind 'current-line :label "Current line"
                                  :start (copy-marker origin) :end (point))))))
+             (setq initial-candidate (car (last candidates))))
            (let* ((keymap (make-sparse-keymap))
                   (_ (set-keymap-parent keymap helm-map))
                   (_ (define-key keymap (kbd "C-c f")
@@ -856,7 +864,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                         #'accept)))))
              (helm :sources (list source) :buffer "*Helm Breadcrumbs*"
                    :resume 'noresume
-                   :preselect (concat "^" (regexp-quote (caar (last candidates))) "$")
+                   :preselect (concat "^" (regexp-quote (car initial-candidate)) "$")
                    :prompt "Breadcrumb: ")))
        (setq active nil)
        (unless accepted (restore-origin))

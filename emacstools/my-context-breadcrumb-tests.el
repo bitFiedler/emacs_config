@@ -544,12 +544,13 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
                        (should (eq (my/context-breadcrumb--entry-kind entry) 'current-line))
                        (should (string-match-p "Current line: (work))" (car last)))
                        (should (string-match-p (plist-get args :preselect) (car last)))
-                       ;; Same indentation as the preceding deepest scope.
+                       ;; One indentation step deeper than the preceding scope.
                        (let ((previous (car (nth (- (length candidates) 2) candidates))))
                          (should (string-match "^[0-9]+\\( +\\)" previous))
                          (let ((spaces (match-string 1 previous)))
                            (should (string-match "^[0-9]+\\( +\\)" (car last)))
-                           (should (equal spaces (match-string 1 (car last))))))
+                           (should (= (+ 2 (length spaces))
+                                      (length (match-string 1 (car last)))))))
                        ;; Helm searches its whole results buffer, after a header.
                        ;; Whole-buffer anchors silently select the first scope.
                        (with-temp-buffer
@@ -585,6 +586,44 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
           (my/context-breadcrumb-helm))
         (should (= (point) origin))
         (should-not (marker-position saved-target))))))
+
+(ert-deftest audit-helm-origin-on-breadcrumb-omits-duplicate-and-selects-target ()
+  (require 'helm)
+  (require 'helm-source)
+  (let ((my/context-breadcrumb-show-file nil) (my/context-breadcrumb-icons nil))
+    (audit-context "(defun outer ()\n  (when ready\n    (work)))\n" #'emacs-lisp-mode
+      ;; Test both the outer definition and an inner breadcrumb start.
+      (dolist (needle '("(defun" "(when"))
+        (goto-char (point-min)) (search-forward needle)
+        (goto-char (match-beginning 0))
+        (let ((origin (point)) (start (window-start)) (labels (audit-labels)))
+          (cl-letf (((symbol-function 'xref-push-marker-stack)
+                     (lambda () (ert-fail "Accepting the origin must not add history")))
+                    ((symbol-function 'helm)
+                     (lambda (&rest args)
+                       (let* ((source (car (plist-get args :sources)))
+                              (candidates (cdr (assq 'candidates source)))
+                              (selected (cl-find-if
+                                         (lambda (candidate)
+                                           (string-match-p (plist-get args :preselect)
+                                                           (car candidate))) candidates))
+                              (entry (cdr selected))
+                              (preview (car (cdr (assq 'persistent-action source))))
+                              (action (cdar (cdr (assq 'action source)))))
+                         (should (equal labels
+                                        (mapcar (lambda (candidate)
+                                                  (my/context-breadcrumb--entry-label (cdr candidate)))
+                                                candidates)))
+                         (should-not (cl-find 'current-line candidates
+                                              :key (lambda (candidate)
+                                                     (my/context-breadcrumb--entry-kind (cdr candidate)))))
+                         (should (= (my/context-breadcrumb--entry-start entry) origin))
+                         (funcall preview entry)
+                         (should (= (point) origin))
+                         (should (= (window-start) start))
+                         (funcall action entry)))))
+            (my/context-breadcrumb-helm))
+          (should (= (point) origin)))))))
 
 (ert-deftest audit-helm-no-context ()
   (with-temp-buffer
