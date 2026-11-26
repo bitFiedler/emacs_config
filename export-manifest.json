@@ -128,8 +128,8 @@
   {
     "source": "emacstools/my-emacs-geometry.el",
     "destination": "emacstools/my-emacs-geometry.el",
-    "source_sha256": "3012c769b913ab9b3d840fffd988f5e5976c8a78cbdb79b30235f64cb69991b3",
-    "export_sha256": "3012c769b913ab9b3d840fffd988f5e5976c8a78cbdb79b30235f64cb69991b3"
+    "source_sha256": "b3451918151dfe240b4a6872d0c3e1db1a618fabae256bc7d061531f82df613a",
+    "export_sha256": "b3451918151dfe240b4a6872d0c3e1db1a618fabae256bc7d061531f82df613a"
   },
   {
     "source": "emacstools/my-emacs-sessions-tests.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "b9bfb9ee32e4729eb51c4f4c850af824c4ab352e321cbbd24f14a8949e2c39c9",
-    "export_sha256": "b9bfb9ee32e4729eb51c4f4c850af824c4ab352e321cbbd24f14a8949e2c39c9"
+    "source_sha256": "f86098b0905a83bc7811362c9a5cff6595e124d8868031b9c14355c1cc616ecb",
+    "export_sha256": "f86098b0905a83bc7811362c9a5cff6595e124d8868031b9c14355c1cc616ecb"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -376,5 +376,11 @@
     "destination": "emacstools/my-clipboard-export-tests.el",
     "source_sha256": "b3a5c3179ac62be2830a24351e2c4158a3b21e259a3b84ab064ba769837478f2",
     "export_sha256": "b3a5c3179ac62be2830a24351e2c4158a3b21e259a3b84ab064ba769837478f2"
+  },
+  {
+    "source": "emacstools/my-emacs-geometry-tests.el",
+    "destination": "emacstools/my-emacs-geometry-tests.el",
+    "source_sha256": "ee2600f63e98cef18e1758ea8c01c4725f6bfe25f7d9e8b52a97b2fe5f400fe3",
+    "export_sha256": "ee2600f63e98cef18e1758ea8c01c4725f6bfe25f7d9e8b52a97b2fe5f400fe3"
   }
 ]

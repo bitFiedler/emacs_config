@@ -334,7 +334,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 |---|---|
 | `my-startup-performance.el` | Required by early init; bounded startup GC boost, restoration, terminal-query wait cap, timing report and optional wall-time profiler and WSL native executable lookup optimization |
 | `my-device-font.el` | Loaded by main init; monitor DPI font sizing, move detection and hostname fallback |
-| `my-emacs-geometry.el` | Required by early init and main init; persists graphical frame dimensions |
+| `my-emacs-geometry.el` | Persists graphical frame dimensions; oversized restores fall back to 85% of monitor work area |
 | `my-emacs-sessions.el` | Required by main init; saves independent desktop sessions and restores them through Helm |
 | `my-editing-line-numbers.el` | Loaded by main init; line numbers for editing/text-file buffers, excluding tools; repairs legacy syslog and post-file/revert state |
 | `my-project-build.el`, `my-project-build.py` | Helm task chooser, compilation output following and native/Docker build execution |
@@ -830,7 +830,20 @@ emacs-nw --eval '(my/helm-sessions)'
 
 The existing shell aliases `emacs-session` and `emacs-nw-session` call those entry points. The local `/usr/local/bin/emacs-nw` wrapper starts Emacs with `-nw`; it does not advertise truecolor itself.
 
-Geometry is loaded early from `~/.emacs.d/frame-geometry.el`. Initial position is left 26/top 23; early init subtracts two columns from the saved width and restores height. Invalid/missing saved data falls back to `my/geometry-default`, currently `(:width 1511 :height 931)` in the source. The source's default docstring calls these pixels, but `my/geometry-save` actually writes `frame-width`/`frame-height` and early init uses columns/rows. This units discrepancy is recorded here without changing its existing behavior. Saving runs only for graphical frames.
+Geometry is loaded early from `~/.emacs.d/frame-geometry.el`. The saved `:width`/`:height` are **character columns/rows**, preserving compatibility with existing saved files. Initial position remains left 26/top 23, and early init retains the established two-column width adjustment. Missing/invalid data now uses the corrected character-size default `(:width 180 :height 53)`; the old 1511/931 values were incorrectly documented as pixels. Saving still records the selected graphical frame on exit; this change does not rewrite the runtime geometry file during configuration installation.
+
+After startup fonts are applied, `my/geometry-fit-restored-frame` compares the saved request with the dominant monitor's **work area** (excluding panels/taskbars where reported). It checks the saved request even if the window manager already constrained the actual frame. If either dimension exceeds the work area, **both outer dimensions fall back to 85%** of that area: 15% smaller in width and height, rather than full screen. Frame decorations/bars are deducted before requesting the text size. Sizes that already fit remain unchanged.
+
+`my/geometry-fit-frame` also checks new GUI frames and frame-size changes, including growth after monitor DPI font adjustments. Terminal frames and intentionally fullscreen/maximized frames are excluded. Work-area information falls back to monitor geometry when unavailable; without valid monitor dimensions no automatic resize is attempted. The fallback requests a centered position, including on monitors with negative coordinates; Wayland compositors may control or ignore application positioning. The compositor may also impose minimum sizes. No display scaling or font settings are changed by this helper.
+
+Configure `my/geometry-fallback-scale` (default `0.85`, nil disables fitting) in Customize group `my-emacs-geometry`. To load and immediately fit the current GUI frame without restarting:
+
+```elisp
+(load-file "~/emacstools/my-emacs-geometry.el")
+(my/geometry-fit-restored-frame)
+```
+
+Run each expression with `M-:` or evaluate them together in a `progn`. `M-x my/geometry-fit-frame` instead checks only the current actual size. Validation: five isolated ERT tests in `emacstools/my-emacs-geometry-tests.el` cover fitting/preserved sizes, work-area/decorations, negative monitor coordinates, saved requests constrained by the window manager, custom ratios and excluded terminal/fullscreen/missing-monitor cases. Live Waypipe placement still depends on its compositor.
 
 `my/geometry-debug-log` can append dimensions, frame edges and initial settings to `~/.emacs.d/frame-geometry-debug.log`. Its automatic startup/exit debug hooks are commented out, so call the Lisp function manually when needed.
 
@@ -1319,7 +1332,8 @@ Defaults are source expressions, not evaluated live values. The main init may ov
 |---|---|---|
 | `my/geometry-debug-file` | `(expand-file-name "frame-geometry-debug.log" user-emacs-directory)` | File used to log frame geometry information. |
 | `my/geometry-file` | `(expand-file-name "frame-geometry.el" user-emacs-directory)` | File containing saved frame dimensions. |
-| `my/geometry-default` | `'(:width 1511 :height 931)` | Default frame dimensions in pixels. |
+| `my/geometry-default` | `'(:width 180 :height 53)` | Default character columns/rows. |
+| `my/geometry-fallback-scale` | `0.85` | Work-area fraction for oversized frames; nil disables fitting. |
 | `my/session-root` | `(expand-file-name "sessions/" user-emacs-directory)` | Directory containing saved Emacs sessions. |
 | `my/session-max-count` | `10` | Maximum number of saved sessions. |
 | `my/session-save-on-exit` | `t` | Whether to save the current session on exit. |
