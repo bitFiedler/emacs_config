@@ -735,6 +735,7 @@ Use the actual branch containing point, not a sibling's condition."
 
 (defun my/context-breadcrumb-helm ()
   "Navigate the full current breadcrumb path using Helm.
+The final, initially selected entry is the current line and exact point.
 Follow selection by default; C-c f toggles following for this session.
 RET accepts; C-g restores the entry point and scrolling.  Return from an
 accepted jump with C-c . b.  Previews never add xref history entries.
@@ -776,14 +777,17 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                 (eq (window-buffer window) buffer) window)
                            (get-buffer-window buffer))))
             (with-selected-window target-window
-              (my/context-breadcrumb--jump entry buffer target-window t)))))
+              (if (eq (my/context-breadcrumb--entry-kind entry) 'current-line)
+                  (restore-origin)
+                (my/context-breadcrumb--jump entry buffer target-window t))))))
       (accept
         (entry)
         (unless (and active (buffer-live-p buffer))
           (user-error "Breadcrumb source buffer was closed"))
         ;; Xref must return to the pre-Helm point, not the last preview.
         (restore-origin)
-        (my/context-breadcrumb--jump entry buffer window)
+        (unless (eq (my/context-breadcrumb--entry-kind entry) 'current-line)
+          (my/context-breadcrumb--jump entry buffer window))
         (setq accepted t)))
      (unwind-protect
          (progn
@@ -816,6 +820,20 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                                     " " (my/context-breadcrumb--entry-hint-label entry))
                                           ""))
                                 target)))
+           ;; Keep the exact column, including when the line is blank.  This
+           ;; entry is picker-only: the displayed breadcrumb path is unchanged.
+           (setq candidates
+                 (append candidates
+                         (list
+                          (cons (format "%d  Current line: %s  [line %d]"
+                                        (1+ (length candidates))
+                                        (string-trim
+                                         (buffer-substring-no-properties
+                                          (line-beginning-position) (line-end-position)))
+                                        (line-number-at-pos origin))
+                                (my/context-breadcrumb--entry-create
+                                 :kind 'current-line :label "Current line"
+                                 :start (copy-marker origin) :end (point))))))
            (let* ((keymap (make-sparse-keymap))
                   (_ (set-keymap-parent keymap helm-map))
                   (_ (define-key keymap (kbd "C-c f")
@@ -832,7 +850,9 @@ Helm is loaded on demand and is not required for the ordinary picker."
                     :action (list (cons "Jump to section"
                                         #'accept)))))
              (helm :sources (list source) :buffer "*Helm Breadcrumbs*"
-                   :resume 'noresume :prompt "Breadcrumb: ")))
+                   :resume 'noresume
+                   :preselect (concat "\\`" (regexp-quote (caar (last candidates))) "\\'")
+                   :prompt "Breadcrumb: ")))
        (setq active nil)
        (unless accepted (restore-origin))
        (set-marker origin nil)

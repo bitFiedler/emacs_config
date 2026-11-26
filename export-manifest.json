@@ -80,14 +80,14 @@
   {
     "source": "emacstools/my-context-breadcrumb-tests.el",
     "destination": "emacstools/my-context-breadcrumb-tests.el",
-    "source_sha256": "34338d2b5a2ba412dc35559b17ffb34f7568b2f16cde6aa3957baeec5b52f7c4",
-    "export_sha256": "34338d2b5a2ba412dc35559b17ffb34f7568b2f16cde6aa3957baeec5b52f7c4"
+    "source_sha256": "3394c83caa0286b58d465c38ed297fe57a9d18ea579b4cb1339b78f8963532dc",
+    "export_sha256": "3394c83caa0286b58d465c38ed297fe57a9d18ea579b4cb1339b78f8963532dc"
   },
   {
     "source": "emacstools/my-context-breadcrumb.el",
     "destination": "emacstools/my-context-breadcrumb.el",
-    "source_sha256": "a465b36ee781d507dd494f4d54a4b2163a32a799e14c1241703332d7b61d2ca1",
-    "export_sha256": "a465b36ee781d507dd494f4d54a4b2163a32a799e14c1241703332d7b61d2ca1"
+    "source_sha256": "5c02a742361648b581322f15ab681ff9a080622e7b123a14e68f56514a4db7c4",
+    "export_sha256": "5c02a742361648b581322f15ab681ff9a080622e7b123a14e68f56514a4db7c4"
   },
   {
     "source": "emacstools/my-deadgrep-recursion-tests.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "9f26fcfdef883c1c0f21008791e885c2e1ec1b09145d1e5e32cae7e078241a00",
-    "export_sha256": "9f26fcfdef883c1c0f21008791e885c2e1ec1b09145d1e5e32cae7e078241a00"
+    "source_sha256": "b9bfb9ee32e4729eb51c4f4c850af824c4ab352e321cbbd24f14a8949e2c39c9",
+    "export_sha256": "b9bfb9ee32e4729eb51c4f4c850af824c4ab352e321cbbd24f14a8949e2c39c9"
   },
   {
     "source": "emacstools/my-notes.el",
