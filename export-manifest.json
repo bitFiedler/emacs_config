@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "2da3a4c057c613c6058540f93a13151b6e0c2242ede6f3a699176b01614e5792",
-    "export_sha256": "2da3a4c057c613c6058540f93a13151b6e0c2242ede6f3a699176b01614e5792"
+    "source_sha256": "398e0acc8b40b8ae1b68f9c738a4bec2e8aa2315a1f4098c13e8c56ccdfc1b55",
+    "export_sha256": "398e0acc8b40b8ae1b68f9c738a4bec2e8aa2315a1f4098c13e8c56ccdfc1b55"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -314,7 +314,19 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "899d4733a73a88c3a39e6bfcbefe11d4a19e1360ac7d38826b6d35a238dfc199",
-    "export_sha256": "899d4733a73a88c3a39e6bfcbefe11d4a19e1360ac7d38826b6d35a238dfc199"
+    "source_sha256": "05b5808bf6f2979dbd2523091311c9ec52282c2bd8d2bb366d8300016b7b667a",
+    "export_sha256": "05b5808bf6f2979dbd2523091311c9ec52282c2bd8d2bb366d8300016b7b667a"
+  },
+  {
+    "source": "emacstools/my-notes.el",
+    "destination": "emacstools/my-notes.el",
+    "source_sha256": "2dc37bbae384cad07734b37fe57c7d64a6caac1f4ab5892d280a0873f0056495",
+    "export_sha256": "2dc37bbae384cad07734b37fe57c7d64a6caac1f4ab5892d280a0873f0056495"
+  },
+  {
+    "source": "emacstools/my-notes-tests.el",
+    "destination": "emacstools/my-notes-tests.el",
+    "source_sha256": "58e5db7712a854df059768a5b3a9cb646f007ef2609562f136926f5e85cc956d",
+    "export_sha256": "58e5db7712a854df059768a5b3a9cb646f007ef2609562f136926f5e85cc956d"
   }
 ]

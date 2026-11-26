@@ -865,6 +865,7 @@ This follows existing frame alpha; it does not change frame opacity."
 (load-file "~/emacstools/python_config.el")
 (load-file "~/emacstools/c_mode_config.el")
 (load-file "~/emacstools/org_config.el")
+(load-file "~/emacstools/my-notes.el")
 (load-file "~/emacstools/xah_extension.el")
 
 ;; (load-file "~/emacstools/dictionary_config.el")

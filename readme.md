@@ -2782,3 +2782,18 @@ syslog setup, file/local/revert hooks, utility exclusions and global disable.
 An isolated terminal Emacs opened the reported minicom log with `syslog-mode`,
 mode and display values both `t`, and a nonzero rendered number-column width.
 The buffer remained unmodified; the full live init was not loaded.
+
+
+## Temporary Org notes
+
+`emacstools/my-notes.el` creates an editable `*notes*` buffer in Org mode after startup, without selecting it or changing the window layout. Open it with `M-x my/notes` or normal buffer switching. Reloading preserves existing notes.
+
+The buffer initially visits no file. `C-x C-s` opens the normal save prompt in `~/Documents/org/`; choose a filename such as `notes.org`. The directory is created if missing and can be changed with `my/notes-directory` before creating the buffer. After saving, the buffer becomes a normal file buffer; `M-x my/notes` then creates a fresh temporary buffer. Modified unsaved notes are offered for saving when exiting Emacs; they are not automatically saved or restored between sessions.
+
+Load temporary notes in an active session with `M-:`:
+
+```elisp
+(load-file "~/emacstools/my-notes.el")
+```
+
+Two isolated notes tests cover Org mode, preserving text and the selected buffer, the first-save directory, saved contents and creating fresh notes after saving.
