@@ -398,8 +398,8 @@
   {
     "source": "emacstools/my-eglot-eldoc.el",
     "destination": "emacstools/my-eglot-eldoc.el",
-    "source_sha256": "d0e7f47fc364a131cbcd66d1fd538204d5d5abe2de8bfd0ffbffd3ae44b49aee",
-    "export_sha256": "d0e7f47fc364a131cbcd66d1fd538204d5d5abe2de8bfd0ffbffd3ae44b49aee"
+    "source_sha256": "b33fc34993fff44c259a2058be4eb61435dba25d16ea7cc1d99a5c982f78033b",
+    "export_sha256": "b33fc34993fff44c259a2058be4eb61435dba25d16ea7cc1d99a5c982f78033b"
   },
   {
     "source": "emacstools/my-eglot-eldoc-tests.el",
@@ -410,13 +410,13 @@
   {
     "source": "emacstools/my-symbol-icons.el",
     "destination": "emacstools/my-symbol-icons.el",
-    "source_sha256": "8216e56fb12a15fda8a056ae39254a16a73f064f5cfd559bdfb1d5731aadae13",
-    "export_sha256": "8216e56fb12a15fda8a056ae39254a16a73f064f5cfd559bdfb1d5731aadae13"
+    "source_sha256": "6e4e334adc9150601fc9eca3e2829bd6ec9a5760d9a0307fa0d7b8bdc33905be",
+    "export_sha256": "6e4e334adc9150601fc9eca3e2829bd6ec9a5760d9a0307fa0d7b8bdc33905be"
   },
   {
     "source": "emacstools/my-symbol-icons-tests.el",
     "destination": "emacstools/my-symbol-icons-tests.el",
-    "source_sha256": "4d89aa59159326e9234f4e1532122bcba86cdbba5bc0262326d5652bfff845ce",
-    "export_sha256": "4d89aa59159326e9234f4e1532122bcba86cdbba5bc0262326d5652bfff845ce"
+    "source_sha256": "5054f8a9eaceb43d9a2396a05d60c2236ab3d09d072537377a0f9c9d6a3d1634",
+    "export_sha256": "5054f8a9eaceb43d9a2396a05d60c2236ab3d09d072537377a0f9c9d6a3d1634"
   }
 ]

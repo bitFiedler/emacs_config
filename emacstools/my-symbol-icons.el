@@ -95,5 +95,20 @@ Return nil if the kind/library/glyph is unavailable."
       (setq args (plist-put args :v-adjust (+ adjust (* height -0.3 (- scale 1.0)))))
       (ignore-errors (apply #'nerd-icons-codicon name args)))))
 
+(defun my/symbol-icon-migrate-scales (legacy)
+  "Migrate a standalone LEGACY scale variable, then alias it warning-free.
+Preserve legacy per-kind values and all additional shared kinds. Reloading an
+existing alias leaves values alone. LEGACY is a variable symbol."
+  (unless (eq (indirect-variable legacy) 'my/symbol-icon-scales)
+    (when (boundp legacy)
+      (let ((old (symbol-value legacy)))
+        (setq my/symbol-icon-scales
+              (append old (cl-remove-if
+                           (lambda (entry) (assoc (car entry) old))
+                           my/symbol-icon-scales))))
+      ;; defvaralias warns when replacing a bound non-alias variable.
+      (makunbound legacy))
+    (defvaralias legacy 'my/symbol-icon-scales)))
+
 (provide 'my-symbol-icons)
 ;;; my-symbol-icons.el ends here

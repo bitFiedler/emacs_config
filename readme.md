@@ -1051,7 +1051,10 @@ constants, classes, interfaces, structures, events, operators, modules,
 properties, enums/members, references, keywords, files/folders, colors, units,
 snippets and text. It also covers the existing breadcrumb-specific extensions.
 See [the complete mapping, aliases, configuration and reload instructions](docs/my-symbol-icons.md).
-Both features keep their existing colors. New kinds appear only when the parser
+The old standalone `my/eglot-eldoc-icon-scales` values migrate into the shared
+scales without an overwrite warning; reload the shared module before Eglot
+when updating an existing session. Both features keep their existing colors.
+New kinds appear only when the parser
 or server supplies them; this does not alter completion candidate UIs.
 
 #### Compact signatures and kind icons

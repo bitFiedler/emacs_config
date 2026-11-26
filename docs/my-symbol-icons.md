@@ -85,6 +85,9 @@ Glyphs require a Nerd Font and may appear as boxes in GitHub or other viewers.
 | `my/symbol-icon-scales` | Per-kind optical height relative to the function glyph |
 
 The old `my/eglot-eldoc-icon-scales` variable is an alias of the shared scales.
+When reloading from the older standalone variable, its per-kind values are
+preserved and merged with the additional shared kinds before alias creation.
+This migration is idempotent and avoids the defvaralias overwrite warning.
 `my/eglot-eldoc-icon-height` remains Eglot's base size; its text fallback, red
 kind face and syntax-color settings remain independent. Terminals control their
 own glyph size; optical face-height corrections apply to graphical Emacs.
@@ -101,7 +104,7 @@ Reload an existing session with `M-:`:
   (load-file "~/emacstools/my-eglot-eldoc.el"))
 ```
 
-Validation: 4 shared-icon tests, 55 breadcrumb tests and 31 Eglot tests pass.
+Validation: 6 shared-icon tests, 55 breadcrumb tests and 31 Eglot tests pass.
 These check every VS Code kind against the installed Nerd Font library,
 aliases, optical sizing, caller-owned faces, struct/enum navigation, retained
 key semantics and the existing echo/mouse/breadcrumb behavior. All three

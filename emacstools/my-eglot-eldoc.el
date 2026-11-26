@@ -6,6 +6,7 @@
 (defvar my/symbol-icon-mapping)
 (declare-function my/symbol-icon "my-symbol-icons" (kind &rest args))
 (declare-function my/symbol-icon-name "my-symbol-icons" (kind))
+(declare-function my/symbol-icon-migrate-scales "my-symbol-icons" (legacy))
 (unless (featurep 'my-symbol-icons)
   (load (expand-file-name "my-symbol-icons.el"
                           (file-name-directory (or load-file-name buffer-file-name))) nil t))
@@ -59,7 +60,7 @@ Icons fall back to text when the library or glyph is unavailable."
   "Base icon height, relative to the function icon's normal font size."
   :type 'number :group 'my/eglot-eldoc)
 
-(defvaralias 'my/eglot-eldoc-icon-scales 'my/symbol-icon-scales)
+(my/symbol-icon-migrate-scales 'my/eglot-eldoc-icon-scales)
 
 (defconst my/eglot-eldoc--kind-icons
   (mapcar (lambda (entry) (cons (symbol-name (car entry)) (cdr entry)))
