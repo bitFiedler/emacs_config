@@ -2,6 +2,7 @@
 
 (require 'cl-lib)
 (require 'eldoc)
+(require 'subr-x)
 
 (declare-function eglot-managed-p "eglot")
 
@@ -18,6 +19,12 @@
 Also constrained by `max-mini-window-height'.  Full documentation remains
 available with `eldoc-doc-buffer'.  Reapply with `my/eglot-eldoc-install'."
   :type 'integer :group 'my/eglot-eldoc)
+
+(defcustom my/eglot-eldoc-echo-style 'summary
+  "Echo-area hover presentation; the full document remains available separately.
+`summary' puts the type/declaration first, omitting Markdown spacing and long
+comments.  `full' uses the entire hover within the configured line limit."
+  :type '(choice (const summary) (const full)) :group 'my/eglot-eldoc)
 
 (defvar-local my/eglot-eldoc--saved nil)
 
@@ -42,6 +49,38 @@ available with `eldoc-doc-buffer'.  Reapply with `my/eglot-eldoc-install'."
           (kill-local-variable 'eldoc-echo-area-use-multiline-p)))
       (setq my/eglot-eldoc--saved nil))))
 
+(defun my/eglot-eldoc--plain (text)
+  "Normalize TEXT for a compact echo summary, without altering full hover."
+  (string-trim (replace-regexp-in-string
+                "[ \t\n\r]+" " "
+                (replace-regexp-in-string "`" "" text))))
+
+(defun my/eglot-eldoc--summary (documentation)
+  "Extract a type-first echo summary from clangd DOCUMENTATION.
+Use actual Type fields/declarations only; never infer an unavailable type.
+Other server formats fall back to their original full documentation."
+  (when (stringp documentation)
+    (let ((text (substring-no-properties documentation)) kind name type declaration)
+      (when (string-match
+             "\\`[ \t\n#*]*\\(variable\\|field\\|parameter\\|function\\|method\\|macro\\)[ \t]+`?\\([^` \t\n]+\\)"
+             text)
+        (setq kind (match-string 1 text) name (match-string 2 text))
+        (when (string-match "^Type:[ \t]*`?\\([^`\n]+\\)" text)
+          (setq type (string-trim (match-string 1 text)))
+          (setq type (replace-regexp-in-string "[ \t]+(aka .*).*\\'" "" type)))
+        (when (string-match "^```[^\n]*\n\\(\\(?:.\\|\n\\)*?\\)\n```" text)
+          (setq declaration (match-string 1 text))
+          (setq declaration (replace-regexp-in-string "^[ \t]*//[^\n]*\n" "" declaration))
+          (setq declaration (my/eglot-eldoc--plain declaration)))
+        (cond
+         ((and (member kind '("variable" "field" "parameter")) type)
+          (format "%s %s %s" kind type name))
+         ((and (member kind '("function" "method" "variable" "field" "parameter")) declaration)
+          (concat kind " " declaration))
+         ((and (equal kind "macro") declaration)
+          (concat "macro " (string-remove-prefix "#define " declaration)))
+         (t documentation))))))
+
 (defun my/eglot-eldoc--hover (original callback &rest args)
   "Let ORIGINAL supply full hover to CALLBACK rather than a first-line echo.
 Keep the full document, text properties, other callback metadata and
@@ -50,9 +89,11 @@ Eglot's asynchronous request/cancellation behavior unchanged."
       (apply original callback args)
     (apply original
            (lambda (documentation &rest metadata)
-             ;; Eglot supplies :echo as a character offset at the first newline.
-             ;; Nil makes ElDoc use the full document subject to its line limit.
-             (apply callback documentation (plist-put metadata :echo nil)))
+             ;; Supply a compact echo string while keeping full documentation.
+             (apply callback documentation
+                    (plist-put metadata :echo
+                               (and (eq my/eglot-eldoc-echo-style 'summary)
+                                    (my/eglot-eldoc--summary documentation)))))
            args)))
 
 (defun my/eglot-eldoc-install ()

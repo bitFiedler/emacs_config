@@ -14,7 +14,7 @@
             (lambda (text &rest args) (setq result text metadata args)))))
     (should (eq result doc))
     (should (equal (get-text-property 0 'face result) 'font-lock-type-face))
-    (should-not (plist-get metadata :echo))
+    (should (equal (plist-get metadata :echo) "variable enum port_state port_ini_state"))
     (should (eq (plist-get metadata :thing) 'port_ini_state))))
 
 (ert-deftest my/eglot-eldoc-disabled-keeps-native-short-echo ()
@@ -81,7 +81,30 @@
           (should-not result)
           (funcall later '(:contents "hover"))
           (should (equal result doc))
-          (should-not (plist-get metadata :echo)))))))
+          (should (equal (plist-get metadata :echo) "variable enum port_state port_ini_state")))))))
+
+(ert-deftest my/eglot-eldoc-variable-type-summary-from-clangd-markdown ()
+  (let ((doc "### variable `cmd`  \n\n---\nType: `uint16_t (aka unsigned short)`  \nVery long comment...\n\n---\n```cpp\n// In handle_usb_request\nuint16_t cmd\n```"))
+    (should (equal (my/eglot-eldoc--summary doc) "variable uint16_t cmd"))))
+
+(ert-deftest my/eglot-eldoc-function-summary-keeps-return-pointer-and-parameters ()
+  (let ((doc "function `MYDEVICE`\n\n---\n→ `struct cdev_dings *`\nParameters: ...\nLong comment...\n---\n```cpp\nstatic struct cdev_dings *MYDEVICE(const struct usbibb_dev *hw_dev_control,\n                                   int grp_i, int dev_i)\n```"))
+    (should (equal (my/eglot-eldoc--summary doc)
+                   "function static struct cdev_dings *MYDEVICE(const struct usbibb_dev *hw_dev_control, int grp_i, int dev_i)"))))
+
+(ert-deftest my/eglot-eldoc-macro-summary-shows-definition ()
+  (should (equal (my/eglot-eldoc--summary
+                  "macro `FPGA_MODULE_PORT`\n\n---\n```cpp\n#define FPGA_MODULE_PORT (1U << 5)\n```")
+                 "macro FPGA_MODULE_PORT (1U << 5)")))
+
+(ert-deftest my/eglot-eldoc-full-style-and-unknown-server-format ()
+  (let ((my/eglot-eldoc-echo-style 'full) result metadata)
+    (my/eglot-eldoc--hover
+     (lambda (callback) (funcall callback "variable cmd\nType: uint16_t" :echo 12))
+     (lambda (text &rest args) (setq result text metadata args)))
+    (should (equal result "variable cmd\nType: uint16_t"))
+    (should-not (plist-get metadata :echo)))
+  (should-not (my/eglot-eldoc--summary "def python_function(arg):\nDocumentation")))
 
 (ert-deftest my/eglot-eldoc-install-is-idempotent ()
   (my/eglot-eldoc-install)
