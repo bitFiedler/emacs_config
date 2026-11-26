@@ -1,0 +1,289 @@
+# local-file-history: research and proposed design
+
+**Status: proposal, not implemented. Reviewed 26 November 2026.**
+
+This document records findings and a proposed design before implementation.
+Commands, options, defaults and storage layouts below are proposals, not
+currently installed functionality. No history recorder has been enabled and
+the existing backups, auto-saves and undo configuration remain unchanged.
+
+## Findings in the current configuration
+
+The active `.emacs` does more than the quoted numbered-backup settings:
+
+| Existing mechanism | Current behavior |
+| --- | --- |
+| Numbered backups | Includes version-controlled files; copies to `~/.emacs.d/backups/`; keeps 10 newest and 2 oldest versions. |
+| `my/force-backup-on-save` | Resets `buffer-backed-up` before saving existing files smaller than 20 MiB, requesting another backup on each save. Above that threshold it does not force an extra backup. |
+| Auto-save | Uses `~/.emacs.d/auto-saves/`; configured character interval is 2000. The interval is not a complete description of Emacs's idle auto-save behavior. |
+| Persistent undo | `undo-fu-session-global-mode`, stored in `~/.emacs.d/undo-fu-session/`, already using zstd (`zst`). |
+| Undo navigation | Vundo is available through `C-c u`. |
+
+Ordinary Emacs backups preserve the previous on-disk contents when a backup
+is made. Your extra hook requests that protection repeatedly; it still does
+not create a searchable revision timeline or capture every unsaved editing
+state. See [GNU Emacs saving and backup hooks](https://www.gnu.org/software/emacs/manual/html_node/elisp/Saving-Buffers.html).
+
+On the inspected device, Emacs is **31.1.50**, SQLite support is available,
+Ediff is installed with Emacs, and `/usr/bin/zstd` reports **1.5.5**. The other
+device must be checked separately. No package installation was performed.
+
+## What the CLion reference contributes
+
+CLion's Local History records revisions independently of Git. It offers a
+timestamped history, comparison against the current file, recovery of a whole
+file or selected changes, deleted-file recovery, labels and content search.
+Its documented default retention is five working days, meaning days on which
+the file was modified. It can observe IDE and external changes, but retained
+revisions are not permanent. These are reference behaviors, not promises about
+an Emacs implementation. [JetBrains Local History documentation](https://www.jetbrains.com/help/clion/local-history.html)
+
+The useful target here is an editor-owned history for tracked **and untracked**
+local files, with a practical browser and recovery workflow, separate from Git
+commits and separate from ordinary undo.
+
+## Existing Emacs options reviewed
+
+| Option | Useful coverage | Gap relative to the proposal |
+| --- | --- | --- |
+| Current numbered backups | Already requests save-by-save backups for smaller files. | No integrated timeline, labels, draft checkpoints or comparison/restore workflow. |
+| `undo-fu-session` + Vundo | Already installed; persistent undo/redo with compression. | Undo data is tied to matching buffer contents; it is not an independent archive of file snapshots. |
+| `real-backup` | Closest existing package: timestamped save copies, zstd support, candidate previews, diff viewing and restore commands. | Reviewed code centers on save-time copies and its own completion/diff workflow; the broader proposed draft, identity and project-event model needs additional work. |
+| `backup-each-save` | Small package that copies each saved version into a timestamped directory tree. | Basic capture layer, not the complete proposed browser/storage model. |
+| Magit WIP | Automatic recovery refs for tracked Git files around relevant actions. | Does not cover untracked/non-Git files; storage is Git objects rather than the requested zstd snapshot store. |
+
+Sources: [undo-fu-session upstream mirror](https://github.com/emacsmirror/undo-fu-session),
+[real-backup documentation](https://github.com/abougouffa/real-backup) and
+[implementation](https://raw.githubusercontent.com/abougouffa/real-backup/main/real-backup.el),
+[backup-each-save implementation](https://raw.githubusercontent.com/conornash/backup-each-save/master/backup-each-save.el),
+[Magit WIP manual](https://docs.magit.vc/magit/Wip-Modes.html).
+
+**Recommendation:** a `real-backup` adapter is the smaller option if only saved
+versions plus a picker are wanted. For the broader target described below,
+use a dedicated `local-file-history` module built on Emacs facilities and zstd.
+That recommendation is a design judgment, not a claim that every available
+package has been exhaustively surveyed. Do not vendor or rename an upstream
+package's implementation merely to obtain the requested feature name.
+
+## Proposed public interface
+
+The package and feature name should be **`local-file-history`**, without `my/`.
+The future implementation file would be `local-file-history.el`.
+
+| Proposed command | Purpose |
+| --- | --- |
+| `local-file-history-mode` | Enable/disable recording for the current eligible file buffer. |
+| `global-local-file-history-mode` | Apply recording to eligible local editing buffers. |
+| `local-file-history` | Browse the current file's revisions. |
+| `local-file-history-project` | Browse known files/revisions in the project, including deleted paths. |
+| `local-file-history-snapshot` | Create a manual checkpoint, optionally labeled. |
+| `local-file-history-compare` | Compare a revision with the live buffer, or two revisions. |
+| `local-file-history-restore` | Restore a selected revision into the live buffer. |
+| `local-file-history-restore-file` | Recover a missing file to a chosen destination. |
+| `local-file-history-status` | Show recording state, dependency failures, pending work and storage usage. |
+| `local-file-history-prune` | Preview/run retention cleanup in this history store only. |
+
+Disabling recording must leave existing history browsable. No global shortcut
+should be allocated until checked against current bindings. Initial access
+through `M-x` avoids conflicting with the existing build/breadcrumb prefixes.
+
+## Timeline, comparison and restoration
+
+The browser should display date **and time**, event type, label, path and size.
+Use local time for display and UTC plus a unique sequence for storage ordering.
+Support filtering by path, date, label and event; content search can decompress
+candidate revisions on demand rather than storing a second plaintext index.
+
+Use Helm when available, with a built-in tabulated/completion fallback.
+Graphical and terminal Emacs should both work. Browsing previews are read-only
+snapshot contents; selecting an explicit Compare action opens the configured
+comparison tool. Do not launch an Ediff session on every movement in Helm.
+
+**Ediff is the proposed default**, configurable through
+`local-file-history-diff-function`. Alternatives may include ordinary Emacs
+Diff or a user function. Compare against the **current buffer**, including
+unsaved edits, unless the user selects an on-disk comparison. Preserve window
+layout after quitting Ediff and keep snapshot buffers read-only and outside
+history recording. Ediff provides the comparison/copying primitives; the
+history module supplies revision selection and protects the pre-restore state.
+Ediff's availability was verified in the installed Emacs distribution.
+
+Whole-file restoration should first checkpoint the current buffer, then replace
+its contents as one undoable edit and leave it modified. `C-x C-s` remains the
+explicit disk-save step. Selected-change recovery should use Ediff to copy the
+wanted changes into the live buffer. Recovering a deleted file must offer its
+old path or another destination, checking for a newly existing file and normal
+overwrite conflicts. Never recreate a deleted file merely by browsing history.
+
+## Capture model: saved files and drafts are different
+
+| Event | Proposed record |
+| --- | --- |
+| First enrollment | A baseline of the existing disk file, if present. |
+| Before save | Preserve the disk preimage before it can be overwritten, including an external state not already captured. |
+| Successful save | Record the new on-disk bytes after save-time formatters and transformations have run. |
+| Idle after editing | Optional checkpoint of unsaved buffer contents; suggested debounce 30 seconds. |
+| Manual checkpoint/label | Capture current buffer state immediately. |
+| Before restore | Preserve current unsaved text and relevant disk state as a safety checkpoint. |
+| Known rename/delete | Record path/event metadata; retain the existing snapshot contents. |
+
+Identical payloads should reuse stored content rather than producing duplicate
+compressed objects. Event/label metadata can still reference an existing object.
+A new file saved for the first time should get its first disk revision after
+that successful save. Saving through `write-file` must preserve the distinction
+between Save As and moving a file.
+
+Snapshots of saved files must preserve **raw bytes**, including coding systems,
+CRLF/CR, NUL and undecodable bytes. Do not route snapshots through clipboard
+sanitization or syslog display filters. An idle draft is a different record
+type: it must preserve Emacs buffer text and raw-byte characters using a tested,
+explicit serialization with coding metadata. It must not be advertised as an
+exact copy of bytes already written to disk. Draft serialization remains an
+implementation decision requiring round-trip tests.
+
+Capture only files actually enrolled/visited by default. Ordinary source files,
+Org documents and edited logs are eligible, subject to size/exclusion policy.
+Do not assume a NUL makes a serial log disposable binary data. Minibuffers,
+Helm, compilation buffers and history-preview buffers are excluded.
+Remote/TRAMP files, decrypted encrypted-file buffers and sensitive paths should
+be excluded initially, with deliberate configuration for broader coverage.
+
+## zstd storage and metadata
+
+Proposed device-local directory: **`~/.emacs.d/local-file-history/`**, configurable
+with `local-file-history-directory`. It should contain a metadata database,
+immutable compressed objects and a private staging area. Keep runtime history
+outside the configuration Git repository and outside ordinary backup cleanup.
+
+Store full snapshots as independent **`.zst` objects**, keyed by SHA-256 of their
+payload and representation type. Full objects avoid a dependency on earlier
+diffs: deleting an expired revision cannot break decoding of later ones. They
+deduplicate identical contents, not unchanged chunks across different contents.
+Storage savings for repeated edits must be measured; no compression ratio is
+promised. Start without shared compression dictionaries or delta chains.
+
+Proposed compression level: **3**, with a configurable zstd executable/level
+and one worker job initially. Enable zstd frame integrity checking and verify
+the payload hash on retrieval. Zstd does not preserve file paths or attributes,
+so metadata must record them separately. [Official zstd CLI reference](https://raw.githubusercontent.com/facebook/zstd/dev/programs/zstd.1.md)
+
+Use SQLite for indexed revision/path/label metadata on supported Emacs builds.
+Record a schema version, file identity, visited and canonical paths, event,
+timestamp, content hash, representation/coding, byte sizes and relevant file
+modes. A stable file identity must not depend only on inode numbers: atomic
+saves can replace an inode. Preserve path aliases for symlinks and known
+renames; do not infer that identical contents prove two files are one identity.
+
+Write a staged object, finish and verify compression, atomically publish the
+object, and then commit its metadata. An interrupted operation may leave an
+orphan object, but must not expose a revision pointing to an incomplete object.
+Startup repair should reconcile stale staging/orphans without deleting the
+last known valid revision. Database transactions and object publication need
+explicit multi-process locking/race tests; SQLite alone does not coordinate
+the entire filesystem-plus-database operation.
+
+Create history directories with private permissions and keep them local to
+each device. Compression is not encryption. A snapshot may retain content after
+it is deleted from its source. Do not sync databases between devices by copying
+an open database or placing live SQLite storage on an arbitrary network share.
+
+## Performance, failures and external changes
+
+Defer dependency probes and database opening until history is first used.
+No recursive home-directory scan, process per keystroke or compression during
+startup. One global idle scheduler can collect modified eligible buffers;
+compression workers process immutable captured payloads. Never queue only a
+filename and read it later: another save may already have replaced its contents.
+
+Preserving a disk preimage before overwrite requires some synchronous staging
+I/O. Asynchronous compression cannot eliminate that cost. Apply the size limit
+before capture, coalesce redundant work and benchmark actual save latency on
+both devices. Bound the job queue and show overload/failure in Status instead
+of claiming a revision exists before it is durable.
+
+If zstd/SQLite is missing, the disk is full or compression fails, keep ordinary
+saving/backups working, report the history failure and retain recoverable staged
+data where possible. Do not silently switch to another compression format.
+There must be no claim of protected history after a failed capture. The exact
+strict-versus-best-effort failure policy is configurable and should be tested.
+
+External change/rename/delete tracking is an additional capability. Emacs file
+notifications are useful, but directory watches are not recursive and delivery
+depends on the filesystem/backend. They cannot recreate an overwritten state
+that was never captured. Observe already-enrolled files/limited directories;
+fall back to checks on visit/save/revert when needed. [Emacs file-notification implementation](https://raw.githubusercontent.com/emacs-mirror/emacs/master/lisp/filenotify.el)
+
+No editor-only solution can promise every intermediate external revision,
+capture while Emacs is closed, or recovery of never-recorded deleted files.
+Project-wide background monitoring would need a separately scoped design.
+
+## Proposed defaults for discussion
+
+These values are suggestions, not activated settings:
+
+| Policy | Suggested starting value |
+| --- | --- |
+| Capture size limit | 20 MiB per file/draft, matching the current forced-backup cutoff. |
+| Draft checkpointing | Enabled after 30 idle seconds; coalesce unchanged content. |
+| Comparison | Ediff; configurable function. |
+| Picker | Helm when available, built-in fallback. |
+| Compression | zstd level 3, frame checksum, one queued worker. |
+| Retention | 30 active editing days; configurable calendar-day alternative. |
+| Per-file revision budget | 200 unpinned revisions. |
+| Total compressed-object budget | 1 GiB soft cap; staging/database overhead accounted separately. |
+| Protected revisions | Labeled checkpoints and at least the two newest valid revisions per file. |
+| Remote/encrypted-buffer capture | Off initially. |
+| External monitoring | Enrolled files only, with best-effort notifications. |
+
+Active editing days must have a defined meaning per file, not depend on opening
+Emacs at weekends. A per-file or global capacity limit can shorten effective
+retention: show that explicitly. Do not prune labeled/protected revisions to
+silently meet the quota. If protected content alone exceeds the cap, report it
+and let the user adjust limits or explicitly remove labels/history.
+
+Cleanup should first remove eligible revision references, then garbage-collect
+objects only when no revision or active comparison references them. Provide a
+dry-run listing. Automatic cleanup must be limited to this new store; it must
+never remove `~/.emacs.d/backups/`, auto-saves, undo data or installer backups.
+
+## Migration and implementation stages
+
+1. **Saved-file history:** baseline/pre-save/post-save snapshots, byte-exact zstd
+   storage, metadata, current-file browser, Ediff, labels and safe restoration.
+   Include size limits, corruption handling and retention from the beginning.
+2. **Editing history:** idle draft checkpoints, current-buffer comparisons,
+   multi-instance behavior and known rename/delete events; project/deleted-path
+   browsing and recovery. Verify draft serialization before enabling it.
+3. **Optional integrations:** broader external-change monitoring, project labels
+   around builds/refactoring, content search, legacy backup import and richer
+   selected-change workflows. They are not prerequisites for reliable snapshots.
+
+Keep numbered backups, auto-save and persistent undo enabled during the trial.
+That temporarily duplicates some storage. Only after the replacement is tested
+should the force-every-save hook be retired or restricted; normal backups and
+crash recovery still serve useful roles. No existing files should be moved or
+deleted automatically. Any later legacy-backup import should copy originals,
+mark inferred timestamps and preserve the original backup set.
+
+## Required verification before use
+
+- Byte-exact saved-file round trips: UTF-8, Latin-1/raw-text, invalid UTF-8,
+  CRLF, standalone CR, NUL, empty files and files without a final newline.
+- Separate draft round trips with unsaved Unicode/raw-byte text and coding data.
+- Correct baselines, before/after-save ordering, failed saves, formatter changes,
+  rapid consecutive saves and deduplication without losing labeled events.
+- Symlinked configuration files, Save As, known renames, deletion and a later
+  unrelated file reusing the same path.
+- Ediff comparison against unsaved text, selected-change recovery, one-step undo
+  for whole-buffer restore and preservation of window layout.
+- Interrupted writes, corrupt objects/database, missing zstd/SQLite, read-only
+  store, full disk, queue overload and concurrent Emacs instances.
+- Retention around weekends/time zones, protected labels, shared objects and
+  proving ordinary backups/undo/auto-saves are untouched.
+- Startup, typing and save latency on Linux and WSL; bounded behavior for large
+  logs and no accidental capture of utility/history buffers.
+
+Research checks completed so far: current configuration inspected, local zstd,
+SQLite and Ediff availability checked, and a zstd binary round trip verified
+for control bytes, incomplete UTF-8 and Unicode. No implementation, full startup
+test or performance benchmark has been performed for this feature.
