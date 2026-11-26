@@ -98,6 +98,7 @@ These instructions apply to this repository. They record the owner's preferences
 - ASCII reference buffers show values **0–255**, are read-only, refresh normally, and use `q` to quit. Preserve the C/C++ F10 integration.
 - Finished Helm result buffers should be read-only without breaking editable active input. Keep the wide Find Files presentation and the shortcut back to the originating file directory.
 - Deadgrep defaults to recursive search and exposes a recursive on/off control. Preserve matches when ripgrep reports permission failures, keep errors understandable, and retain result/error hiding with `z`, `u` and `U`.
+- Keep `syslog-terminal-rendering-mode` as the public toggle for display-only ANSI/control rendering. Disabling it restores the original ESC, CR, NUL and ellipsis display without changing file contents.
 - Syslog `time=` values use timestamp styling; `msg="..."` values support multiline strings. Every new timestamped record must reset quote state so an unfinished message cannot color following records as one string.
 - YAML scalar/script handling should not make most of a CI file appear string-colored. Preserve the existing targeted font-lock integration.
 - For legacy clangd compiler compatibility, preserve raw Bear databases and real build flags. Use exact exclusions in a separate generated analysis database when project config is insufficient. Capture a project's existing `build.sh` for normal builds; do not substitute a destructive packaging/signing build merely for an editor check.

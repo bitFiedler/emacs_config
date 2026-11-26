@@ -1576,6 +1576,8 @@ Stop at the next timestamped record even if the closing quote is missing."
   
  ) 
 
+(load-file "~/emacstools/my-syslog-display.el")
+
 (use-package magit
   :ensure t
   :commands (magit-status magit-dispatch)
