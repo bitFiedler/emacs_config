@@ -47,7 +47,7 @@ def select_container(records, image, host_root, container_root):
     if not matches:
         raise NoMatchingContainerError(f'No running container for {image} mounting {host_root} at {container_root}. Start the project build container first.')
     if len(matches) != 1:
-        raise LauncherError(f'{len(matches)} matching containers: {", ".join(matches)}. Choose a shared container in Emacs with C-c B c before starting Eglot, or stop duplicates.')
+        raise LauncherError(f'{len(matches)} matching containers: {", ".join(matches)}. Choose a shared container in Emacs with C-c b c before starting Eglot, or stop duplicates.')
     return matches[0]
 
 

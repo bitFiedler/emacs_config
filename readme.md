@@ -345,6 +345,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-syslog-display.el` | Syslog terminal rendering toggle; ANSI colors and display-only CR/NUL/ESC/ellipsis handling |
 | `my-buffer-reload.el` | Loaded by main init; Ctrl+F5 file reload with cursor/scroll restoration |
 | `my-deadgrep-recursion.el` | Loaded on first Deadgrep use; recursion controls, launch enforcement, result/file/error hiding, diagnostics and clearer error summaries |
+| `my-key-discovery.el` | Which-Key prefix hints, readable command labels, lowercase build/compare shortcuts and the Helm prefix migration |
 | `my-helm-files.el` | Loaded by Helm config; protected retained listings, full-width file picker, visible path input and C-c C-b return to the source directory |
 | `my-buffer-navigation.el` | Loaded by main init; next/previous-buffer skip Helm's hidden buffers |
 | `my-context-breadcrumb.el` | Loaded by main init; globally enabled syntax-context bar and navigation |
@@ -589,7 +590,7 @@ The custom main Doom modeline has bar, matches, buffer identity, remote host, po
 | `C-x b` | Helm Mini: buffers and recent files |
 | `C-x C-f` | Helm file finder |
 | `C-x r b` | Helm bookmark chooser |
-| `C-c h` | Helm command prefix |
+| `C-c H` | Helm command prefix (explicit uppercase exception) |
 | `M-y` | Helm kill-ring chooser |
 | `C-c f` | Recursive filename search with ripgrep + Helm |
 | `M-s` | Deadgrep project/content search |
@@ -601,7 +602,7 @@ The custom main Doom modeline has bar, matches, buffer identity, remote host, po
 | `C-l` in Helm Find Files | Move up one directory; numeric prefixes move up several |
 | `C-]` in Helm Find Files | Toggle filename-only / full-path labels |
 | `C-k` in Helm | Clear input |
-| `C-c h` in Helm Find Files | File/directory history; overrides the global Helm-prefix binding here |
+| `C-c h` in Helm Find Files | File/directory history within the file chooser; independent of the global Helm prefix |
 | `M-g` | Personal `goto-line-and-column`: `LINE`, `LINE:COLUMN`, `LINE,COLUMN`, `:COLUMN` |
 | `C-q` | Previous window (`my-prev-window`) |
 | `C-S-q` | Next window (`other-window`) |
@@ -623,7 +624,8 @@ The custom main Doom modeline has bar, matches, buffer identity, remote host, po
 | `C-M->` / `C-M-<` | Skip to next / previous occurrence |
 | `C-c C-<` | Mark all matching occurrences |
 | `M-S-<arrow>` | Drag Stuff movement where applicable |
-| `C-c b` | Compare buffers with Ediff |
+| `C-c c` | Compare buffers with Ediff |
+| `C-c b b` / `C-c b r` | Choose a project build / repeat its last task |
 | `C-c p` / `C-c P` | Print buffer / region with faces |
 | `F12` / `F11` | a2ps print buffer / region |
 | `C-c l` | Org store link |
@@ -631,6 +633,14 @@ The custom main Doom modeline has bar, matches, buffer identity, remote host, po
 | `C-h C-h` / `C-h C-e` / `C-h C-i` | Hexl mode / exit / insert hex string |
 | `C-c e` | Ellama transient menu |
 | `C-c .` | Personal breadcrumb navigation prefix; complete map in integrated guide |
+
+### Which-Key prefix help and shortcut policy
+
+`~/emacstools/my-key-discovery.el` enables the bundled `which-key-mode` (Emacs 30+; older builds need the package). Pause for 0.5 seconds after a prefix such as `C-c` or `C-c b` to see available continuations. `C-h` during a prefix requests help early. The popup uses a bottom side window across the frame, up to 40% of its height, and at most two columns; long descriptions naturally reduce this to one column. Description width follows the available frame width instead of the default 27-character cutoff. Readable build labels and display-only conversion of hyphenated command names into words improve scanning. Very long descriptions still use ellipsis to fit: use `C-h k` for the exact command and its documentation. Names shown by `M-x` are unchanged.
+
+Current keys: `C-c b` is the project-build prefix (`b` choose, `p` preview, `c` container, `r` repeat), `C-c c` is `ediff-buffers`, and `C-c H` is Helm. The old build prefix `C-c B` is removed when it still points at this config's build map. The old global Helm assignment at `C-c h` is removed, leaving lowercase h available for the proposed history feature. Helm Find Files keeps its own local `C-c h` file/directory history binding. Prefer lowercase keys for new personal shortcuts; Helm's uppercase key is an explicit requested exception. Other unused lowercase candidates found in the personal configuration include `C-c d`, `C-c j`, `C-c k` and `C-c o`; effective mode maps must still be checked before claiming they are universally free.
+
+Settings are in `my-key-discovery.el`; customize `my/which-key-humanize-command-names` to keep raw symbol names instead of words, or use `M-x customize-group RET which-key` for layout/timing options. Reload this module with `M-: (load-file "~/emacstools/my-key-discovery.el")` to apply the key migration and enable Which-Key in an active session without loading the full init. No history implementation or placeholder history map is enabled by that reload. The module does not load Helm or execute a build. See [key discovery](docs/key-discovery.md).
 
 ### Bindings whose final assignment matters
 
@@ -2561,20 +2571,20 @@ Checks for this documentation cover source/module coverage, local links, table/f
 
 ## Project build task chooser (proof of concept)
 
-`emacstools/my-project-build.el` adds native and Docker project tasks through Helm and built-in compilation mode. `C-c B b` opens the chooser, `C-c B p` previews commands without running them, and `C-c B r` repeats the current project's last task. In the build buffer use `g` to repeat, `RET` on a diagnostic, or `M-g n` / `M-g p` to navigate errors. Existing `C-c b` remains Ediff and `C-<f5>` remains buffer reload.
+`emacstools/my-project-build.el` adds native and Docker project tasks through Helm and built-in compilation mode. `C-c b b` opens the chooser, `C-c b p` previews commands without running them, and `C-c b r` repeats the current project's last task. In the build buffer use `g` to repeat, `RET` on a diagnostic, or `M-g n` / `M-g p` to navigate errors. `C-c c` compares buffers with Ediff; `C-<f5>` remains buffer reload.
 
-After selecting a task with `C-c B b`, use `C-c B r` from an editing buffer in the same project to repeat its exact command, flags and working directory. Selecting a different task updates the last choice. Make decides what needs rebuilding. Repeat history is per project in the current session while its last build buffer exists.
+After selecting a task with `C-c b b`, use `C-c b r` from an editing buffer in the same project to repeat its exact command, flags and working directory. Selecting a different task updates the last choice. Make decides what needs rebuilding. Repeat history is per project in the current session while its last build buffer exists.
 
 Build output follows automatically while its live end is visible. Scroll up to pause that window; scroll back to the bottom or press `M->` to resume. Split windows follow independently. Reloading the module updates running build buffers without restarting their builds.
 
 Configure named commands in project-local `my/project-build-tasks`. Optional `my/project-build-root` selects an existing absolute parent checkout when source files are in a Git submodule but build scripts and Docker mounts belong to its parent. This override applies only to build tasks. Native tasks need no extra dependency; Docker tasks use Python 3 and the Docker CLI, reusing exact image/checkout-mount discovery from `my-docker-clangd.py`. A matching running container is reused. With `my/project-build-auto-start-docker` (default `t`), no match starts a background container from the local image; its own stopped container is restarted after image/mount validation. Disable globally or per task with `:docker-auto-start nil` for special startup environments. Previews never start containers, and ambiguity/permission/daemon errors do not trigger startup. Managed containers keep running after builds for reuse by builds and Eglot; images are never pulled automatically. Eglot alone still requires a running container. Diagnostic paths map back to the host only in the associated build buffer. No builds run automatically; scripts retain their existing cleanup/signing/packaging behavior. See [project build tasks](docs/project-build-tasks.md) for examples, settings, prerequisites, limitations and validation. Internal deployment settings remain in the personal documentation folder.
 
-When multiple running image/checkout-mount matches exist, `C-c B b` offers their
+When multiple running image/checkout-mount matches exist, `C-c b b` offers their
 names/IDs and **Reuse / connect**, **Restart selected container**, or **Cancel**.
 Restart requires confirmation and affects only the selected container. Rebuilds
-(`C-c B r`, `g`) keep the selected ID and revalidate its image/mount; they do not
+(`C-c b r`, `g`) keep the selected ID and revalidate its image/mount; they do not
 repeat the restart. Choose a task afresh to change containers or replace an old
-saved command. Previews remain free of Docker queries. Use `C-c B c` to choose without building. The selected container is shared with
+saved command. Previews remain free of Docker queries. Use `C-c b c` to choose without building. The selected container is shared with
 future Eglot connections; then use `M-x eglot` or `M-x eglot-reconnect`.
 The device-local selection is stored under `~/.cache/emacs/project-containers/`
 (or `$XDG_CACHE_HOME/emacs/project-containers/`), and its image/mount are validated
@@ -2582,7 +2592,7 @@ before reuse. Unresolved duplicates still produce an error. See the
 [container chooser guide](docs/project-build-tasks.md#choosing-between-duplicate-build-containers).
 
 
-If `.dir-locals.el` was missing when a source buffer opened, restore it and run `M-: (hack-local-variables)` in that buffer before using `C-c B b`. Accept the project settings if prompted; repeat for other affected buffers. This built-in Emacs function reapplies directory/file-local settings without reloading file contents or discarding edits. Newly opened files normally load them automatically; no restart is needed. It does not automatically restart Eglot.
+If `.dir-locals.el` was missing when a source buffer opened, restore it and run `M-: (hack-local-variables)` in that buffer before using `C-c b b`. Accept the project settings if prompted; repeat for other affected buffers. This built-in Emacs function reapplies directory/file-local settings without reloading file contents or discarding edits. Newly opened files normally load them automatically; no restart is needed. It does not automatically restart Eglot.
 
 ## Predictable shell indentation
 
@@ -2608,7 +2618,7 @@ The first offline-help integration could raise `Symbol’s function definition i
 
 ## General Docker build auto-start
 
-The shared project-build runner now starts a background container by default when no exact image/checkout-mount match exists, reuses running matches and restarts its own stopped managed container. Explicit opt-out is `--no-auto-start` or `:docker-auto-start nil`; previews remain side-effect free. General `:docker-environment` mappings (`"TARGET_NAME=SOURCE_NAME"`) support first-available fallback sources without credential values in arguments or logs. Reload with `M-: (progn (load-file "~/emacstools/my-project-build.el") (hack-local-variables))`, then choose the task afresh with `C-c B b` before repeating with `C-c B r`. Containers remain running after builds. Sixteen runner tests and nine batch Emacs checks passed; the scrolling rendering test remains a separate terminal check. A live tool check verified background startup, tools and credential presence without compiling or cleaning a project. See [project build tasks](docs/project-build-tasks.md).
+The shared project-build runner now starts a background container by default when no exact image/checkout-mount match exists, reuses running matches and restarts its own stopped managed container. Explicit opt-out is `--no-auto-start` or `:docker-auto-start nil`; previews remain side-effect free. General `:docker-environment` mappings (`"TARGET_NAME=SOURCE_NAME"`) support first-available fallback sources without credential values in arguments or logs. Reload with `M-: (progn (load-file "~/emacstools/my-project-build.el") (hack-local-variables))`, then choose the task afresh with `C-c b b` before repeating with `C-c b r`. Containers remain running after builds. Sixteen runner tests and nine batch Emacs checks passed; the scrolling rendering test remains a separate terminal check. A live tool check verified background startup, tools and credential presence without compiling or cleaning a project. See [project build tasks](docs/project-build-tasks.md).
 
 ### Restoring older Python sessions with Elpy
 
@@ -2630,7 +2640,7 @@ valid preference exists, it opens the same container/action chooser used by
 project builds. A valid saved choice is reused without prompting. Cancellation,
 missing-container and Docker-access errors stop before creating a failing LSP
 process; clangd arguments and other launchers remain unchanged. This also works
-when only Eglot settings are configured, without project build tasks. `C-c B c`
+when only Eglot settings are configured, without project build tasks. `C-c b c`
 remains available for explicitly changing the shared selection.
 
 Reload `(load-file "~/emacstools/my-project-build.el")`, then use `M-x eglot`.
@@ -2882,8 +2892,8 @@ The recommended architecture is an Elisp integration plus a persistent Python wo
 
 Interruption integrity is an explicit acceptance requirement, covering power loss, SSH/graphical-forwarding disconnects, Emacs/worker crashes and lost acknowledgements: immutable verified objects must be flushed and durably published before their SQLite metadata commits, and only then acknowledged as completed. The proposed initial database policy is DELETE journaling with EXTRA synchronization. Worker startup must recover transactions, reconcile pending/orphan objects, preserve completed revisions and report integrity faults without resetting the store. The guide covers safe pruning, metadata backups and fault tests. Unsaved edits not yet durably captured remain a separate recovery limitation; these guarantees remain to be implemented and proven.
 
-The planned `local-file-history-manage` interface adds `b` for complete history export elsewhere, `v` for backup verification, `R` for safe history-store restore, `c` for cleanup now and `f` for advanced cleanup. Exports include a consistent metadata snapshot and all referenced objects. Restores validate a separate generation and retain the previous store for rollback; they do not overwrite source files. Forced cleanup requires an impact preview and must preserve reference/lease integrity; clearing the last revisions is a separate explicit action. These management commands are design only.
+The planned `local-file-history-manage` interface adds `b` for complete history export elsewhere, `v` for backup verification, `i` for safe history-store restore, `c` for cleanup now and `f` for advanced cleanup. Exports include a consistent metadata snapshot and all referenced objects. Restores validate a separate generation and retain the previous store for rollback; they do not overwrite source files. Forced cleanup requires an impact preview and must preserve reference/lease integrity; clearing the last revisions is a separate explicit action. These management commands are design only.
 
 Vundo (`C-c u`) and `undo-fu-session` remain complementary: a whole-file history restore or marked-hunk batch should enter native undo as one step, visible in Vundo without importing an old undo tree. Automatic draft recording should pause during Vundo's temporary node navigation and resume for its final state. The archive remains independent of undo trimming, and its backups/cleanup must not touch persistent undo. The guide documents the planned interaction and its required checks; no integration is enabled yet.
 
-Proposed history prefix: `C-c H` (capital H), preserving the existing `C-c h` Helm prefix. Main keys are `C-c H h` for file/active-region history, `p` for project history, `s` for a checkpoint (`C-u` requests a label), `c` compare, `r` restore source text, and `m` management. Additional prefix keys are `b` backup, `v` verify, `R` restore a history-store backup and `?` help. These bindings are documented only; runtime conflicts must be checked before enabling them. The guide also specifies picker-local marking/application and quoted literal search input.
+Proposed history prefix: `C-c h` (lowercase), freed by moving Helm to `C-c H` at the owner's request. Main keys are `C-c h h` for file/active-region history, `p` for project history, `s` for a checkpoint (`C-u` requests a label), `c` compare, `r` restore source text, and `m` management. Additional prefix keys are `b` backup, `v` verify, `i` restore/import a history-store backup and `?` help. History bindings remain documented only; runtime conflicts must be checked before enabling them. The guide also specifies picker-local marking/application and quoted literal search input.

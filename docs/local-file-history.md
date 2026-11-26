@@ -236,34 +236,35 @@ available through `M-x`; the proposed personal shortcuts below are not active.
 
 ## Proposed keyboard access
 
-Use **`C-c H` (capital H)** as a configurable personal history prefix. The
-tracked configuration already uses `C-c h` for `helm-command-prefix`, `C-c u`
-for Vundo, `C-c B` for project builds and `C-c .` for breadcrumbs. A static
-audit found no `C-c H` assignment in the tracked personal configuration; this
-is not proof that every runtime major/minor/package map leaves it free.
-Before enabling the feature, verify effective bindings in the actual editing
-modes and report conflicts rather than replacing them silently. Keep the
-prefix/map definition in `local-file-history-config.el`.
+Use **`C-c h` (lowercase h)** as a configurable personal history prefix.
+The owner requested lowercase shortcuts to avoid Shift: Helm now uses the
+explicit exception `C-c H`, builds use `C-c b`, buffer comparison uses `C-c c`,
+Vundo retains `C-c u` and breadcrumbs retain `C-c .`. Which-Key is enabled in
+the actual config to reveal prefix continuations. Do not create placeholder
+history bindings until the feature commands exist.
 
-Press `C-c`, release it, then `Shift+h`, release, then the final key. Do not
-hold Control through the H or final key. In particular, `C-c H h` differs from
-the existing lowercase `C-c h` Helm shortcut.
+The previous global Helm binding at `C-c h` has been freed; no history prefix
+is active yet. Check actual major/minor-mode conflicts before enabling it.
+Helm Find Files retains its own local `C-c h` file/directory history command;
+that utility-buffer binding should not be replaced by the editing feature.
+Keep all history prefix/map definitions in `local-file-history-config.el`.
+Press `C-c`, release it, then `h`, release, then the final key. No Shift is needed.
 
 | Proposed shortcut | Action / command |
 | --- | --- |
-| `C-c H h` | Current file history; with an active region, its change picker (`local-file-history`). |
-| `C-c H p` | Project history, including known deleted files (`local-file-history-project`). |
-| `C-c H s` | Manual checkpoint (`local-file-history-snapshot`). A prefix argument, `C-u C-c H s`, should prompt for a label. |
-| `C-c H c` | Choose a revision and compare (`local-file-history-compare`). |
-| `C-c H r` | Choose a revision to restore into the current buffer, with preview/confirmation (`local-file-history-restore`). |
-| `C-c H m` | Management: backup, verification, restore and cleanup (`local-file-history-manage`). |
-| `C-c H b` | Export a history backup (`local-file-history-backup`). |
-| `C-c H v` | Verify an exported backup (`local-file-history-backup-verify`). |
-| `C-c H R` | Restore a history-store backup, not source text (`local-file-history-backup-restore`). |
-| `C-c H ?` | Show a concise discoverable prefix/action help buffer. |
+| `C-c h h` | Current file history; with an active region, its change picker (`local-file-history`). |
+| `C-c h p` | Project history, including known deleted files (`local-file-history-project`). |
+| `C-c h s` | Manual checkpoint (`local-file-history-snapshot`). A prefix argument, `C-u C-c h s`, should prompt for a label. |
+| `C-c h c` | Choose a revision and compare (`local-file-history-compare`). |
+| `C-c h r` | Choose a revision to restore into the current buffer, with preview/confirmation (`local-file-history-restore`). |
+| `C-c h m` | Management: backup, verification, restore and cleanup (`local-file-history-manage`). |
+| `C-c h b` | Export a history backup (`local-file-history-backup`). |
+| `C-c h v` | Verify an exported backup (`local-file-history-backup-verify`). |
+| `C-c h i` | Restore a history-store backup, not source text (`local-file-history-backup-restore`). |
+| `C-c h ?` | Show a concise discoverable prefix/action help buffer. |
 
 Keep destructive cleanup in management (`c`/`f`) with its scope preview; there
-is no global one-keystroke force-delete binding. `r` and `R` open selection and
+is no global one-keystroke force-delete binding. `r` and `i` open selection and
 validation workflows, never restore something immediately. Recording toggles
 remain available via `M-x local-file-history-mode` and
 `M-x global-local-file-history-mode` without consuming more default shortcuts.
@@ -435,7 +436,7 @@ than displaying a reassuring success icon.
 | --- | --- |
 | `b` | Back up history to a chosen destination. |
 | `v` | Verify an exported history backup. |
-| `R` | Restore a history backup, with validation and activation preview. |
+| `i` | Restore/import a history backup, with validation and activation preview. |
 | `c` | Preview/run normal cleanup now, without waiting for its schedule. |
 | `f` | Open advanced/forced cleanup choices and their impact preview. |
 | `g` | Refresh status. |
@@ -1092,7 +1093,7 @@ mark inferred timestamps and preserve the original backup set.
 
 ## Required verification before use
 
-- Keyboard access: audit effective `C-c H` in real GUI/terminal editing modes,
+- Keyboard access: audit effective `C-c h` in real GUI/terminal editing modes,
   preserve Helm/Vundo/build/breadcrumb shortcuts, check prefix help and labeled
   snapshot prefix arguments. Verify region-picker reserved keys and literal
   `C-q SPC`/`C-q a` search input, action-menu access and unchanged global keys.

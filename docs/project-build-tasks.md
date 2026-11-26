@@ -6,9 +6,9 @@
 
 | Key / command | Action |
 | --- | --- |
-| `C-c B b` / `M-x my/helm-project-build` | Choose and run a task |
-| `C-c B p` / `C-u M-x my/helm-project-build` | Choose a task and preview its command without running it |
-| `C-c B r` / `M-x my/project-build-repeat` | Repeat this project's most recent task |
+| `C-c b b` / `M-x my/helm-project-build` | Choose and run a task |
+| `C-c b p` / `C-u M-x my/helm-project-build` | Choose a task and preview its command without running it |
+| `C-c b r` / `M-x my/project-build-repeat` | Repeat this project's most recent task |
 | `g` in a build buffer | Repeat that buffer's task |
 | `C-v` / `M-v` | Page down / up; CUA remaps these to its scrolling commands |
 | `SPC` / Backspace | Additional compilation-mode page down / up shortcuts |
@@ -19,7 +19,7 @@ Helm's action menu (`TAB`) also offers **Preview command**. Previews do not cont
 
 ## Repeat the last selected build
 
-Use `C-c B b` to select a task, then `C-c B r` from a source buffer in the same project to repeat that exact command, flags and working directory. Selecting another task changes the last choice. Make decides what needs rebuilding. `g` instead repeats the task belonging to the displayed build buffer. A running task cannot be started a second time through repeat.
+Use `C-c b b` to select a task, then `C-c b r` from a source buffer in the same project to repeat that exact command, flags and working directory. Selecting another task changes the last choice. Make decides what needs rebuilding. `g` instead repeats the task belonging to the displayed build buffer. A running task cannot be started a second time through repeat.
 
 The current session stores the last build buffer for each project. Closing that buffer removes the available repeat target; choose the task again to recreate it. The chooser-to-repeat path is covered by an isolated test that selects an action through the chooser callbacks and invokes the actual `b`/`r` keymap commands from an editing buffer.
 
@@ -162,7 +162,7 @@ its environment mappings:
        (hack-local-variables))
 ```
 
-Use `C-c B b`, then `C-c B r` for repeats. Older build buffers keep their
+Use `C-c b b`, then `C-c b r` for repeats. Older build buffers keep their
 saved arguments. The background container stays running after the build or
 build-buffer closure. Native tasks are unchanged. The generic startup is a
 minimal unprivileged environment; specialized device, KVM and signing setups
@@ -188,7 +188,7 @@ After restoring the file, switch to an affected source buffer and press
 (hack-local-variables)
 ```
 
-Accept the project settings if prompted, then use `C-c B b` to select a build.
+Accept the project settings if prompted, then use `C-c b b` to select a build.
 Repeat in other already-open buffers that need the restored settings. Newly
 opened files normally load the settings automatically; no Emacs restart is
 needed.
@@ -201,7 +201,7 @@ not automatically restart an existing Eglot server. Help is available through
 
 ## Choosing between duplicate build containers
 
-When `C-c B b` finds multiple **running** containers with the exact configured
+When `C-c b b` finds multiple **running** containers with the exact configured
 image and checkout bind mount, it shows their names and full IDs. Check which
 container is in use, select it, then choose:
 
@@ -215,11 +215,11 @@ prompt; no running match follows the existing auto-start policy. Docker errors
 are reported rather than treated as missing containers. The selected container is shared with future Eglot connections; existing language
 servers keep their connection until reconnected.
 
-The resulting compilation command contains `--container ID`. `C-c B r` and `g`
+The resulting compilation command contains `--container ID`. `C-c b r` and `g`
 reuse that ID, without repeating the restart action. Each invocation revalidates
 the image and exact bind mount. If that selected container is stopped,
 auto-start starts that same validated container; if it was deleted, choose the
-task again with `C-c B b`. Choosing a task afresh also lets you change the
+task again with `C-c b b`. Choosing a task afresh also lets you change the
 container. Existing build buffers retain their previous saved commands until
 you select a task afresh. Previews do not query Docker or prompt for a container.
 
@@ -229,15 +229,15 @@ one-time restart without a build. Metadata contains only ID, name and running
 state; environment values are not returned.
 
 Reload with `M-: (load-file "~/emacstools/my-project-build.el")`, then use
-`C-c B b` (build) or `C-c B c` (choose without building). Automated checks use mocked Docker calls; no live container restart
+`C-c b b` (build) or `C-c b c` (choose without building). Automated checks use mocked Docker calls; no live container restart
 or project compilation is needed to validate the chooser.
 
 ### Shared Eglot selection
 
-`C-c B c` chooses the container without starting a build. If tasks use several
+`C-c b c` chooses the container without starting a build. If tasks use several
 image/mount contexts, select the context first. Then use `M-x eglot` in the source
 buffer, or `M-x eglot-reconnect` for an existing connection. Duplicate matches
-without a valid saved choice produce an error telling you to use `C-c B c`.
+without a valid saved choice produce an error telling you to use `C-c b c`.
 
 The selection is device-local runtime data in
 `${XDG_CACHE_HOME:-~/.cache}/emacs/project-containers/`, keyed by exact image,
@@ -260,7 +260,7 @@ valid preference exists, it opens the same container/action chooser used by
 project builds. A valid saved choice is reused without prompting. Cancellation,
 missing-container and Docker-access errors stop before creating a failing LSP
 process; clangd arguments and other launchers remain unchanged. This also works
-when only Eglot settings are configured, without project build tasks. `C-c B c`
+when only Eglot settings are configured, without project build tasks. `C-c b c`
 remains available for explicitly changing the shared selection.
 
 Reload `(load-file "~/emacstools/my-project-build.el")`, then use `M-x eglot`.

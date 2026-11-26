@@ -106,7 +106,7 @@ class ContainerPreferenceTests(unittest.TestCase):
                 records[1]['Mounts'][0]['Destination'] = '/wrong'
                 self.assertEqual(launcher.discover(IMAGE, root, '/leo'), 'first')
                 records[1] = record('new')
-                with self.assertRaisesRegex(launcher.LauncherError, 'C-c B c'):
+                with self.assertRaisesRegex(launcher.LauncherError, 'C-c b c'):
                     launcher.discover(IMAGE, root, '/leo')
 
     def test_preferences_are_scoped_to_image_mount_and_checkout(self):

@@ -89,6 +89,9 @@ These instructions apply to this repository. They record the owner's preferences
 
 ## Editing, search, preview and integrations
 
+- Prefer lowercase letters for new personal shortcuts; avoid requiring Shift for capitals. The owner explicitly moved Helm to `C-c H` as an exception, freeing `C-c h` for the proposed history feature. Builds use `C-c b` (`b` choose, `p` preview, `c` container, `r` repeat); buffer Ediff uses `C-c c`. Preserve Vundo `C-c u` and breadcrumb `C-c .`.
+- Enable Which-Key prefix discovery with readable labels and width-aware descriptions; keep popup text legible in split windows and preserve the real command names for `M-x`/`C-h k`.
+
 - Enable Flycheck in programming modes except `*scratch*`. Use Nerd Font diagnostic markers on the left and clear, bright underlines with a subtle background tint; retain syntax foreground colors and existing Eglot/Flymake behavior.
 - ShellCheck diagnostic explanations and fix examples should be available offline, on hover, in an idle popup and from the keyboard, including for Eglot/Flymake diagnostics. Keep the wiki as a separate local upstream checkout and update it only through an explicit command.
 - Shell-script modes (`sh-mode`, `bash-ts-mode`) should detect tabs versus spaces and indentation width from existing code, honoring explicit local settings. Use a four-column fallback for ambiguous/missing width evidence; literal tabs cannot reveal their display width. Keep contextual SMIE indentation guessing disabled so malformed layout cannot teach zero-column block bodies. Do not apply this editing policy to interactive `shell-mode`.

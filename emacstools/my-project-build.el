@@ -350,7 +350,10 @@ This command does not run a build.  Restart requires an explicit action."
     (define-key map (kbd "c") #'my/project-build-select-container)
     (define-key map (kbd "r") #'my/project-build-repeat)
     map))
-(global-set-key (kbd "C-c B") my/project-build-map)
+;; Remove only our old uppercase binding when upgrading an active session.
+(when (eq (lookup-key global-map (kbd "C-c B")) my/project-build-map)
+  (global-unset-key (kbd "C-c B")))
+(global-set-key (kbd "C-c b") (cons "Project build" my/project-build-map))
 
 ;; Reloading this module also upgrades open build buffers without restarting
 ;; their modes, losing compiler diagnostics, or interrupting a running build.

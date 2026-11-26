@@ -576,7 +576,7 @@ This follows existing frame alpha; it does not change frame opacity."
   (load-file "~/emacstools/my-helm-files.el")
   
   ;; Key bindings
-  (global-set-key (kbd "C-c h") 'helm-command-prefix)
+  (global-set-key (kbd "C-c H") '("Helm" . helm-command-prefix))
   (global-unset-key (kbd "C-x c"))
   (global-set-key (kbd "M-x") #'helm-M-x)
   (global-set-key (kbd "C-x r b") #'helm-filtered-bookmarks)
@@ -804,7 +804,7 @@ This follows existing frame alpha; it does not change frame opacity."
 ;;; ----------------------------- DIFF / EDIFF --------------------------------
 
 (global-set-key (kbd "C-c f") #'ediff-files)
-(global-set-key (kbd "C-c b") #'ediff-buffers)
+(global-set-key (kbd "C-c c") #'ediff-buffers)
 
 ;;; ------------------------------ PRINTING -----------------------------------
 
@@ -1873,3 +1873,6 @@ Search starts in `default-directory'."
 
 (global-set-key (kbd "C-c f")
                 #'my/helm-find-files-recursive)
+
+;; Prefix discovery and readable command labels (built into Emacs 30+).
+(load-file "~/emacstools/my-key-discovery.el")

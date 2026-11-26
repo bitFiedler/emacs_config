@@ -183,9 +183,9 @@ The cJSON command forms were checked against its upstream README and Makefile on
 ## Multiple running containers for the same checkout
 
 If the exact image and bind mount match more than one running container, use
-`C-c B c` in a project with configured Docker build tasks. Choose the intended
+`C-c b c` in a project with configured Docker build tasks. Choose the intended
 container and **Reuse / connect**, then `M-x eglot` (or `eglot-reconnect` for an
-existing server). `C-c B b` also saves the shared selection when starting a build.
+existing server). `C-c b b` also saves the shared selection when starting a build.
 Restart is an explicit action, never an automatic way to resolve ambiguity.
 
 The choice is stored locally under `~/.cache/emacs/project-containers/` (honoring

@@ -140,7 +140,7 @@
           (my/build-test--wait buffer)
           (with-current-buffer buffer
             (should (equal (car compilation-arguments) "printf chosen")))
-          ;; Invoke C-c B r from the editing buffer, not the build buffer.
+          ;; Invoke C-c b r from the editing buffer, not the build buffer.
           (switch-to-buffer source)
           (call-interactively (lookup-key my/project-build-map (kbd "r")))
           (my/build-test--wait buffer)
