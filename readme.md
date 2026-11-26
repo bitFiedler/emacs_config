@@ -368,6 +368,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-wayland-clipboard.el` | Loaded conditionally for graphical Wayland with `wl-paste`; fresh clipboard reads |
 | `my-clipboard-export.el` | Wraps the configured clipboard writer; replaces undecodable raw bytes only in external clipboard text |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
+| `my-eglot-modeline.el` | Nerd Font rocket in mode-line misc-info; normal, orange warning and red error status |
 | `my-eglot-xref-keys.el` | Eglot-managed buffers use Xref definition/back/reference keys ahead of competing tag modes |
 | `emacs-libvterm/` | Added to `load-path`; local vterm Lisp and native module |
 | `ws-butler/` | Local load path for whitespace-on-save handling |
@@ -597,6 +598,39 @@ There is no independent face alpha in this setup. Matching background colors fol
 ### Modeline contents
 
 The custom main Doom modeline has bar, matches, buffer identity, remote host, position, parrot and selection information on the left. Its right side contains misc/minor-mode/input-method/encoding/major-mode/process/VCS information. Filenames are relative to the project; project detection is set to `ffip`; VCS text is limited to 60 characters. Declaring a segment does not necessarily activate the external feature supplying its data.
+
+### Eglot rocket status
+
+`my-eglot-modeline.el` adds **󱓟 `nf-md-rocket_launch_outline` (U+F14DF)** through `mode-line-misc-info`, already displayed by the custom Doom modeline. It also works in standard mode lines containing that field. It leaves other mode-line information intact and supports existing buffers on reload.
+
+| Status | Rocket color |
+| --- | --- |
+| Connected, no errors or warnings | Normal `mode-line` icon color |
+| Connecting, no reported error | Normal icon color; tooltip says connecting |
+| Current-buffer Flymake warning diagnostics, no errors | Orange `#ffaf00` |
+| Current-buffer Flymake error diagnostics | Red `#ff6c6b` |
+| Recent JSONRPC/LSP error, failed startup, or unexpected server exit | Red `#ff6c6b` |
+| Eglot unused or explicitly shut down | Hidden |
+
+Errors take precedence over warnings. Diagnostic counts are cached when Flymake reports diagnostics, rather than scanning them during every redisplay. These are buffer-local Flymake diagnostics, including Eglot's diagnostics; the rocket does not aggregate every file in the project or read standalone Flycheck results. Ordinary pending requests are not warnings. A recent RPC error stays red while `jsonrpc-last-error` reports it; this is independent of file diagnostics. The tooltip explains the selected status. A successful new connection clears recorded startup failure state. No periodic server polling, startup or reconnection is introduced.
+
+The requested glyph uses the existing `nerd-icons` package and installed Symbols Nerd Font. If the package is unavailable the indicator reads `Eglot`. Terminal display requires a Nerd Font configured in the terminal application. GitHub/browser rendering of the symbol can differ from the actual Emacs Nerd Font glyph.
+
+| Option / face | Default | Purpose |
+| --- | --- | --- |
+| `my/eglot-modeline-enabled` | `t` | Show/hide the indicator |
+| `my/eglot-modeline-diagnostic-errors` | `t` | Include both diagnostic error and warning colors; nil reports connection/RPC status only |
+| `my/eglot-modeline-normal-face` | `mode-line` | Ordinary mode-line foreground |
+| `my/eglot-modeline-warning` | Orange `#ffaf00` | Warning face; configure with Customize Face |
+| `my/eglot-modeline-error` | Red `#ff6c6b` | Error face; configure with Customize Face |
+
+Use `M-x customize-group RET my/eglot-modeline`, or reload now with:
+
+```elisp
+(load-file "~/emacstools/my-eglot-modeline.el")
+```
+
+The main init loads this module in Doom modeline configuration. Loading is idempotent, does not eagerly require Eglot, and does not start a server. `M-x my/eglot-modeline-install` reinstalls the misc-info entry if another customization replaced that list. Isolated checks: `emacs -Q --batch -l emacstools/my-eglot-modeline-tests.el` passes nine tests, including a real Flymake backend report, covering status/color priority, counts, no-Eglot buffers, starting/dead/shut-down servers, synchronous failures, icon selection and duplicate-free installation. These checks do not establish glyph rendering quality in the live graphical session.
 
 ## Everyday keyboard shortcuts
 

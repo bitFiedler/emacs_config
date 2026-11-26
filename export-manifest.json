@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "39e5266475403e0d86fae3894cd32d73c1d24cdf26352b05720234d1abf047d4",
-    "export_sha256": "39e5266475403e0d86fae3894cd32d73c1d24cdf26352b05720234d1abf047d4"
+    "source_sha256": "29b4485b43ea5fb90a23a2987ae49a78473a967f0bb9e3392309c9fcc2c43120",
+    "export_sha256": "29b4485b43ea5fb90a23a2987ae49a78473a967f0bb9e3392309c9fcc2c43120"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "3123478deff6c71062d6ac259ef47089b6227997edd0c131d034d7659b15a924",
-    "export_sha256": "3123478deff6c71062d6ac259ef47089b6227997edd0c131d034d7659b15a924"
+    "source_sha256": "455ef23fb73344d17bb548d038a5a2118b6d51099fcca55c22d14f213d9bc720",
+    "export_sha256": "455ef23fb73344d17bb548d038a5a2118b6d51099fcca55c22d14f213d9bc720"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -382,5 +382,17 @@
     "destination": "emacstools/my-emacs-geometry-tests.el",
     "source_sha256": "ee2600f63e98cef18e1758ea8c01c4725f6bfe25f7d9e8b52a97b2fe5f400fe3",
     "export_sha256": "ee2600f63e98cef18e1758ea8c01c4725f6bfe25f7d9e8b52a97b2fe5f400fe3"
+  },
+  {
+    "source": "emacstools/my-eglot-modeline.el",
+    "destination": "emacstools/my-eglot-modeline.el",
+    "source_sha256": "aa5ef1c34ac88e2c29aef17166f1385ea2eadb841bc879623269bc7fb988c0cb",
+    "export_sha256": "aa5ef1c34ac88e2c29aef17166f1385ea2eadb841bc879623269bc7fb988c0cb"
+  },
+  {
+    "source": "emacstools/my-eglot-modeline-tests.el",
+    "destination": "emacstools/my-eglot-modeline-tests.el",
+    "source_sha256": "d72e78b7f7cb0cdb853e09bf92ddbbd339e4f104521dd7d8097f7af480c7b904",
+    "export_sha256": "d72e78b7f7cb0cdb853e09bf92ddbbd339e4f104521dd7d8097f7af480c7b904"
   }
 ]

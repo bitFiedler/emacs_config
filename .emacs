@@ -315,6 +315,8 @@ This follows existing frame alpha; it does not change frame opacity."
   :config
   (size-indication-mode 1)
 
+  (load "~/emacstools/my-eglot-modeline.el" nil t)
+
   ;; Custom modeline layout
   (doom-modeline-def-modeline 'main
     '(bar         ;; left side
