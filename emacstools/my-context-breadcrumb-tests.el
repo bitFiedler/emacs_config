@@ -427,7 +427,7 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
                                          (action (cdar (cdr (assq 'action captured)))))
                                     (should (equal (mapcar (lambda (c) (my/context-breadcrumb--entry-label (cdr c)))
                                                            candidates)
-                                                   (append labels '("Current line"))))
+                                                   labels))
                                     (should (string-match-p "run.*function.*line 1" (car function)))
                                     ;; Marker targets survive edits, and actions return from Helm's buffer.
                                     (goto-char (point-min)) (insert "// inserted\n")
@@ -526,7 +526,8 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
 (ert-deftest audit-helm-current-line-last-preselected-and-preserves-origin ()
   (require 'helm)
   (require 'helm-source)
-  (let ((my/context-breadcrumb-show-file nil) (my/context-breadcrumb-icons nil))
+  (let ((my/context-breadcrumb-show-file nil) (my/context-breadcrumb-icons nil)
+        (my/context-breadcrumb-show-statements nil))
     (audit-context "(defun outer ()\n  (work))\n" #'emacs-lisp-mode
       (search-backward "work") (forward-char 2)
       (let ((origin (point)) (start (window-start)) saved-target)
@@ -592,10 +593,11 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
   (require 'helm-source)
   (let ((my/context-breadcrumb-show-file nil) (my/context-breadcrumb-icons nil))
     (audit-context "(defun outer ()\n  (when ready\n    (work)))\n" #'emacs-lisp-mode
-      ;; Test both the outer definition and an inner breadcrumb start.
-      (dolist (needle '("(defun" "(when"))
-        (goto-char (point-min)) (search-forward needle)
-        (goto-char (match-beginning 0))
+      ;; Include exact targets and cursors inside header text, past its start.
+      (dolist (spec '(("(defun" . 0) ("(when" . 0)
+                      ("(defun" . 9) ("(when" . 8)))
+        (goto-char (point-min)) (search-forward (car spec))
+        (goto-char (+ (match-beginning 0) (cdr spec)))
         (let ((origin (point)) (start (window-start)) (labels (audit-labels)))
           (cl-letf (((symbol-function 'xref-push-marker-stack)
                      (lambda () (ert-fail "Accepting the origin must not add history")))
@@ -617,7 +619,8 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
                          (should-not (cl-find 'current-line candidates
                                               :key (lambda (candidate)
                                                      (my/context-breadcrumb--entry-kind (cdr candidate)))))
-                         (should (= (my/context-breadcrumb--entry-start entry) origin))
+                         (should (= (line-number-at-pos (my/context-breadcrumb--entry-start entry))
+                                    (line-number-at-pos origin)))
                          (funcall preview entry)
                          (should (= (point) origin))
                          (should (= (window-start) start))

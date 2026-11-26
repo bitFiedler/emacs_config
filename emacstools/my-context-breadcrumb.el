@@ -735,8 +735,8 @@ Use the actual branch containing point, not a sibling's condition."
 
 (defun my/context-breadcrumb-helm ()
   "Navigate the full current breadcrumb path using Helm.
-Select the breadcrumb at the exact entry point, or append and select
-an indented current-line entry when no breadcrumb targets that point.
+Select a breadcrumb whose header is on the starting line, or append and
+select an indented current-line entry when that line has no breadcrumb.
 Follow selection by default; C-c f toggles following for this session.
 RET accepts; C-g restores the entry point and scrolling.  Return from an
 accepted jump with C-c . b.  Previews never add xref history entries.
@@ -778,7 +778,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                 (eq (window-buffer window) buffer) window)
                            (get-buffer-window buffer))))
             (with-selected-window target-window
-              (if (= (my/context-breadcrumb--entry-start entry) origin)
+              (if (eq entry (cdr initial-candidate))
                   (restore-origin)
                 (my/context-breadcrumb--jump entry buffer target-window t))))))
       (accept
@@ -787,7 +787,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
           (user-error "Breadcrumb source buffer was closed"))
         ;; Xref must return to the pre-Helm point, not the last preview.
         (restore-origin)
-        (unless (= (my/context-breadcrumb--entry-start entry) origin)
+        (unless (eq entry (cdr initial-candidate))
           (my/context-breadcrumb--jump entry buffer window))
         (setq accepted t)))
      (unwind-protect
@@ -826,7 +826,11 @@ Helm is loaded on demand and is not required for the ordinary picker."
            (setq initial-candidate
                  (car (last (cl-remove-if-not
                              (lambda (candidate)
-                               (= (my/context-breadcrumb--entry-start (cdr candidate)) origin))
+                               (save-excursion
+                                 (goto-char (my/context-breadcrumb--entry-start (cdr candidate)))
+                                 (= (line-beginning-position)
+                                    (save-excursion
+                                      (goto-char origin) (line-beginning-position)))))
                              candidates))))
            (unless initial-candidate
              (setq candidates
