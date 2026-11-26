@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "e382252b83050490ecabed6643c6b15d28a68db2f765ff477af572689ac043cd",
-    "export_sha256": "e382252b83050490ecabed6643c6b15d28a68db2f765ff477af572689ac043cd"
+    "source_sha256": "1468eb5d1af986dcdad6039da50e5d55c9ef4516511d44942b8e74ca1f19468c",
+    "export_sha256": "1468eb5d1af986dcdad6039da50e5d55c9ef4516511d44942b8e74ca1f19468c"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -314,8 +314,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "a626c620f236b64a5284acca92e173bd07e425c4b85b4fbb30a3e97fdafb3402",
-    "export_sha256": "a626c620f236b64a5284acca92e173bd07e425c4b85b4fbb30a3e97fdafb3402"
+    "source_sha256": "b7992b8341004e0059dc66dcd69d390df5915ab85f2b26d266f8f5404cac3683",
+    "export_sha256": "b7992b8341004e0059dc66dcd69d390df5915ab85f2b26d266f8f5404cac3683"
   },
   {
     "source": "emacstools/my-notes.el",

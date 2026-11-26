@@ -1584,6 +1584,7 @@ Stop at the next timestamped record even if the closing quote is missing."
   :config
   (load-file "~/emacstools/my-magit-log.el"))
 
+
 (use-package magit-gitflow
   :ensure t
   :after magit

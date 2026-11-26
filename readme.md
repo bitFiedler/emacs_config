@@ -1,6 +1,6 @@
 # Personal Emacs configuration
 
-Exported on **13 November 2026** from Matthias Popp's working configuration. This repository tracks personal settings, extensions, tests and documentation. Installed packages and upstream source trees are dependencies, not vendored code. Fonts and the legacy ASCII table library are bundled as explicit exceptions for installation on new devices. No live configuration is replaced by this export.
+Exported on **13 November 2026** from Matthias Popp's working configuration. Documentation reviewed against the configuration on **26 November 2026**. This repository tracks personal settings, extensions, tests and documentation. Installed packages and upstream source trees are dependencies, not vendored code. Fonts and the legacy ASCII table library are bundled as explicit exceptions for installation on new devices. No live configuration is replaced by this export.
 
 ## Emacs version and devices
 
@@ -336,20 +336,27 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-device-font.el` | Loaded by main init; hostname-based graphical font sizes and frame hooks |
 | `my-emacs-geometry.el` | Required by early init and main init; persists graphical frame dimensions |
 | `my-emacs-sessions.el` | Required by main init; saves independent desktop sessions and restores them through Helm |
-| `my-editing-line-numbers.el` | Loaded by main init; line numbers for editing/text-file buffers, excluding tools |
+| `my-editing-line-numbers.el` | Loaded by main init; line numbers for editing/text-file buffers, excluding tools; repairs legacy syslog and post-file/revert state |
+| `my-project-build.el`, `my-project-build.py` | Helm task chooser, compilation output following and native/Docker build execution |
+| `my-flycheck-appearance.el`, `my-shellcheck-help.el` | Programming-buffer diagnostics except scratch, readable markers and offline ShellCheck explanations |
+| `my-shell-indentation.el` | Shell-script tabs/spaces and indentation-width detection, respecting explicit local settings |
+| `my-ligatures.el` | Ligature styling that preserves comment/string/Org colors |
+| `my-magit-log.el` | Loaded with Magit; colored graph lanes and Nerd Font nodes, author/date/time margin |
+| `my-syslog-display.el` | Syslog terminal rendering toggle; ANSI colors and display-only CR/NUL/ESC/ellipsis handling |
 | `my-buffer-reload.el` | Loaded by main init; Ctrl+F5 file reload with cursor/scroll restoration |
 | `my-deadgrep-recursion.el` | Loaded on first Deadgrep use; recursion controls, launch enforcement, result/file/error hiding, diagnostics and clearer error summaries |
 | `my-helm-files.el` | Loaded by Helm config; protected retained listings, full-width file picker, visible path input and C-c C-b return to the source directory |
 | `my-buffer-navigation.el` | Loaded by main init; next/previous-buffer skip Helm's hidden buffers |
 | `my-context-breadcrumb.el` | Loaded by main init; globally enabled syntax-context bar and navigation |
 | `bookmarks_config.el` | Loaded by main init; bookmark keys, ribbon bitmap, orange/tinted highlighting |
-| `bm.el` | Loaded by bookmark configuration; local bookmark library |
+| `bm` | Package-managed bookmark library required by bookmark configuration; not vendored in this repository |
 | `json_config.el` | Loaded by main init; JSON associations, indentation and formatting commands |
 | `python_config.el` | Loaded by main init; Python interpreter, Elpy declaration, virtual environments and mode hooks |
 | `c_mode_config.el` | Loaded by main init; C/C++ modes, indentation, keys, tags and Tree-sitter remapping |
 | `c_cpp_templates.el` | Loaded by C/C++ configuration; Tempo templates and expansion hooks |
-| `ascii-table.el` | Loaded by C/C++ configuration; ASCII reference commands |
+| `ascii-table.el`, `my-ascii-table.el` | Loaded by C/C++ configuration; bundled ASCII library with read-only 0–255 reference and `q` to quit |
 | `org_config.el` | Loaded by main init; Org appearance, source blocks, agenda, links and bullets |
+| `my-notes.el` | Creates a temporary `*notes*` Org buffer after startup; first-save directory `~/Documents/org/` |
 | `my-pair-editing.el` | Loaded by main init; global forward/backward pair-deletion keys preserving lowercase bindings |
 | `xah_extension.el` | Loaded by main init; bracket/quote insertion, deletion and matching helpers |
 | `my-markdown-preview.el` | Loaded by main init; Livedown preview, renderer/export, embedded browser and font assets |
@@ -2538,7 +2545,7 @@ For breadcrumb settings, reload the module and run `my/context-breadcrumb-refres
 
 ### Scope and validation of this reference
 
-The reference was assembled by reading the main init, early init, Customize file, directly loaded personal modules and their local dependencies. It includes all 52 active package declarations, interactive personal/library command definitions, 37 Tempo template declarations grouped by tag, public custom options and all nine focused feature guides, including the later Helm and startup-performance extensions. Older commented setups and merely selected packages are distinguished from active configuration. Documentation generation did not load the full init, start Eglot/preview/AI services, upgrade packages or change the Emacs implementation.
+The reference was assembled by reading the main init, early init, Customize file, directly loaded personal modules and their local dependencies. It includes all 52 active package declarations, interactive personal/library command definitions, 37 Tempo template declarations grouped by tag, public custom options and focused feature guides, including the Helm, startup-performance, diagnostics, sessions, build and terminal-rendering extensions. Older commented setups and merely selected packages are distinguished from active configuration. Documentation generation did not load the full init, start Eglot/preview/AI services, upgrade packages or change the Emacs implementation.
 
 The 13 November update also audited all 89 interactive command/mode and custom-option definitions found in the main init and the 15 personal `my-*.el` modules: all are named in this reference. The central shortcut table, command registry and options index now include the recent Deadgrep, Helm, device-font and startup additions. Internal helper functions and upstream package APIs are explained where relevant rather than reproduced as full manuals.
 
@@ -2804,3 +2811,10 @@ Two isolated notes tests cover Org mode, preserving text and the selected buffer
 `my-syslog-display.el` automatically enables display-only ANSI colors and shows carriage returns inside a line as visual line breaks, separating progress/status fragments. Trailing carriage returns (`^M`, including doubled `^M^M`) before an existing newline or end of buffer remain hidden. Repeated internal CRs produce one visual break. It also hides systemd ellipsis markers (`…`, UTF-8 octal `\342\200\246`), including raw-byte forms in mixed-encoding logs. Hidden ellipses do not restore names already truncated by systemd. Terminal escapes and corrupted fragments (`^[e`, `^[[o`, `^[[-`, or bare ESC) are hidden, along with OSC title/hyperlink wrappers; explicit ANSI colors override syntax colors only where requested. NUL (`^@`) bytes follow the CR display rules: visual breaks at the beginning or inside text, hidden before existing newlines/end of buffer. Source bytes and the modified state remain unchanged; copying raw buffer text can still include control bytes. Edits and appended output refresh after 0.25 seconds of idle time; full-buffer rendering reconstructs ANSI state. Toggle with `M-x syslog-terminal-rendering-mode`, refresh with `M-x syslog-terminal-rendering-refresh`, or load into an existing session using `M-: (load-file "~/emacstools/my-syslog-display.el")`. This displays logs rather than replaying screen-clearing/cursor commands. See [syslog terminal-log display](docs/syslog-display.md) for details and verification.
 
 The feature is named **Terminal log rendering** (`syslog-terminal-rendering-mode`). Toggle it per buffer with `M-x syslog-terminal-rendering-mode`: disabled shows the original controls and ellipses, enabled renders them. New syslog buffers default to enabled; reloading preserves an explicitly disabled view. `syslog-terminal-rendering-refresh` refreshes rendering. Previous `my/syslog-display-mode` and `my/syslog-display-refresh` commands remain compatibility aliases. Six isolated tests pass, including interactive toggling and preserving a disabled view across reloads.
+
+
+## Terminal paging and clipboard shortcuts
+
+`C-v` pages down and `M-v` (`Alt-v`, or `Esc` followed by `v`) pages up. With the enabled `cua-selection-mode`, the effective commands are `cua-scroll-up` and `cua-scroll-down`. Compilation mode additionally binds `SPC` and Backspace to page down/up; these do not replace `C-v` / `M-v`. Project build buffers inherit these bindings.
+
+If `C-h k` followed by `Ctrl+V` reports `xterm-paste`, the terminal has intercepted the shortcut and sent bracketed-paste input. Remove `Ctrl+V` from the terminal's Paste shortcuts and retain a different paste shortcut such as `Ctrl+Shift+V`. Do not rebind `xterm-paste` to scrolling, because it handles actual clipboard paste events too. No terminal key bindings are changed automatically by this repository. See [terminal paging](docs/terminal-colors.md#paging-and-terminal-paste-shortcuts).

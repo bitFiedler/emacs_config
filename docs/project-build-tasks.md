@@ -10,6 +10,8 @@
 | `C-c B p` / `C-u M-x my/helm-project-build` | Choose a task and preview its command without running it |
 | `C-c B r` / `M-x my/project-build-repeat` | Repeat this project's most recent task |
 | `g` in a build buffer | Repeat that buffer's task |
+| `C-v` / `M-v` | Page down / up; CUA remaps these to its scrolling commands |
+| `SPC` / Backspace | Additional compilation-mode page down / up shortcuts |
 | `M-g n` / `M-g p` | Next / previous compiler diagnostic |
 | `RET` on a diagnostic | Visit its source location |
 

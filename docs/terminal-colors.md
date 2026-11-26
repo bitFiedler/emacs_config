@@ -35,3 +35,12 @@ Apply immediately with `M-:`:
 ```elisp
 (custom-theme-set-faces 'user '(default ((t (:foreground "#B8B8B8")))))
 ```
+
+
+## Paging and terminal paste shortcuts
+
+Standard Emacs `C-v` scrolls down one page and `M-v` scrolls up; `Esc` followed by `v` is an alternative way to enter `M-v`. This configuration enables `cua-selection-mode`, whose remapped commands are named `cua-scroll-up` and `cua-scroll-down`. Compilation buffers also offer `SPC` and Backspace for paging; the standard shortcuts remain available. Project build mode inherits the compilation bindings.
+
+If `C-h k` followed by `Ctrl+V` shows `xterm-paste`, the terminal is handling the key as Paste. Emacs receives a bracketed-paste event instead of `C-v`; changing the Emacs `C-v` binding cannot fix that interception. Remove `Ctrl+V` from the terminal application's Paste shortcuts, keeping another shortcut such as `Ctrl+Shift+V`. In Windows Terminal, review its [Actions settings](https://learn.microsoft.com/en-us/windows/terminal/customize-settings/actions). Keep Emacs's `xterm-paste` handler intact so real clipboard pastes continue to work.
+
+To distinguish scrolling from key-delivery problems, run `M-x scroll-up-command` in the affected buffer. If it works, inspect the received shortcut using `C-h k`. This is troubleshooting guidance; the configuration does not edit terminal application settings.

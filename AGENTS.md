@@ -1,6 +1,6 @@
 # Agent instructions and personal Emacs preferences
 
-These instructions apply to this repository. They record the owner's preferences from the configuration work through 14 November 2026. Follow newer explicit requests when they change a preference. Check the actual configuration before treating a recorded setting as current.
+These instructions apply to this repository. They record the owner's preferences from the configuration work through 26 November 2026. Follow newer explicit requests when they change a preference. Check the actual configuration before treating a recorded setting as current.
 
 ## Working together
 
