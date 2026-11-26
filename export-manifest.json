@@ -62,8 +62,8 @@
   {
     "source": "emacstools/my-ascii-table.el",
     "destination": "emacstools/my-ascii-table.el",
-    "source_sha256": "14b4fc7acd55bc2496c5082ca98a2f2cbd3d12fd5d35a0ffd960fac22b054c53",
-    "export_sha256": "14b4fc7acd55bc2496c5082ca98a2f2cbd3d12fd5d35a0ffd960fac22b054c53"
+    "source_sha256": "c98f936eec0f6a8eb0d537692cbcdc819d92a057e190b780458c587bab12b65c",
+    "export_sha256": "c98f936eec0f6a8eb0d537692cbcdc819d92a057e190b780458c587bab12b65c"
   },
   {
     "source": "emacstools/my-buffer-navigation.el",
@@ -314,8 +314,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "b7992b8341004e0059dc66dcd69d390df5915ab85f2b26d266f8f5404cac3683",
-    "export_sha256": "b7992b8341004e0059dc66dcd69d390df5915ab85f2b26d266f8f5404cac3683"
+    "source_sha256": "61032f30e357e08b219106d9fcf27c780b6a52109630aa1ae0263ffa64e15ba1",
+    "export_sha256": "61032f30e357e08b219106d9fcf27c780b6a52109630aa1ae0263ffa64e15ba1"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -340,5 +340,11 @@
     "destination": "emacstools/my-syslog-display-tests.el",
     "source_sha256": "82361aafad1cbe6e9e5d87559d9070d1be207a3f9f781f6851d8848a067cc868",
     "export_sha256": "82361aafad1cbe6e9e5d87559d9070d1be207a3f9f781f6851d8848a067cc868"
+  },
+  {
+    "source": "emacstools/my-ascii-table-tests.el",
+    "destination": "emacstools/my-ascii-table-tests.el",
+    "source_sha256": "217c9cf78d5b8a92575c89a8e1c687e0b884b185a5738818acd03038540fb052",
+    "export_sha256": "217c9cf78d5b8a92575c89a8e1c687e0b884b185a5738818acd03038540fb052"
   }
 ]

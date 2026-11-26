@@ -152,7 +152,7 @@ Emacs packages declared with `use-package :ensure` are installed through the con
 | ws-butler | Clone [lewang/ws-butler](https://github.com/lewang/ws-butler) into `~/emacstools/ws-butler`, matching the existing `:ensure nil` declaration |
 | vterm | Pinned `emacstools/emacs-libvterm` submodule; initialize it, then run `python3 build-native.py` as described above |
 | LSP booster | Pinned `emacstools/emacs-lsp-booster` submodule; the same script builds/installs its executable. The separate Eglot Lisp adapter remains package-managed through Quelpa. |
-| ASCII table | Bundled as `emacstools/ascii-table.el`: Alex Schroeder's legacy version 1.0.0, copied unchanged from the working configuration on 14 November 2026. Original attribution and GPL-2.0-or-later notice are retained; see [license text](licenses/ascii-table-GPL-2.0.txt) and [upstream reference](https://www.emacswiki.org/emacs/AsciiTable). `install.py` links it to `~/emacstools/ascii-table.el`. The separate personal wrapper `my-ascii-table.el` supplies the 0–255 default, read-only buffer and `q` to quit. This legacy API differs from the newer MELPA package with the same name. |
+| ASCII table | Bundled as `emacstools/ascii-table.el`: Alex Schroeder's legacy version 1.0.0, copied unchanged from the working configuration on 14 November 2026. Original attribution and GPL-2.0-or-later notice are retained; see [license text](licenses/ascii-table-GPL-2.0.txt) and [upstream reference](https://www.emacswiki.org/emacs/AsciiTable). `install.py` links it to `~/emacstools/ascii-table.el`. The separate personal wrapper `my-ascii-table.el` supplies a combined `dec | hex | val` table for 0–255, adaptive column groups, a read-only buffer, `g` to refresh and `q` to quit. This legacy API differs from the newer MELPA package with the same name. |
 | Xah insertion commands | Clone [xahlee/xah-fly-keys](https://github.com/xahlee/xah-fly-keys) into `~/emacstools/xah-fly-keys`. Exported `xah_extension.el` contains only personal bindings and autoloads, including modern Unicode angle-command names. The modal editing mode is not enabled. Older unbound helper snippets listed in the historic reference are not bundled. |
 | Livedown | Install npm package `livedown` externally; the custom Markdown renderer uses its dependencies |
 | Fonts | Bundled under `fonts/`, with the preview WOFF2 in `emacstools/assets/`; run `python3 fonts/install.py`. See the bundled-font section below. |
@@ -354,7 +354,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `python_config.el` | Loaded by main init; Python interpreter, Elpy declaration, virtual environments and mode hooks |
 | `c_mode_config.el` | Loaded by main init; C/C++ modes, indentation, keys, tags and Tree-sitter remapping |
 | `c_cpp_templates.el` | Loaded by C/C++ configuration; Tempo templates and expansion hooks |
-| `ascii-table.el`, `my-ascii-table.el` | Loaded by C/C++ configuration; bundled ASCII library with read-only 0–255 reference and `q` to quit |
+| `ascii-table.el`, `my-ascii-table.el` | Loaded by C/C++ configuration; bundled ASCII library with adaptive read-only `dec | hex | val` reference for 0–255, `g` to refresh and `q` to quit |
 | `org_config.el` | Loaded by main init; Org appearance, source blocks, agenda, links and bullets |
 | `my-notes.el` | Creates a temporary `*notes*` Org buffer after startup; first-save directory `~/Documents/org/` |
 | `my-pair-editing.el` | Loaded by main init; global forward/backward pair-deletion keys preserving lowercase bindings |
@@ -822,7 +822,7 @@ Classic CC mode uses user style, auto-newline/hungry behavior, custom case/block
 | `RET` | Newline and indent |
 | `TAB` | Generic indentation command (subject to terminal C-i equivalence) |
 | `F4` | Insert date/time in `%a %b %H:%M:%S %Y` format |
-| `F10` | Hexadecimal ASCII reference |
+| `F10` | Combined decimal/hexadecimal ASCII and Latin-1 reference |
 | `M-RET` | Tempo completion in classic and TS C/C++ buffers |
 
 Source/header lookup searches `.`, `../../`, `../`, `../inc`, `./inc`, `../include`, `../src` and `./src`.
@@ -1233,9 +1233,9 @@ This registry comes from reading local Lisp forms without loading the complete i
 
 | Command or mode | Purpose |
 |---|---|
-| `ascii-table` | Print the ascii table (up to char 127). |
-| `ascii-table-octal` | Print the ascii table up to LIMIT (default is 0177). |
-| `ascii-table-hex` | Print the ascii table up to LIMIT (default is 0x7f). |
+| `ascii-table` | Read-only decimal/hex/value reference, default 0–255 through the personal wrapper. |
+| `ascii-table-octal` | Same table with an additional octal column; defaults to 0–255. |
+| `ascii-table-hex` | Combined decimal/hex/value table, also used by C/C++ F10. |
 
 #### `emacstools/my-pair-editing.el`
 
@@ -2553,7 +2553,7 @@ Checks for this documentation cover source/module coverage, local links, table/f
 
 ## ASCII reference buffer protection
 
-`emacstools/my-ascii-table.el` is personal integration for the bundled legacy ASCII table library. C/C++ `F10` opens the hexadecimal reference. Decimal, octal and hexadecimal views default to values 0–255 (explicit limits are honored) and are read-only; `q` runs `quit-window` to return to editing. Reopening a table refreshes it normally. The wrapper uses a dedicated `special-mode` derivative and leaves the upstream library unchanged.
+`emacstools/my-ascii-table.el` provides a bordered **dec | hex | val** reference for values **0–255**. Open it with `M-x ascii-table`, `M-x ascii-table-hex` or C/C++ `F10`. The layout fits repeated column groups to the window; `my/ascii-table-columns` can select 1–4 fixed groups. Control values show names and caret notation, printable characters are quoted (including `'|'`), and the extended range is Latin-1 with C1 controls represented as Unicode codes. The octal entry point additionally shows an `oct` column. Explicit limits are honored. The buffer is read-only; `q` quits and `g` refreshes for the current window width. Reload with `M-: (load-file "~/emacstools/my-ascii-table.el")`, then reopen or refresh. The bundled upstream library remains unchanged. Four isolated tests cover representations, combined bases, control-byte safety, protection, limits and narrow-window refresh. See [ASCII/Latin-1 reference](docs/ascii-table.md).
 
 ## Project build task chooser (proof of concept)
 

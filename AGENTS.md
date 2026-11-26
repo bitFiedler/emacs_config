@@ -95,7 +95,7 @@ These instructions apply to this repository. They record the owner's preferences
 - Create a temporary `*notes*` Org buffer without changing startup windows. Offer `~/Documents/org/` when first saving; preserve notes on module reload.
 - Keep `C-<f5>` for reloading a buffer while preserving position where possible.
 - Pair deletion must work forward and backward, including when point is on the closing delimiter. Preserve C-S-d / M-S-d bindings and ordinary C-d / M-d behavior.
-- ASCII reference buffers show values **0–255**, are read-only, refresh normally, and use `q` to quit. Preserve the C/C++ F10 integration.
+- ASCII reference buffers show values **0–255** together in `dec | hex | val` columns, use Latin-1 for the extended range and named controls, adapt column groups to window width, are read-only, use `g` to refresh and `q` to quit. Preserve the C/C++ F10 integration.
 - Finished Helm result buffers should be read-only without breaking editable active input. Keep the wide Find Files presentation and the shortcut back to the originating file directory.
 - Deadgrep defaults to recursive search and exposes a recursive on/off control. Preserve matches when ripgrep reports permission failures, keep errors understandable, and retain result/error hiding with `z`, `u` and `U`.
 - Keep `syslog-terminal-rendering-mode` as the public toggle for display-only ANSI/control rendering. Disabling it restores the original ESC, CR, NUL and ellipsis display without changing file contents.
