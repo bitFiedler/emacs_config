@@ -146,10 +146,183 @@ Eglot's asynchronous request/cancellation behavior unchanged."
                                      source-mode)))))
            args))))
 
+(defcustom my/eglot-eldoc-mouse-enabled t
+  "Show documentation after the mouse rests on an Eglot-managed symbol.
+Reapply using `my/eglot-eldoc-install' after changing this option."
+  :type 'boolean :group 'my/eglot-eldoc)
+
+(defcustom my/eglot-eldoc-mouse-delay 0.8
+  "Seconds the mouse must remain still before requesting documentation."
+  :type 'number :group 'my/eglot-eldoc)
+
+(defcustom my/eglot-eldoc-mouse-style 'full
+  "Mouse popup content: full documentation or a syntax-colored summary."
+  :type '(choice (const full) (const summary)) :group 'my/eglot-eldoc)
+
+(declare-function eglot-current-server "eglot")
+(declare-function eglot-server-capable "eglot")
+(declare-function eglot--async-request "eglot")
+(declare-function eglot--TextDocumentPositionParams "eglot")
+(declare-function eglot--hover-info "eglot")
+(declare-function flycheck-overlay-errors-at "flycheck")
+(declare-function flymake-diagnostics "flymake")
+(declare-function my/shellcheck--popup-position "my-shellcheck-help")
+(declare-function my/shellcheck--popup-limits "my-shellcheck-help")
+(declare-function posframe-workable-p "posframe")
+(declare-function posframe-show "posframe")
+(declare-function posframe-hide "posframe")
+
+(defvar my/eglot-eldoc--mouse-timer nil)
+(defvar my/eglot-eldoc--mouse-target nil)
+(defvar my/eglot-eldoc--mouse-since 0)
+(defvar my/eglot-eldoc--mouse-requested nil)
+(defvar my/eglot-eldoc--mouse-generation 0)
+(defconst my/eglot-eldoc--mouse-buffer " *Eglot mouse documentation*")
+
+(defun my/eglot-eldoc--mouse-at ()
+  "Return the mouse's text target, including pixels, without selecting it."
+  (when (and my/eglot-eldoc-mouse-enabled (display-graphic-p)
+             (not (active-minibuffer-window)))
+    (let* ((pixels (mouse-pixel-position))
+           (frame (car pixels)) (x (cadr pixels)) (y (cddr pixels))
+           (position (and (frame-live-p frame) (numberp x) (numberp y)
+                          (posn-at-x-y x y frame t)))
+           (window (and position (posn-window position)))
+           (point (and position (posn-point position))))
+      (when (and (window-live-p window) (integerp point)
+                 (not (posn-area position)))
+        (list window (window-buffer window) point x y)))))
+
+(defun my/eglot-eldoc--mouse-hide ()
+  "Invalidate pending responses and hide only our own popup."
+  (cl-incf my/eglot-eldoc--mouse-generation)
+  (when (featurep 'posframe) (posframe-hide my/eglot-eldoc--mouse-buffer)))
+
+(defun my/eglot-eldoc--mouse-dismiss ()
+  "Dismiss on editing; wait for mouse movement before showing again."
+  (my/eglot-eldoc--mouse-hide)
+  (setq my/eglot-eldoc--mouse-target (my/eglot-eldoc--mouse-at)
+        my/eglot-eldoc--mouse-requested t))
+
+(defun my/eglot-eldoc--mouse-diagnostic-p (position)
+  "Return non-nil when a diagnostic at POSITION takes priority over hover."
+  (or (and (bound-and-true-p flycheck-mode)
+           (fboundp 'flycheck-overlay-errors-at)
+           (flycheck-overlay-errors-at position))
+      (and (bound-and-true-p flymake-mode)
+           (fboundp 'flymake-diagnostics)
+           (flymake-diagnostics position (min (point-max) (1+ position))))))
+
+(defun my/eglot-eldoc--mouse-text (text mode)
+  "Format mouse TEXT for MODE, retaining full documentation by default."
+  (let ((summary (and (eq my/eglot-eldoc-mouse-style 'summary)
+                      (my/eglot-eldoc--summary text))))
+    (or (my/eglot-eldoc--fontify summary mode)
+        (when (stringp text)
+          (setq text (copy-sequence text))
+          (when (and my/eglot-eldoc-color-kind
+                     (string-match
+                      "\\`[ \t\n#*]*\\(variable\\|field\\|parameter\\|function\\|method\\|macro\\)\\_>"
+                      text))
+            (put-text-property (match-beginning 1) (match-end 1)
+                               'face 'my/eglot-eldoc-kind text))
+          text))))
+
+(defun my/eglot-eldoc--mouse-show (text)
+  "Show TEXT at temporary point using the shared bounded popup geometry."
+  (when (and (fboundp 'my/shellcheck--popup-position)
+             (fboundp 'my/shellcheck--popup-limits)
+             (require 'posframe nil t) (posframe-workable-p))
+    (apply #'posframe-show my/eglot-eldoc--mouse-buffer
+           :string text :position (point)
+           :poshandler #'my/shellcheck--popup-position
+           :background-color (face-background 'default nil t)
+           :foreground-color (face-foreground 'default nil t)
+           :internal-border-width 8
+           :internal-border-color (face-background 'default nil t)
+           :accept-focus nil
+           (my/shellcheck--popup-limits))))
+
+(defun my/eglot-eldoc--mouse-reply (target generation tick server mode response)
+  "Display RESPONSE only while TARGET, GENERATION, TICK and SERVER agree.
+MODE is the source language captured before the asynchronous request."
+  (pcase-let ((`(,window ,buffer ,position . ,_) target))
+    (when (and my/eglot-eldoc-mouse-enabled
+               (= generation my/eglot-eldoc--mouse-generation)
+               (equal target (my/eglot-eldoc--mouse-at))
+               (window-live-p window) (buffer-live-p buffer)
+               (eq (window-buffer window) buffer))
+      (with-selected-window window
+        (save-excursion
+          (when (and (= tick (buffer-chars-modified-tick))
+                     (eglot-managed-p) (eq server (eglot-current-server)))
+            (goto-char position)
+            (unless (my/eglot-eldoc--mouse-diagnostic-p position)
+              (let* ((contents (plist-get response :contents))
+                     (text (and contents
+                                (eglot--hover-info contents (plist-get response :range)))))
+                (when (and (stringp text) (not (string-empty-p text)))
+                  (my/eglot-eldoc--mouse-show
+                   (my/eglot-eldoc--mouse-text text mode)))))))))))
+
+(defun my/eglot-eldoc--mouse-request (target)
+  "Request documentation asynchronously at TARGET, preserving editing point."
+  (pcase-let ((`(,window ,buffer ,position . ,_) target))
+    (when (and (window-live-p window) (buffer-live-p buffer)
+               (eq (window-buffer window) buffer))
+      (with-selected-window window
+        (save-excursion
+          (goto-char position)
+          (when (and (eglot-managed-p) (thing-at-point 'symbol t)
+                     (not (my/eglot-eldoc--mouse-diagnostic-p position))
+                     (eglot-server-capable :hoverProvider))
+            (let ((server (eglot-current-server)))
+              (eglot--async-request
+               server :textDocument/hover (eglot--TextDocumentPositionParams)
+               ;; Separate hint avoids cancelling keyboard ElDoc requests.
+               :hint :my/eglot-mouse-hover :timeout 5
+               :error-fn #'ignore :timeout-fn #'ignore
+               :success-fn
+               (apply-partially #'my/eglot-eldoc--mouse-reply target
+                                my/eglot-eldoc--mouse-generation
+                                (buffer-chars-modified-tick) server major-mode)))))))))
+
+(defun my/eglot-eldoc--mouse-poll ()
+  "Observe mouse dwell without consuming mouse events or moving the cursor."
+  (condition-case nil
+      (let ((target (my/eglot-eldoc--mouse-at)))
+        (unless (equal target my/eglot-eldoc--mouse-target)
+          (my/eglot-eldoc--mouse-hide)
+          (setq my/eglot-eldoc--mouse-target target
+                my/eglot-eldoc--mouse-since (float-time)
+                my/eglot-eldoc--mouse-requested nil))
+        (when (and target (not my/eglot-eldoc--mouse-requested)
+                   (>= (- (float-time) my/eglot-eldoc--mouse-since)
+                       (max 0 my/eglot-eldoc-mouse-delay)))
+          (setq my/eglot-eldoc--mouse-requested t)
+          (my/eglot-eldoc--mouse-request target)))
+    ;; A disconnect or closing window must not produce recurring timer errors.
+    (error (my/eglot-eldoc--mouse-hide))))
+
+(defun my/eglot-eldoc--mouse-install ()
+  "Reconfigure the single mouse timer and dismissal hook."
+  (when (timerp my/eglot-eldoc--mouse-timer)
+    (cancel-timer my/eglot-eldoc--mouse-timer))
+  (setq my/eglot-eldoc--mouse-timer nil)
+  (my/eglot-eldoc--mouse-hide)
+  (setq my/eglot-eldoc--mouse-target nil
+        my/eglot-eldoc--mouse-requested nil)
+  (remove-hook 'pre-command-hook #'my/eglot-eldoc--mouse-dismiss)
+  (when my/eglot-eldoc-mouse-enabled
+    (add-hook 'pre-command-hook #'my/eglot-eldoc--mouse-dismiss)
+    (setq my/eglot-eldoc--mouse-timer
+          (run-with-timer 0.1 0.1 #'my/eglot-eldoc--mouse-poll))))
+
 (defun my/eglot-eldoc-install ()
   "Install multiline Eglot documentation without connecting any server."
   (interactive)
   (when (featurep 'eglot)
+    (my/eglot-eldoc--mouse-install)
     (advice-add 'eglot-hover-eldoc-function :around #'my/eglot-eldoc--hover)
     (add-hook 'eglot-managed-mode-hook #'my/eglot-eldoc--apply)
     (dolist (buffer (buffer-list))

@@ -371,7 +371,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-clipboard-export.el` | Wraps the configured clipboard writer; replaces undecodable raw bytes only in external clipboard text |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
 | `my-eglot-modeline.el` | Dedicated Doom Nerd Font rocket (standard mode-line fallback); normal, orange warning and red error status |
-| `my-eglot-eldoc.el` | Type/declaration-first Eglot echo summaries; configurable multiline/full-document display |
+| `my-eglot-eldoc.el` | Type/declaration-first Eglot echo summaries and asynchronous bounded mouse documentation |
 | `my-eglot-xref-keys.el` | Eglot-managed buffers use Xref definition/back/reference keys ahead of competing tag modes |
 | `emacs-libvterm/` | Added to `load-path`; local vterm Lisp and native module |
 | `ws-butler/` | Local load path for whitespace-on-save handling |
@@ -1030,13 +1030,61 @@ The main Eglot configuration loads the module automatically. Reload in an existi
 (load-file "~/emacstools/my-eglot-eldoc.el")
 ```
 
-Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: fourteen isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
+Reloading installs no duplicate advice/hooks and starts no server. It takes effect on the next documentation request; move point onto the variable and pause. The `my/eglot-eldoc-kind` face defaults to red (`#ff6c6b`); customize its color/weight with `M-x customize-face`. Summary fontification supports C/C++, Python, Elisp and shell source modes (including tree-sitter counterparts); other modes retain plain code. Full-hover style keeps the server’s existing presentation. Validation: twenty-one isolated ERT tests in `emacstools/my-eglot-eldoc-tests.el`, including the real Eglot hover provider with a simulated asynchronous server response, verify the supplied clangd variable/function/macro examples, pointer preservation, full-document/metadata preservation, full-style and unknown-format fallback, deferred callbacks, disabled behavior, line-limit updates and restoration. Actual content depends on the language server’s response.
 
 The external executables/packages must be available in Emacs's environment. These are configured invocations, not evidence that the servers are currently running. `eglot-booster-mode` is enabled through its Quelpa package. Eglot event-buffer configuration requests size 0 and full format. The Python module also sets unnecessary/deprecated diagnostic-tag faces to inherit default.
 
 `my-eglot-retry-limit.el` keys retries by project plus language/mode group, reuses live/initializing connections and limits server starts to 10 per key. A connection must remain running for 60 seconds before its start budget resets. This avoids Python/clangd buffers in one project causing endless replacement sessions. Budgets and timers live in the current Emacs process, not a persistent disk database.
 
 `M-x my/eglot-reset-retries` clears stopped budgets; then `M-x eglot` explicitly reconnects. `M-x my/eglot-close-exited-event-buffers` closes finished Eglot JSONRPC event buffers containing the exit marker, preserving source buffers, stderr and live-server event buffers. Cleanup is also scheduled after process exit. For normal connection control use `eglot`, `eglot-reconnect`, `eglot-shutdown` and Eglot's buffer-local commands as appropriate.
+
+#### Mouse-triggered Eglot documentation
+
+Enabled by default in graphical Eglot-managed buffers. Rest the mouse on a
+symbol for **0.8 seconds** to request its documentation asynchronously. The
+editing point, selected window and keyboard ElDoc remain unchanged. A separate
+request hint prevents mouse requests from replacing keyboard hover requests.
+The popup is non-focusing, uses the ShellCheck extension’s shared size limits
+and above/below placement, and stays inside the parent frame, including narrow
+splits and symbols near the bottom. Moving away or executing a command hides
+it; after a command, move the mouse to request it again. Replies are discarded
+if the pointer moved, contents changed, window closed/switched buffers, server
+changed/disconnected, or the popup was dismissed. Each stationary target gets
+at most one request, with a five-second timeout; errors do not start servers or
+produce recurring timer messages.
+
+Flycheck/Flymake diagnostics at the pointer take priority: their existing
+ShellCheck/diagnostic hover remains responsible for explanations. Mouse
+requests do not run in terminals or while a minibuffer is active. This feature
+uses the already-configured `posframe` package and `my-shellcheck-help.el`
+geometry helpers; graphical child-frame support is required. Keyboard ElDoc
+remains available when child frames are unavailable.
+
+| Option | Default | Purpose |
+| --- | --- | --- |
+| `my/eglot-eldoc-mouse-enabled` | `t` | Enable mouse-triggered documentation |
+| `my/eglot-eldoc-mouse-delay` | `0.8` | Pointer dwell seconds |
+| `my/eglot-eldoc-mouse-style` | `full` | Full rendered hover; `summary` uses the syntax-colored type/declaration summary |
+
+Full mode preserves Eglot’s rendered documentation and syntax faces, coloring
+recognized kind labels with `my/eglot-eldoc-kind`; it does not change the original
+document. Summary mode uses the same syntax/color options as the echo summary.
+For example, disable/re-enable with `setq` and reapply:
+
+```elisp
+(setq my/eglot-eldoc-mouse-enabled nil)
+(my/eglot-eldoc-install)
+```
+
+Reload `~/emacstools/my-eglot-eldoc.el` to activate in an existing session.
+The module owns one polling timer (0.1-second lightweight position checks) and
+one dismissal hook; reloading cancels the previous timer. Requests occur only
+after the configured dwell, not on every poll. Regression tests cover dwell,
+one request per target, stale replies, cursor preservation, diagnostic priority,
+TTY/disabled behavior, shared geometry, retained full-document faces and cleanup
+on reinstall/disable. Twenty-one Eglot ElDoc tests and thirteen existing
+ShellCheck popup tests pass in isolated batch Emacs; live GUI placement has not
+been visually verified by this change.
 
 ### Docker clangd selected by image and project mount
 
