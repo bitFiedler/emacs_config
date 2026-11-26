@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="540" viewBox="0 0 1040 540" role="img" aria-labelledby="title desc"><title id="title">Ediff recovery proposal</title><desc id="desc">Read-only historical snapshot A and editable current buffer B, showing two differences. Ediff control keys are displayed below.</desc>
+
+<style>text{font-family:DejaVu Sans Mono,monospace;font-size:14px;fill:#B8B8B8}.title{font-size:18px;font-weight:bold}.small{font-size:12px}.muted{fill:#93999F}.green{fill:#8CDFAD}.red{fill:#FFA3A3}.orange{fill:#FFAD57}.cyan{fill:#86D6EC}</style>
+<rect width="1040" height="540" fill="#141414" />
+<rect x="0" y="0" width="1040" height="44" fill="#1D2024" />
+<path d="M1826 -16Q1966 161 2017 385Q2068 606 2021 829Q1974 1053 1834 1230Q1686 1432 1453 1541Q1218 1651 966 1636Q715 1621 495 1491Q277 1362 151 1144V1495H4V981L74 910H588V1051H269Q418 1317 697 1429Q977 1541 1265 1460Q1555 1379 1733.5 1137.5Q1912 896 1904 595Q1897 296 1706 62Q1516 -171 1223.0 -241.5Q930 -312 658.0 -183.5Q386 -55 245 210L121 140Q239 -87 455 -234Q673 -382 931 -406Q1186 -430 1429 -324Q1669 -219 1826 -16ZM1336 124 1445 226 1024 646V1199H876V615L900 560Z" fill="#86D6EC" transform="translate(18 29) scale(0.00830078125 -0.00830078125)" />
+<text x="46" y="29" class="title" font-family="DejaVu Sans Mono" font-style="normal" font-weight="bold" font-size="18" fill="#B8B8B8">Ediff / historical snapshot ↔ current buffer</text>
+<text x="1018" text-anchor="end" y="28" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">DESIGN ONLY</text>
+<rect x="0" y="56" width="519" height="31" fill="#1D2024" />
+<rect x="521" y="56" width="519" height="31" fill="#1D2024" />
+<rect x="519" y="56" width="2" height="366" fill="#353A40" />
+<text x="16" y="77" class="cyan" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#86D6EC">A / 26 Nov 15:38 / read-only</text>
+<text x="539" y="77" class="cyan" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#86D6EC">B / config.cpp / editable, unsaved</text>
+<rect x="12" y="148" width="495" height="35" fill="#25382E" />
+<rect x="12" y="201" width="495" height="35" fill="#3B292C" />
+<rect x="533" y="148" width="495" height="35" fill="#25382E" />
+<rect x="533" y="201" width="495" height="35" fill="#3B292C" />
+<text x="22" y="124" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">40  void configure(Client&amp; client) {</text>
+<text x="544" y="124" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">40  void configure(Client&amp; client) {</text>
+<text x="22" y="172" class="green" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#8CDFAD">41      client.set_timeout(60);</text>
+<text x="544" y="172" class="red" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#FFA3A3">41      client.set_timeout(30);</text>
+<text x="22" y="225" class="green" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#8CDFAD">42      client.set_retries(3);</text>
+<text x="544" y="225" class="red" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#FFA3A3">42      client.set_retries(1);</text>
+<text x="22" y="276" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">43  }</text>
+<text x="544" y="276" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">43  }</text>
+<text x="22" y="327" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">Historical contents are never edited.</text>
+<text x="544" y="327" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">Copy A → B; save separately with C-x C-s.</text>
+<rect x="0" y="361" width="1040" height="31" fill="#1D2024" />
+<text x="18" y="382" class="cyan" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#86D6EC">Ediff control buffer / difference 1 of 2</text>
+<text x="22" y="424" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">n next    p previous    a copy A → B    q quit and restore windows</text>
+<path d="M1806 1623 2024 1396 2048 1349V-340L1978 -410H70L0 -340V1568L70 1638H1758ZM148 1497V-262H1906V1317L1726 1497H1462V911H438V1497ZM1024 1497V1051H1320V1497Z" fill="#8CDFAD" transform="translate(22 466) scale(0.00830078125 -0.00830078125)" />
+<text x="50" y="466" class="small green" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#8CDFAD">Safety checkpoint before the first copy into B.</text>
+<text x="22" y="514" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">Proposed integration; source colors and layout follow your Emacs theme.</text>
+</svg>

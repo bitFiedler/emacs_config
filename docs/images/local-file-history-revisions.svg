@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="540" viewBox="0 0 1040 540" role="img" aria-labelledby="title desc"><title id="title">Revision browser proposal</title><desc id="desc">Emacs source buffer above a Helm revision list, with read-only preview to the right.</desc>
+
+<style>text{font-family:DejaVu Sans Mono,monospace;font-size:14px;fill:#B8B8B8}.title{font-size:18px;font-weight:bold}.small{font-size:12px}.muted{fill:#93999F}.green{fill:#8CDFAD}.red{fill:#FFA3A3}.orange{fill:#FFAD57}.cyan{fill:#86D6EC}</style>
+<rect width="1040" height="540" fill="#141414" />
+<rect x="0" y="0" width="1040" height="44" fill="#1D2024" />
+<path d="M1826 -16Q1966 161 2017 385Q2068 606 2021 829Q1974 1053 1834 1230Q1686 1432 1453 1541Q1218 1651 966 1636Q715 1621 495 1491Q277 1362 151 1144V1495H4V981L74 910H588V1051H269Q418 1317 697 1429Q977 1541 1265 1460Q1555 1379 1733.5 1137.5Q1912 896 1904 595Q1897 296 1706 62Q1516 -171 1223.0 -241.5Q930 -312 658.0 -183.5Q386 -55 245 210L121 140Q239 -87 455 -234Q673 -382 931 -406Q1186 -430 1429 -324Q1669 -219 1826 -16ZM1336 124 1445 226 1024 646V1199H876V615L900 560Z" fill="#86D6EC" transform="translate(18 29) scale(0.00830078125 -0.00830078125)" />
+<text x="46" y="29" class="title" font-family="DejaVu Sans Mono" font-style="normal" font-weight="bold" font-size="18" fill="#B8B8B8">local-file-history / config.cpp</text>
+<text x="1018" text-anchor="end" y="28" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">DESIGN ONLY</text>
+<text x="22" y="75" class="cyan" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#86D6EC">config.cpp   [current buffer, modified]</text>
+<text x="26" y="111" class="muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#93999F">40</text>
+<text x="70" y="111" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">void configure(Client&amp; client) {</text>
+<text x="26" y="137" class="muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#93999F">41</text>
+<text x="70" y="137" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">    client.set_timeout(30);</text>
+<text x="26" y="163" class="muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#93999F">42</text>
+<text x="70" y="163" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">    client.set_retries(1);</text>
+<text x="26" y="189" class="muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#93999F">43</text>
+<text x="70" y="189" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">}</text>
+<rect x="0" y="216" width="1040" height="28" fill="#1D2024" />
+<text x="18" y="235" class="small" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#B8B8B8">** config.cpp     C++/l    main &gt; configure                                  41:24</text>
+<rect x="0" y="254" width="610" height="30" fill="#1D2024" />
+<text x="18" y="274" class="cyan" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#86D6EC">Helm / revisions       newest first</text>
+<rect x="611" y="254" width="1" height="246" fill="#353A40" />
+<text x="630" y="275" class="cyan" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#86D6EC">Read-only snapshot preview</text>
+<path d="M1790 1638H1580L368 434L344 395L0 -207L202 -410L806 -66L844 -42L2048 1169V1380ZM202 -207 430 230 640 19ZM766 97 508 356 1680 1529 1938 1270Z" fill="#86D6EC" transform="translate(20 312) scale(0.00830078125 -0.00830078125)" />
+<text x="50" y="312" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">26 Nov 15:42:10</text>
+<text x="225" y="312" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">draft</text>
+<text x="300" y="312" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F" />
+<rect x="8" y="325" width="594" height="32" fill="#2C3540" />
+<path d="M1806 1623 2024 1396 2048 1349V-340L1978 -410H70L0 -340V1568L70 1638H1758ZM148 1497V-262H1906V1317L1726 1497H1462V911H438V1497ZM1024 1497V1051H1320V1497Z" fill="#86D6EC" transform="translate(20 347) scale(0.00830078125 -0.00830078125)" />
+<text x="50" y="347" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">26 Nov 15:38:02</text>
+<text x="225" y="347" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">saved</text>
+<text x="300" y="347" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F" />
+<path d="M1704 1504H976L930 1482L0 551V454L722 -276H820L1132 37Q1268 -38 1422 -38Q1578 -38 1716 37Q1854 112 1940 238Q2026 366 2040 520L2048 596Q2048 751 1974 890Q1901 1026 1772 1116V1429ZM1630 1184Q1527 1221 1422 1221Q1394 1221 1374 1202Q1354 1184 1354 1154Q1354 1125 1374 1101Q1391 1079 1422 1079Q1533 1079 1630 1034V736L1086 185Q1064 177 1050 156L774 -128L148 499L1004 1363H1630ZM1772 938Q1838 864 1876 778Q1914 691 1914 596Q1906 556 1906 520Q1890 409 1828 316Q1764 223 1664 167Q1563 112 1452 104Q1339 96 1236 141L1750 655L1772 707Z" fill="#86D6EC" transform="translate(20 382) scale(0.00830078125 -0.00830078125)" />
+<text x="50" y="382" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">26 Nov 15:20:44</text>
+<text x="225" y="382" class="orange" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#FFAD57">label</text>
+<text x="300" y="382" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">before refactor</text>
+<text x="22" y="431" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">3 revisions • 1 labeled • 2 compressed objects</text>
+<text x="630" y="317" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">void configure(Client&amp; client) {</text>
+<text x="630" y="343" class="green" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#8CDFAD">    client.set_timeout(60);</text>
+<text x="630" y="369" class="green" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#8CDFAD">    client.set_retries(3);</text>
+<text x="630" y="395" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">}</text>
+<text x="630" y="438" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">26 Nov 15:38:02 / saved</text>
+<rect x="0" y="471" width="1040" height="69" fill="#1D2024" />
+<text x="18" y="496" class="" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="14" fill="#B8B8B8">History: _</text>
+<text x="18" y="522" class="small muted" font-family="DejaVu Sans Mono" font-style="normal" font-weight="normal" font-size="12" fill="#93999F">RET compare    TAB actions    C-g cancel    Moving selection previews; it does not restore.</text>
+</svg>

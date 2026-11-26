@@ -130,6 +130,83 @@ allow a text-only fallback for missing fonts or unavailable `nerd-icons`.
 Font availability detection is imperfect in terminals, so an explicit off
 setting must always work. Loading history must not install packages or fonts.
 
+## Workflow flowcharts
+
+These diagrams describe the intended behavior, not running feature code.
+They are ordinary SVG images so the flowcharts also display in Markdown
+previews without Mermaid support. The numbered steps below remain usable in
+text-only readers.
+
+### Recording a revision
+
+![Capture workflow: check eligibility, freeze a payload, compress and verify it, then publish a revision; report skips and failures.](images/local-file-history-capture-flow.svg)
+
+1. A save, idle checkpoint or manual action requests capture.
+2. Check eligibility, exclusions and size before staging content. Capture the
+   pre-save disk state before overwrite; capture a successful save afterward.
+3. Freeze the appropriate disk bytes or draft representation. If an identical
+   valid object exists, reuse it and attach event metadata without recompressing.
+4. Otherwise queue zstd compression, verify the result, then publish the object
+   and its metadata. Until publication succeeds, show pending/failed status.
+5. Make durable revisions available in the browser. A failure must not claim
+   successful protection or silently stop ordinary saving.
+
+### Recovering changes in a selected region
+
+![Region workflow: select a region, browse historical changes, mark with Space, apply with a, validate and checkpoint before one undoable edit.](images/local-file-history-region-flow.svg)
+
+1. Mark a region and invoke the history browser. Scan available revisions and
+   show distinct historical replacements affecting that region.
+2. Preview candidates; toggle marks with `SPC`. Press `a` for marked changes,
+   or the current candidate if none are marked. `RET` opens comparison instead.
+3. Validate the complete batch. Stale text or conflicting alternatives require
+   a rescan/choice; a hunk extending outside the region requires approval.
+4. Create a safety checkpoint. If protection fails, do not apply recovery edits.
+5. Apply as one undoable operation, refresh the picker and clear marks. The
+   current buffer stays modified until saved explicitly with `C-x C-s`.
+
+## UI mockups
+
+These static mockups show a possible Emacs layout with sample `config.cpp`
+contents and invented revision times. They are not screenshots of an
+implemented package. Match actual theme faces and window geometry at runtime;
+the proposed UI must adapt to narrow splits rather than require these widths.
+
+### Whole-file revision browser
+
+![Revision browser mockup: source buffer above a Helm timeline, read-only snapshot preview alongside the selected saved revision.](images/local-file-history-revisions.svg)
+
+The source stays visible above Helm. A candidate shows date/time, capture type
+and optional label. Moving selection previews the saved text; `RET` opens
+comparison and `TAB` exposes actions. In a narrow split, place preview below
+the list or use a separate preview window instead of truncating both panes.
+
+### Region changes, marking and application
+
+![Helm change picker mockup: timeout and retry changes are marked; an alternative timeout remains unmarked. Space toggles marks and a applies selected changes.](images/local-file-history-region-changes.svg)
+
+The example selects lines 41–42. Two non-overlapping changes are marked:
+restore timeout `60` and retries `3`. A different historical timeout `15`
+remains unmarked because it is an alternative for the same target. Pressing
+`a` applies the two marked replacements, after validation and checkpointing.
+The combined preview illustrates the marked batch; moving selection must also
+allow inspection of a single candidate. Use a unified diff in narrow windows.
+
+### Ediff inspection and recovery
+
+![Ediff mockup: read-only historical revision A on the left, editable current buffer B on the right, and a control buffer with navigation and copy keys.](images/local-file-history-ediff.svg)
+
+Keep A historical/read-only and B current/editable. In the Ediff control
+buffer, `n`/`p` navigate differences, `a` copies A to B and `q` quits. A safety
+checkpoint precedes the first copy. Actual Ediff highlighting follows its
+configured faces; these colors illustrate differences only. For read-only
+comparison of two historical revisions, neither side is writable.
+
+The mockups use outlines from the bundled Symbols Nerd Font Mono for the
+proposed Nerd Icons, so the SVGs display those icons without requiring a
+browser font installation. See the [bundled font license](../fonts/SymbolsNerdFontMono/LICENSE).
+This does not change the live Emacs font/icon configuration.
+
 ## Proposed public interface
 
 The package and feature name should be **`local-file-history`**, without `my/`.
