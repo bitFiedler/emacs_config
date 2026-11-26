@@ -1,4 +1,4 @@
-From b799c93074d225a4b3ff2e66b6b16f6dc12c98bb Mon Sep 17 00:00:00 2001
+From 4e56b719913d872ea922bab4a2484d0dca4068b6 Mon Sep 17 00:00:00 2001
 From: Matthias Popp <matthias.popp@kapsch.net>
 Date: Thu, 26 Nov 2026 21:42:31 +0100
 Subject: [PATCH] Fix Unicode string constants read from binary JSONRPC buffers
@@ -13,6 +13,13 @@ ASCII output and explicitly unibyte instruction strings unchanged. Test
 the binary-buffer reader path alongside decoded input for all three JSON
 object representations, including Latin-1, BMP, supplementary-plane,
 control and adjacent hexadecimal-looking characters.
+
+Fixes #43 (Emacs 30.2 libjansson UTF-8 decoding).
+
+AI disclosure: This fix and its regression tests were developed by
+OpenAI Codex, an AI coding assistant, at the repository owner's request.
+Automated tests were run by the AI assistant; no independent human code
+review is claimed.
 ---
  src/bytecode.rs                         | 17 +++++++++++++++--
  tests/benchmark_and_compare.template.el |  8 ++++++++

@@ -1,11 +1,39 @@
 # emacs-lsp-booster Unicode string patch
 
-The local branch `fix/unicode-string-constants` in the
+The local branch `bugfix/Issue/43` in the
 `emacstools/emacs-lsp-booster` submodule contains commit
-`b799c93074d225a4b3ff2e66b6b16f6dc12c98bb`, based on upstream
+`4e56b719913d872ea922bab4a2484d0dca4068b6`, based on upstream
 `004bb508c9a2d2877b9145fcccd5437f23a0b669`.
 The portable mail patch is [emacs-lsp-booster-unicode.patch](patches/emacs-lsp-booster-unicode.patch).
 Nothing has been pushed and no pull request has been opened.
+
+## Upstream issue and proposed submission
+
+This patch targets [issue #43: Emacs 30.2 libjansson UTF-8 decoding](https://github.com/blahgeek/emacs-lsp-booster/issues/43),
+which reports raw UTF-8 bytes in ElDoc buffers. The commit includes `Fixes #43`.
+The Git branch is `bugfix/Issue/43`; Git does not allow a leading slash.
+
+**AI disclosure:** OpenAI Codex developed the fix and regression tests at the
+owner's request and ran the automated validation. No independent human code
+review is claimed. This disclosure is included in the patch commit too.
+
+Suggested pull-request title: **Fix Unicode string constants read from binary JSONRPC buffers**.
+Suggested pull-request description:
+
+> Fixes #43. Eglot/jsonrpc reads generated Lisp forms from an unibyte process
+> buffer, so literal UTF-8 string constants become raw bytes. Emit non-ASCII
+> string characters as fixed-width Lisp Unicode escapes, preserving ASCII and
+> unibyte instruction strings. Add binary-buffer reader regression coverage
+> for plist, alist and hash-table output, including BMP and supplementary
+> characters. All Rust tests and the release build passed; a framed LSP probe
+> confirmed correct Unicode with the unchanged reader. Unicode symbol names
+> used as keys are outside this patch's scope.
+>
+> AI disclosure: This fix and its regression tests were developed by OpenAI
+> Codex at my request. Automated validation was run by the AI assistant;
+> independent human review has not yet been performed.
+
+The proposal is prepared locally; no issue comment or pull request has been posted.
 
 ## Problem and fix
 
