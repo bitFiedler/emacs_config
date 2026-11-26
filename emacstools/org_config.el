@@ -42,6 +42,12 @@
 (autoload 'org-store-link "ol" nil t)
 (autoload 'org-agenda "org-agenda" nil t)
 (autoload 'org-indent-mode "org-indent" nil t)
+;; Built-in Markdown export, available from M-x and C-c C-e m.
+(autoload 'org-md-export-to-markdown "ox-md" nil t)
+(autoload 'org-md-export-as-markdown "ox-md" nil t)
+(autoload 'org-md-convert-region-to-md "ox-md" nil t)
+(with-eval-after-load 'ox
+  (require 'ox-md))
 ;; Associate all org files with org mode
 (add-to-list 'auto-mode-alist '("\\.org\\'" . org-mode))
 

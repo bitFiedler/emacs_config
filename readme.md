@@ -355,7 +355,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `c_mode_config.el` | Loaded by main init; C/C++ modes, indentation, keys, tags and Tree-sitter remapping |
 | `c_cpp_templates.el` | Loaded by C/C++ configuration; Tempo templates and expansion hooks |
 | `ascii-table.el`, `my-ascii-table.el` | Loaded by C/C++ configuration; bundled ASCII library with adaptive read-only `dec | hex | val` reference for 0–255, `g` to refresh and `q` to quit |
-| `org_config.el` | Loaded by main init; Org appearance, source blocks, agenda, links and bullets |
+| `org_config.el` | Loaded by main init; Org appearance, source blocks, agenda, links, bullets and lazy built-in Markdown export |
 | `my-notes.el` | Creates a temporary `*notes*` Org buffer after startup; first-save directory `~/Documents/org/` |
 | `my-pair-editing.el` | Loaded by main init; global forward/backward pair-deletion keys preserving lowercase bindings |
 | `xah_extension.el` | Loaded by main init; bracket/quote insertion, deletion and matching helpers |
@@ -2836,3 +2836,18 @@ Both `ggtags-mode` and `helm-gtags-mode` are enabled by existing C/C++ hooks. Th
 Where Eglot has installed its Xref backend, the module gives that backend priority over GNU Global backends, including ones enabled later. It respects Eglot configurations that opt out of Xref. The keys call standard Xref commands; actual definitions and references still depend on clangd's compilation database, index and source visibility.
 
 Apply to already-managed buffers without restarting Eglot using `M-: (load-file "~/emacstools/my-eglot-xref-keys.el")`. Use `C-h k M-.` to inspect the effective command and `M-: (xref-find-backend)` to inspect backend selection. Three isolated tests cover competing minor modes, releasing keys on disconnect, later tag activation and disabled Xref support. A separate installed-package check reproduced `ggtags-find-tag-dwim` before the override and verified all three Xref commands afterward; it did not start a language server.
+
+
+## Org export to Markdown files or buffers
+
+The built-in `ox-md` backend loads on demand. In Org mode use:
+
+| Keys | Result |
+| --- | --- |
+| `C-c C-e m m` | Export to a `.md` file |
+| `C-c C-e m M` | Export to the temporary `*Org MD Export*` buffer |
+| `C-c C-e m o` | Export to a file and open it |
+
+Direct commands are `M-x org-md-export-to-markdown` and `M-x org-md-export-as-markdown`. A file export normally uses the Org filename/directory with `.md`; an unsaved buffer prompts for an output filename. For `*notes*`, that starts in `~/Documents/org/`. `#+EXPORT_FILE_NAME: report.md` selects an export filename; `#+OPTIONS: toc:nil num:nil` optionally disables the table of contents and heading numbering for that document. The exporter honors active regions and normal dispatcher switches without replacing the Org source. The temporary export starts in Text mode; `M-x markdown-mode` enables Markdown editing/highlighting and the existing preview integration. Save that buffer with `C-x C-w`.
+
+`M-x org-md-convert-region-to-md` is also available, but replaces the selected text in place. No external converter/package or global change to Babel/export confirmation settings is needed. Reload with `M-: (load-file "~/emacstools/org_config.el")`. An isolated check verified lazy backend registration and actual buffer/file exports containing headings, lists and links, preserving source text. See [Org Markdown export](docs/org-markdown-export.md).
