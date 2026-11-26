@@ -544,6 +544,33 @@ else { LEO_LOGIF_DEBUG(logger, \"value=<binary data>\"); }
                        (should (eq (my/context-breadcrumb--entry-kind entry) 'current-line))
                        (should (string-match-p "Current line: (work))" (car last)))
                        (should (string-match-p (plist-get args :preselect) (car last)))
+                       ;; Same indentation as the preceding deepest scope.
+                       (let ((previous (car (nth (- (length candidates) 2) candidates))))
+                         (should (string-match "^[0-9]+\\( +\\)" previous))
+                         (let ((spaces (match-string 1 previous)))
+                           (should (string-match "^[0-9]+\\( +\\)" (car last)))
+                           (should (equal spaces (match-string 1 (car last))))))
+                       ;; Helm searches its whole results buffer, after a header.
+                       ;; Whole-buffer anchors silently select the first scope.
+                       (with-temp-buffer
+                         (insert "Breadcrumb context\n")
+                         (dolist (candidate candidates)
+                           (insert (car candidate) "\n"))
+                         (let ((helm-buffer (current-buffer))
+                               (helm-allow-mouse nil)
+                               (helm--deleting-minibuffer-contents-from nil)
+                               selected-line)
+                           (cl-letf (((symbol-function 'helm-mark-current-line)
+                                      (lambda (&rest _)
+                                        (setq selected-line
+                                              (buffer-substring-no-properties
+                                               (line-beginning-position) (line-end-position)))))
+                                     ((symbol-function 'helm-pos-header-line-p) (lambda () nil))
+                                     ((symbol-function 'helm-pos-multiline-p) (lambda () nil))
+                                     ((symbol-function 'helm-display-mode-line) (lambda (&rest _) nil))
+                                     ((symbol-function 'helm-get-current-source) (lambda () source)))
+                             (helm-preselect (plist-get args :preselect)))
+                           (should (equal selected-line (car last)))))
                        (should (= (marker-position saved-target) origin))
                        ;; Initial following preserves the original viewport too.
                        (funcall preview entry)

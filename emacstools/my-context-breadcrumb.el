@@ -825,8 +825,13 @@ Helm is loaded on demand and is not required for the ordinary picker."
            (setq candidates
                  (append candidates
                          (list
-                          (cons (format "%d  Current line: %s  [line %d]"
+                          (cons (format "%d %s%sCurrent line: %s  [line %d]"
                                         (1+ (length candidates))
+                                        (make-string (* 2 (max 0 (1- (length entries)))) ?\s)
+                                        (if (and my/context-breadcrumb-icons
+                                                 (fboundp 'nerd-icons-codicon))
+                                            (concat (nerd-icons-codicon "nf-cod-location") " ")
+                                          "")
                                         (string-trim
                                          (buffer-substring-no-properties
                                           (line-beginning-position) (line-end-position)))
@@ -851,7 +856,7 @@ Helm is loaded on demand and is not required for the ordinary picker."
                                         #'accept)))))
              (helm :sources (list source) :buffer "*Helm Breadcrumbs*"
                    :resume 'noresume
-                   :preselect (concat "\\`" (regexp-quote (caar (last candidates))) "\\'")
+                   :preselect (concat "^" (regexp-quote (caar (last candidates))) "$")
                    :prompt "Breadcrumb: ")))
        (setq active nil)
        (unless accepted (restore-origin))
