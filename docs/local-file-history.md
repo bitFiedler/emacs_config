@@ -152,6 +152,75 @@ For a deleted file, use `M-x local-file-history-project`, choose its known path,
 then a revision and **Recover file**. Offer the original or an alternate path.
 This works only for files already recorded; browsing does not recreate them.
 
+### Region history and selective application in Helm
+
+When a region is active, `M-x local-file-history` should open a **change picker
+scoped to that region**, rather than just the whole-file revision list. Without
+an active region, keep the whole-file browser described above. Provide an
+explicit action to switch between region changes and whole-file revisions.
+This is a requested design requirement, not an implemented Helm command.
+
+Compare each available revision directly with the frozen current-buffer text
+at invocation, including unsaved edits. List every distinct differing hunk
+whose current-buffer range intersects the selected region. This is a list of
+historical alternatives relative to the working buffer, not a chronological
+patch series that can safely be replayed in arbitrary order. Coalesce identical
+replacements at the same target range across revisions, retaining their source
+timestamps/labels so repeated saves do not flood the picker. Keep different
+alternatives for the same range visible as separate candidates. Content
+identical to the current text produces no change candidate.
+
+Each candidate should show source date/time, label, current line range and a
+short change summary. Preview the current text and proposed historical
+replacement as a diff, highlighting added/removed lines. Narrow windows should
+use a unified preview when side-by-side text would be unreadable. Load older
+revisions progressively, show scan progress and allow cancellation; never
+silently present a partial scan as the complete history.
+
+| Key in this Helm change picker | Requested action |
+| --- | --- |
+| `SPC` | Toggle the mark on the current change. Show a visible selection indicator and count; do not apply yet. |
+| `a` | Apply all marked changes; when nothing is marked, apply only the current change. |
+| `RET` | Open an explicit comparison for the current candidate using the configured comparison tool. |
+| `C-g` | Leave the picker without applying pending marks. Previously applied edits remain undoable. |
+
+These bindings belong only to the change picker's Helm map. In particular,
+`SPC` must toggle a mark even while Helm input has focus, rather than insert a
+space or invoke its normal preview action. Text filtering must still support
+queries containing spaces through a documented alternate input path. The
+built-in fallback should expose equivalent mark/apply actions. No global
+`SPC` or `a` binding changes are proposed.
+
+Application must follow these rules:
+
+- Preserve a safety checkpoint before editing. Apply the exact historical
+  replacement text to the corresponding current-buffer range, never the
+  rendered diff or its `+`/`-` decorations.
+- Validate all marked changes before modifying anything. Non-overlapping
+  changes from different revisions may be combined. Overlapping alternatives,
+  including competing insertions at the same position, must be reported for
+  the user to choose between; do not guess an order or partially apply a batch.
+- A diff hunk may extend beyond the region. Show its complete affected range
+  and require explicit approval before applying an extension outside the
+  selected region. Do not silently replace neighboring unselected text.
+- Handle historical insertions/deletions and shifted line numbers through
+  content-based diff mapping, not by reusing old line numbers. For zero-width
+  target ranges, include insertion anchors inside the region, including its
+  endpoints, and make their location clear in the preview. If matching is
+  ambiguous, report it instead of choosing an unrelated repeated block.
+- If the live buffer changes after the picker opens, invalidate its candidates
+  and offer a rescan. Validate the expected text again immediately before
+  applying. Reject a stale batch without any partial edits.
+- Apply a validated batch as one undoable operation, using stable positions
+  or descending target order so earlier replacements cannot shift later
+  targets. Leave the buffer modified and unsaved; `C-x C-s` saves normally.
+  After applying, refresh the picker against the new buffer state and clear
+  its marks. Preserve the original selected scope using adjusted markers.
+
+The whole-file browser can continue to use Ediff for normal inspection. This
+region picker adds direct selective recovery with the requested `SPC`/`a`
+workflow; safe batch application needs its own implementation and tests.
+
 ## Capture model: saved files and drafts are different
 
 | Event | Proposed record |
@@ -341,6 +410,13 @@ deleted automatically. Any later legacy-backup import should copy originals,
 mark inferred timestamps and preserve the original backup set.
 
 ## Required verification before use
+
+- Region picker: unsaved current text, identical-hunk coalescing, distinct
+  alternatives, empty/no-match history, region-boundary insertions, historical
+  deletions, shifted/repeated blocks and hunks extending beyond the selection.
+  Verify `SPC` marking, `a` with/without marks, atomic non-overlapping batches,
+  overlap/stale-buffer rejection, one-step undo, cancellation, refresh after
+  application, narrow-window previews and graphical/terminal Helm input.
 
 - Byte-exact saved-file round trips: UTF-8, Latin-1/raw-text, invalid UTF-8,
   CRLF, standalone CR, NUL, empty files and files without a final newline.
