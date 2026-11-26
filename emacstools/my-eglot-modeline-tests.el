@@ -8,7 +8,9 @@
 (defmacro my/eglot-modeline-test-server (&rest body)
   (declare (indent 0))
   `(with-temp-buffer
-     (let ((managed t) (running t) (shutdown nil) (rpc-error nil))
+     (setq my/eglot-modeline--server 'server)
+     (let ((managed t) (running t) (shutdown nil) (rpc-error nil)
+           (my/eglot-modeline--icons (make-hash-table :test #'eq)))
        (cl-letf (((symbol-function 'eglot-managed-p) (lambda () managed))
                  ((symbol-function 'eglot-current-server) (lambda () 'server))
                  ((symbol-function 'jsonrpc-running-p) (lambda (_) running))
@@ -19,7 +21,7 @@
 (ert-deftest my/eglot-modeline-connected-and-unused ()
   (my/eglot-modeline-test-server
     (should (equal (my/eglot-modeline--state) '(nil . "Eglot: connected")))
-    (setq managed nil)
+    (setq managed nil my/eglot-modeline--server nil)
     (should-not (my/eglot-modeline--state))))
 
 (ert-deftest my/eglot-modeline-errors-and-recovery ()
@@ -61,14 +63,14 @@
                 ((symbol-function 'nerd-icons-mdicon)
                  (lambda (name &rest args)
                    (setq requested name selected-face (plist-get args :face)) "R")))
-        (should (equal (substring-no-properties (my/eglot-modeline-render)) " R "))
+        (should (equal (substring-no-properties (progn (my/eglot-modeline--refresh) (my/eglot-modeline-render))) " R "))
         (should (equal requested "nf-md-rocket_launch_outline"))
         (should (eq selected-face 'mode-line))
         (setq rpc-error "failure")
-        (my/eglot-modeline-render)
+        (progn (my/eglot-modeline--refresh) (my/eglot-modeline-render))
         (should (eq selected-face 'my/eglot-modeline-error))
         (let ((my/eglot-modeline-enabled nil))
-          (should-not (my/eglot-modeline-render)))))))
+          (should-not (progn (my/eglot-modeline--refresh) (my/eglot-modeline-render))))))))
 
 (ert-deftest my/eglot-modeline-warning-color-and-error-priority ()
   (my/eglot-modeline-test-server
@@ -79,13 +81,13 @@
                 ((symbol-function 'nerd-icons-mdicon)
                  (lambda (_ &rest args)
                    (setq selected-face (plist-get args :face)) "R")))
-        (my/eglot-modeline-render)
+        (progn (my/eglot-modeline--refresh) (my/eglot-modeline-render))
         (should (eq selected-face 'my/eglot-modeline-warning))
         (setq my/eglot-modeline--errors 1)
-        (my/eglot-modeline-render)
+        (progn (my/eglot-modeline--refresh) (my/eglot-modeline-render))
         (should (eq selected-face 'my/eglot-modeline-error))
         (setq my/eglot-modeline--errors 0 my/eglot-modeline--warnings 0)
-        (my/eglot-modeline-render)
+        (progn (my/eglot-modeline--refresh) (my/eglot-modeline-render))
         (should (eq selected-face 'mode-line))))))
 
 (ert-deftest my/eglot-modeline-caches-only-errors-and-warnings ()
@@ -122,6 +124,104 @@
       (should (= my/eglot-modeline--warnings 0))
       (should (= my/eglot-modeline--errors 0))
       (flymake-mode -1))))
+
+(ert-deftest my/eglot-modeline-inactive-split-keeps-own-cached-icon ()
+  (save-window-excursion
+    (let ((source (generate-new-buffer " *eglot indicator source*"))
+          (other (generate-new-buffer " *eglot indicator other*"))
+          (my/eglot-modeline--buffers (make-hash-table :test #'eq)))
+      (unwind-protect
+          (progn
+            (delete-other-windows)
+            (set-window-buffer (selected-window) source)
+            (let ((right (split-window-right)))
+              (set-window-buffer right other)
+              (select-window right)
+              (cl-letf (((symbol-function 'jsonrpc-running-p) (lambda (_) t))
+                        ((symbol-function 'jsonrpc-last-error) (lambda (_) nil)))
+                (with-current-buffer source
+                  (setq-local eglot--managed-mode t)
+                  (setq my/eglot-modeline--warnings 1)
+                  (my/eglot-modeline--track 'source-server)
+                  (should (stringp my/eglot-modeline--display)))
+                (with-current-buffer other
+                  (my/eglot-modeline--refresh)
+                  (should-not (my/eglot-modeline-render))))
+              ;; While another window is selected, redisplay must perform no
+              ;; Eglot, JSONRPC or font calls at all, and keep the source icon.
+              (cl-letf (((symbol-function 'eglot-current-server)
+                         (lambda () (ert-fail "Redisplay must not discover a server")))
+                        ((symbol-function 'eglot-managed-p)
+                         (lambda () (ert-fail "Redisplay must not query Eglot")))
+                        ((symbol-function 'jsonrpc-running-p)
+                         (lambda (_) (ert-fail "Redisplay must not query JSONRPC")))
+                        ((symbol-function 'nerd-icons-mdicon)
+                         (lambda (&rest _) (ert-fail "Redisplay must not construct a glyph"))))
+                (with-current-buffer source
+                  (let ((icon (my/eglot-modeline-render)))
+                    (should (stringp icon))
+                    (should (string-match-p "warning" (get-text-property 1 'help-echo icon)))))))
+            ;; Server updates also refresh an inactive buffer, without selecting it.
+            (cl-letf (((symbol-function 'jsonrpc-running-p) (lambda (_) nil))
+                      ((symbol-function 'eglot--shutdown-requested) (lambda (_) nil)))
+              (my/eglot-modeline--refresh-server 'source-server)
+              (with-current-buffer source
+                (should (string-match-p "exited unexpectedly"
+                                        (get-text-property 1 'help-echo (my/eglot-modeline-render)))))))
+        (kill-buffer source) (kill-buffer other)))))
+
+(ert-deftest my/eglot-modeline-click-uses-clicked-server-in-another-window ()
+  (save-window-excursion
+    (let ((source (generate-new-buffer " *eglot clicked source*"))
+          (other (generate-new-buffer " *eglot selected other*"))
+          (stderr (generate-new-buffer " *eglot test stderr*")))
+      (unwind-protect
+          (progn
+            (delete-other-windows)
+            (let ((left (selected-window))
+                  (right (split-window-right)) captured-server)
+              (set-window-buffer left source)
+              (set-window-buffer right other)
+              (select-window right)
+              (with-current-buffer source
+                (setq-local eglot--managed-mode t)
+                (setq my/eglot-modeline--server 'clicked-server
+                      my/eglot-modeline--warnings 1))
+              (cl-letf (((symbol-function 'jsonrpc-running-p) (lambda (_) t))
+                        ((symbol-function 'jsonrpc-last-error) (lambda (_) nil))
+                        ((symbol-function 'jsonrpc-stderr-buffer) (lambda (_) stderr))
+                        ((symbol-function 'eglot-stderr-buffer)
+                         (lambda (server)
+                           (setq captured-server server)
+                           ;; Use the real display machinery to check the action.
+                           (display-buffer stderr))))
+                (with-current-buffer source
+                  (my/eglot-modeline--refresh)
+                  (should (eq (lookup-key (get-text-property 1 'local-map
+                                                            (my/eglot-modeline-render))
+                                          [mode-line mouse-1])
+                              #'my/eglot-modeline-show-stderr)))
+                (let ((event (list 'mouse-1 (list left 'mode-line '(0 . 0) 0))))
+                  (my/eglot-modeline-show-stderr event))
+                (should (eq captured-server 'clicked-server))
+                (should (eq (window-buffer left) source))
+                (should (window-live-p (get-buffer-window stderr)))
+                (should-not (eq (get-buffer-window stderr) left)))))
+        (kill-buffer source) (kill-buffer other) (kill-buffer stderr)))))
+
+(ert-deftest my/eglot-modeline-dead-server-log-and-missing-stderr ()
+  (my/eglot-modeline-test-server
+    (setq managed nil running nil)
+    (let ((stderr (generate-new-buffer " *retained Eglot stderr*")) called)
+      (unwind-protect
+          (cl-letf (((symbol-function 'jsonrpc-stderr-buffer) (lambda (_) stderr))
+                    ((symbol-function 'eglot-stderr-buffer)
+                     (lambda (server) (setq called server))))
+            (my/eglot-modeline-show-stderr)
+            (should (eq called 'server))
+            (kill-buffer stderr)
+            (should-error (my/eglot-modeline-show-stderr) :type 'user-error))
+        (when (buffer-live-p stderr) (kill-buffer stderr))))))
 
 (ert-deftest my/eglot-modeline-install-idempotent-and-local-info-preserved ()
   (with-temp-buffer
