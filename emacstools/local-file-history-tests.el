@@ -28,6 +28,36 @@
       (accept-process-output local-file-history--process 0.05))
     (should (funcall predicate))))
 
+(ert-deftest local-file-history-staging-tolerates-consumed-jobs ()
+  (lfh-test-store
+   (with-temp-buffer
+     (rename-buffer "lfh-source-test" t)
+     (setq buffer-file-name (expand-file-name "source.txt" temporary))
+     (insert "recoverable text")
+     (let* ((directory (expand-file-name "jobs/" local-file-history-directory))
+            (consumed (expand-file-name "consumed.data" directory))
+            (attributes-function (symbol-function 'file-attributes)))
+       (make-directory directory t)
+       (with-temp-file consumed (insert "old job"))
+       (cl-letf (((symbol-function 'file-attributes)
+                  (lambda (file &rest args)
+                    (if (equal file consumed)
+                        (progn (when (file-exists-p consumed) (delete-file consumed)) nil)
+                      (apply attributes-function file args)))))
+         (let ((id (local-file-history--stage "draft" nil nil)))
+           (should (file-exists-p (expand-file-name (concat id ".json") directory)))))))))
+
+(ert-deftest local-file-history-missing-disk-source-has-clear-error ()
+  (lfh-test-store
+   (with-temp-buffer
+     (rename-buffer "lfh-source-test" t)
+     (setq buffer-file-name (expand-file-name "missing.txt" temporary))
+     (should (string-match-p
+              "source file disappeared"
+              (condition-case error
+                  (progn (local-file-history--stage "baseline" nil t) "no error")
+                (error (error-message-string error))))))))
+
 (ert-deftest local-file-history-draft-serialization-is-lossless ()
   (dolist (text (list "λ → 日本語 🚀\r\n\r\0no final newline"
                       "literal \eRff; and \e\e"

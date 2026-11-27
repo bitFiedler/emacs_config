@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "857839ce5f27ca1b3ad574b0738f374eb4af2a525e61e1809934dd26e29d518c",
-    "export_sha256": "857839ce5f27ca1b3ad574b0738f374eb4af2a525e61e1809934dd26e29d518c"
+    "source_sha256": "c8d225015d39e07a611d22b1b09c047fe36ec3d7102f5d6e0527eb2e0e83c3df",
+    "export_sha256": "c8d225015d39e07a611d22b1b09c047fe36ec3d7102f5d6e0527eb2e0e83c3df"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -422,8 +422,8 @@
   {
     "source": "emacstools/local-file-history.el",
     "destination": "emacstools/local-file-history.el",
-    "source_sha256": "892cba252bd61f3c006825c9e804b298079d52f98145cdc104d789e15ea29e75",
-    "export_sha256": "892cba252bd61f3c006825c9e804b298079d52f98145cdc104d789e15ea29e75"
+    "source_sha256": "f66a0de3e7debac365da9092ee4af7adae40a56da3cb716994a5f4b670708cb5",
+    "export_sha256": "f66a0de3e7debac365da9092ee4af7adae40a56da3cb716994a5f4b670708cb5"
   },
   {
     "source": "emacstools/local-file-history-config.el",
@@ -440,7 +440,7 @@
   {
     "source": "emacstools/local-file-history-tests.el",
     "destination": "emacstools/local-file-history-tests.el",
-    "source_sha256": "4e80ecf133fc3f1314ba17770717cc047052550fb7697c333b1b0d9f31ffe666",
-    "export_sha256": "4e80ecf133fc3f1314ba17770717cc047052550fb7697c333b1b0d9f31ffe666"
+    "source_sha256": "769d3755a1232c080d25f1b83ce2dd1fb7bd2390ad15cfd4d2199d102dbffa7f",
+    "export_sha256": "769d3755a1232c080d25f1b83ce2dd1fb7bd2390ad15cfd4d2199d102dbffa7f"
   }
 ]

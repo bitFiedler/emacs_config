@@ -203,6 +203,11 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
          (data (expand-file-name (concat id ".data") directory))
          (meta (expand-file-name (concat id ".json") directory))
          (part (concat meta ".part"))
+         (disk-size (when disk
+                      (let ((attributes (file-attributes buffer-file-name)))
+                        (unless attributes
+                          (error "History source file disappeared before capture: %s" buffer-file-name))
+                        (file-attribute-size attributes))))
          (bytes (unless disk (save-restriction (widen)
 					       (local-file-history--encode (buffer-substring-no-properties (point-min) (point-max)))))))
     (when (file-remote-p local-file-history-directory)
@@ -211,13 +216,17 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
     (set-file-modes (expand-file-name local-file-history-directory) #o700)
     (set-file-modes directory #o700)
     (let* ((files (directory-files directory t "\\.\\(?:data\\|json\\)\\'"))
-           (size (cl-loop for file in files sum (file-attribute-size (file-attributes file)))))
+           ;; The worker can consume a ready job after directory-files returns.
+           ;; A vanished entry contributes no bytes to the remaining queue.
+           (size (cl-loop for file in files
+                          for attributes = (file-attributes file)
+                          when attributes sum (file-attribute-size attributes))))
       (when (or (>= (length (directory-files directory nil "\\.json\\'")) local-file-history-max-pending-jobs)
-                (> (+ size (if disk (file-attribute-size (file-attributes buffer-file-name)) (length bytes)))
+                (> (+ size (if disk disk-size (length bytes)))
                    local-file-history-max-staging-bytes))
         (error "History staging limit reached; captures retained, check management")))
     (when (and local-file-history-max-file-size
-               (> (if disk (file-attribute-size (file-attributes buffer-file-name)) (length bytes))
+               (> (if disk disk-size (length bytes))
                   local-file-history-max-file-size))
       (error "History capture exceeds the configured payload size limit"))
     (if disk

@@ -241,3 +241,20 @@ quoted input, cancellation and undo. Graphical Ediff layout and live Waypipe
 failure behavior still need device testing. Loading the full personal init was
 not used for automated tests. Old backups/autosaves remain enabled throughout
 this rollout; retirement is a separate decision after practical use.
+
+### Staging-size warning recovery
+
+The recorder tolerates staging files disappearing when the worker consumes a
+completed job. This avoids `Wrong type argument: number-or-marker-p, nil` during
+concurrent recording. If the source file itself disappears, capture reports that
+explicitly. Existing committed revisions are retained.
+
+After updating an already running session, evaluate with `M-:`:
+
+```elisp
+(progn
+  (load-file "~/emacstools/local-file-history.el")
+  (local-file-history-restart))
+```
+
+Restart retries retained ready captures and clears the previous worker error.
