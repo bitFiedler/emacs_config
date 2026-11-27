@@ -371,6 +371,8 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-clipboard-export.el` | Wraps the configured clipboard writer; replaces undecodable raw bytes only in external clipboard text |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
 | `my-eglot-modeline.el` | Dedicated Doom Nerd Font rocket (standard mode-line fallback); normal, orange warning and red error status |
+| `local-file-history-config.el` | Personal activation, checkpoint policy, retention and C-c h shortcuts |
+| `local-file-history.el` / `local-file-history-worker.py` | Unsaved/disk history, Helm/Ediff recovery, SQLite/zstd durability and management |
 | `my-symbol-icons.el` | Shared VS Code semantic icon kinds and optical sizes for breadcrumbs and Eglot; caller-owned colors |
 | `my-eglot-eldoc.el` | Type/declaration-first Eglot echo summaries and asynchronous bounded mouse documentation |
 | `my-eglot-xref-keys.el` | Eglot-managed buffers use Xref definition/back/reference keys ahead of competing tag modes |
@@ -696,7 +698,7 @@ The main init loads this module in Doom modeline configuration. Loading is idemp
 
 `~/emacstools/my-key-discovery.el` enables the bundled `which-key-mode` (Emacs 30+; older builds need the package). Pause for 0.5 seconds after a prefix such as `C-c` or `C-c b` to see available continuations. `C-h` during a prefix requests help early. The popup uses a bottom side window across the frame, up to 40% of its height, and at most two columns; long descriptions naturally reduce this to one column. Description width follows the available frame width instead of the default 27-character cutoff. Readable build labels and display-only conversion of hyphenated command names into words improve scanning. Very long descriptions still use ellipsis to fit: use `C-h k` for the exact command and its documentation. Names shown by `M-x` are unchanged.
 
-Current keys: `C-c b` is the project-build prefix (`b` choose, `p` preview, `c` container; `g` in the build buffer repeats), `C-c c` is `ediff-buffers`, and `C-c H` is Helm. The old build prefix `C-c B` is removed when it still points at this config's build map. The old global Helm assignment at `C-c h` is removed, leaving lowercase h available for the proposed history feature. Helm Find Files keeps its own local `C-c h` file/directory history binding. Prefer lowercase keys for new personal shortcuts; Helm's uppercase key is an explicit requested exception. Other unused lowercase candidates found in the personal configuration include `C-c d`, `C-c j`, `C-c k` and `C-c o`; effective mode maps must still be checked before claiming they are universally free.
+Current keys: `C-c b` is the project-build prefix (`b` choose, `p` preview, `c` container; `g` in the build buffer repeats), `C-c c` is `ediff-buffers`, and `C-c H` is Helm. The old build prefix `C-c B` is removed when it still points at this config's build map. The old global Helm assignment at `C-c h` is removed, leaving lowercase h for local-file-history, loaded by its separate config. Helm Find Files keeps its own local `C-c h` file/directory history binding. Prefer lowercase keys for new personal shortcuts; Helm's uppercase key is an explicit requested exception. Other unused lowercase candidates found in the personal configuration include `C-c d`, `C-c j`, `C-c k` and `C-c o`; effective mode maps must still be checked before claiming they are universally free.
 
 Settings are in `my-key-discovery.el`; customize `my/which-key-humanize-command-names` to keep raw symbol names instead of words, or use `M-x customize-group RET which-key` for layout/timing options. Reload this module with `M-: (load-file "~/emacstools/my-key-discovery.el")` to apply the key migration and enable Which-Key in an active session without loading the full init. No history implementation or placeholder history map is enabled by that reload. The module does not load Helm or execute a build. See [key discovery](docs/key-discovery.md).
 
@@ -3131,24 +3133,75 @@ A log can contain raw bytes that are not valid UTF-8, even when the syslog displ
 Apply with `M-: (load-file "~/emacstools/my-clipboard-export.el")`, then mark and copy the original lines with `M-w` again before pasting. Reloading wraps the current writer once; after changing backends run `M-x my/clipboard-export-enable`. Four isolated tests cover valid Unicode, raw-byte replacement, clipboard delegation, preserving original text/kill-ring data and repeated setup. The reported three-line sample contains three invalid raw bytes; its prepared clipboard text is valid Unicode. A live Windows-browser paste could not be tested from this environment. See [clipboard export and troubleshooting](docs/clipboard-export.md).
 
 
-## Planned local-file-history feature — research only
+## Local file history and unsaved draft recovery
 
-[local-file-history research and design](docs/local-file-history.md) compares the current backups/persistent undo with CLion Local History, `real-backup`, `backup-each-save` and Magit WIP. It proposes a local revision browser, independent zstd snapshots, Ediff by default with configurable comparison, and a staged path toward unsaved checkpoints and known rename/delete recovery. Commands and defaults in that document are proposals only. No implementation has been generated or enabled, and current backup/auto-save/undo settings are unchanged.
+**Enabled by `local-file-history-config.el`**, with all personal policy/keys in
+that separate file. The reusable Elisp UI/recorder and persistent Python engine
+are `local-file-history.el` and `local-file-history-worker.py`. Runtime history
+is private and device-local under `~/.emacs.d/local-file-history/`, outside Git.
+Dependencies are Python 3 with SQLite and zstd; Helm and Nerd Icons are optional.
+No `real-backup` submodule is used. Existing numbered backups, forced pre-save
+backups, autosave and persistent undo remain enabled.
 
-The guide also lists planned Customize options for every policy and walks through revision selection, read-only previews, comparison with unsaved text, Ediff hunk recovery, whole-buffer restoration and deleted-file recovery. Proposed picker actions and bindings are not active yet.
+See the [runtime recording/recovery guide](docs/local-file-history-usage.md) for
+full options, crash boundaries, selective recovery, backup and cleanup. The
+[original research/design](docs/local-file-history.md) and its flowcharts/mockups
+remain the broader roadmap, with current implementation differences identified.
 
-With an active region, the proposed Helm change picker lists historical differences affecting that selection: `SPC` toggles change marks, and `a` applies the marked changes or the current change when none are marked. It must checkpoint first, reject overlapping/stale changes, and leave the result undoable and unsaved. See the guide's region-history workflow; this remains a design requirement, with no implementation enabled.
+The recorder takes disk/current-text baselines on enrollment, raw pre-save and
+post-save copies, unsaved drafts after 30 idle seconds **or five seconds during
+continuous editing**, and pre-deletion snapshots. That prevents repeated C-k
+commands from postponing every checkpoint until the session ends. Timers cannot
+interrupt one long command, and edits not yet acknowledged remain a potential
+loss window. A pre-existing crash cannot be retroactively captured.
 
-All personal history settings are planned for a separate `emacstools/local-file-history-config.el`, with reusable logic in `local-file-history.el` and Nerd Icons for revision/change/status presentation. The current design chooses a dedicated implementation. If `real-backup` is adopted later, it must be a pinned upstream submodule at `emacstools/real-backup`. These are documented requirements; no feature files or additional submodules have been created yet.
+Snapshots are immutable zstd frames with SHA-256 verification. A locked Python
+worker verifies/fsyncs/publishes objects before committing SQLite references,
+using DELETE journaling and EXTRA synchronization. Ready jobs are reconciled
+after a worker/editor restart. Missing dependencies, overload, disk/worker errors
+are reported; normal saves continue. No background infinite restart loop or
+silent replacement of corrupt metadata is used. These mechanisms have targeted
+failure tests, not certification against physical power loss or every remote
+session failure.
 
-The design guide includes portable SVG flowcharts for capture and region recovery, plus three UI mockups: revision timeline, Helm change marking/application, and Ediff. They illustrate the proposed workflow and Nerd Icons; they are not screenshots of implemented functionality.
+| Shortcut | Action |
+| --- | --- |
+| `C-c h h` | File history; with an active region, historical change alternatives |
+| `C-c h p` | Project history / captured deleted paths |
+| `C-c h s` | Current-buffer checkpoint; `C-u` asks for protected label |
+| `C-c h c` / `C-c h r` | Compare (Ediff by default) / restore into unsaved buffer |
+| `C-c h m` | Management: status, backup, verification, cleanup and restart |
+| `C-c h b` / `C-c h v` / `C-c h i` | Export / verify / merge-restore history backup |
+| `C-c h q` / `C-c h ?` | Cancel pending region UI / show help |
 
-The recommended architecture is an Elisp integration plus a persistent Python worker for storage, compression coordination, SQLite, pruning and history-wide comparisons. Capturing stable text/pre-save bytes and applying edits still require brief synchronous boundaries; idle timers alone do not make expensive work asynchronous. The guide specifies progressive/cancellable results, queue limits and acknowledged safety checkpoints. This is a design recommendation, not an installed worker.
+Region Helm uses private **SPC mark**, **a apply marked/current**, RET configured
+comparison, C-z unified preview, C-g cancel and C-q quoted literal search input.
+Applying requires an acknowledged safety checkpoint; stale, overlapping and
+ambiguous mappings are rejected, and extended ranges require confirmation.
+It creates one undo step, leaves source text unsaved and refreshes the picker.
+The built-in fallback uses multiple completion for selection. Full file
+restoration uses the same strict safety-checkpoint/undo checks. Vundo's temporary
+navigation pauses automatic captures, without changing native/persistent undo.
 
-Interruption integrity is an explicit acceptance requirement, covering power loss, SSH/graphical-forwarding disconnects, Emacs/worker crashes and lost acknowledgements: immutable verified objects must be flushed and durably published before their SQLite metadata commits, and only then acknowledged as completed. The proposed initial database policy is DELETE journaling with EXTRA synchronization. Worker startup must recover transactions, reconcile pending/orphan objects, preserve completed revisions and report integrity faults without resetting the store. The guide covers safe pruning, metadata backups and fault tests. Unsaved edits not yet durably captured remain a separate recovery limitation; these guarantees remain to be implemented and proven.
+Management supports independently verified export and **merge restore** that
+retains existing history. Exact generation replacement/rollback remains future
+work. Cleanup always previews/confirms and protects labeled checkpoints and two
+newest valid revisions. Normal policy is 30 active editing days, 200 revisions
+per file and a 1 GiB compressed soft cap; no old backups/autosaves are removed.
+The region scan's revision/time/size limits and non-UTF8/ambiguous-text fallback
+are documented rather than presenting a partial scan as complete history.
 
-The planned `local-file-history-manage` interface adds `b` for complete history export elsewhere, `v` for backup verification, `i` for safe history-store restore, `c` for cleanup now and `f` for advanced cleanup. Exports include a consistent metadata snapshot and all referenced objects. Restores validate a separate generation and retain the previous store for rollback; they do not overwrite source files. Forced cleanup requires an impact preview and must preserve reference/lease integrity; clearing the last revisions is a separate explicit action. These management commands are design only.
+Activate in an already running session with `M-:`:
 
-Vundo (`C-c u`) and `undo-fu-session` remain complementary: a whole-file history restore or marked-hunk batch should enter native undo as one step, visible in Vundo without importing an old undo tree. Automatic draft recording should pause during Vundo's temporary node navigation and resume for its final state. The archive remains independent of undo trimming, and its backups/cleanup must not touch persistent undo. The guide documents the planned interaction and its required checks; no integration is enabled yet.
+```elisp
+(load-file "~/emacstools/local-file-history-config.el")
+```
 
-Proposed history prefix: `C-c h` (lowercase), freed by moving Helm to `C-c H` at the owner's request. Main keys are `C-c h h` for file/active-region history, `p` for project history, `s` for a checkpoint (`C-u` requests a label), `c` compare, `r` restore source text, and `m` management. Additional prefix keys are `b` backup, `v` verify, `i` restore/import a history-store backup and `?` help. History bindings remain documented only; runtime conflicts must be checked before enabling them. The guide also specifies picker-local marking/application and quoted literal search input.
+Targeted verification covers real asynchronous capture/checkout, binary and
+Unicode/CRLF drafts, repeated C-k, atomic recovery/undo, failed safety checkpoints,
+stale/overlapping batches, capture reconciliation, concurrent workers, fsync/SQL
+failure, a worker killed between publication and metadata, checksums/corruption,
+retention protection and backup verification/merge. An isolated real terminal
+Emacs verified Helm marking, applying, refresh, quoted input, cancellation and
+undo with a temporary store. Graphical Ediff and a live Waypipe interruption
+still require device testing. Full personal init was not loaded by automated tests.

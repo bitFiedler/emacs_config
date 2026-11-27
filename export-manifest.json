@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "ee939d49d3bc6278f2727462a32aeff8f5b207aa1a367418da99e440def6c15d",
-    "export_sha256": "ee939d49d3bc6278f2727462a32aeff8f5b207aa1a367418da99e440def6c15d"
+    "source_sha256": "6f2797e258a99813d7de94bc75d39cfa96958737777199e408724cc0c0154f5c",
+    "export_sha256": "6f2797e258a99813d7de94bc75d39cfa96958737777199e408724cc0c0154f5c"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -158,8 +158,8 @@
   {
     "source": "emacstools/my-key-discovery.el",
     "destination": "emacstools/my-key-discovery.el",
-    "source_sha256": "a10a372f161767b277d0b99aa87d30627ed0491812a2cde1c945b309c1859dba",
-    "export_sha256": "a10a372f161767b277d0b99aa87d30627ed0491812a2cde1c945b309c1859dba"
+    "source_sha256": "8f080073de62554c086876cd787d9d6630488b29904f8dbd3b8b3605017e7769",
+    "export_sha256": "8f080073de62554c086876cd787d9d6630488b29904f8dbd3b8b3605017e7769"
   },
   {
     "source": "emacstools/my-markdown-preview-tests.el",
@@ -418,5 +418,29 @@
     "destination": "emacstools/my-symbol-icons-tests.el",
     "source_sha256": "5054f8a9eaceb43d9a2396a05d60c2236ab3d09d072537377a0f9c9d6a3d1634",
     "export_sha256": "5054f8a9eaceb43d9a2396a05d60c2236ab3d09d072537377a0f9c9d6a3d1634"
+  },
+  {
+    "source": "emacstools/local-file-history.el",
+    "destination": "emacstools/local-file-history.el",
+    "source_sha256": "892cba252bd61f3c006825c9e804b298079d52f98145cdc104d789e15ea29e75",
+    "export_sha256": "892cba252bd61f3c006825c9e804b298079d52f98145cdc104d789e15ea29e75"
+  },
+  {
+    "source": "emacstools/local-file-history-config.el",
+    "destination": "emacstools/local-file-history-config.el",
+    "source_sha256": "24082c646916977723d2b92b2283f8fe3e9d644f813b96eae2b838f93a1fcb49",
+    "export_sha256": "24082c646916977723d2b92b2283f8fe3e9d644f813b96eae2b838f93a1fcb49"
+  },
+  {
+    "source": "emacstools/local-file-history-worker.py",
+    "destination": "emacstools/local-file-history-worker.py",
+    "source_sha256": "8fe5d512264c783f97636c93c2d3b01548429ccf100ae9cd5d8ee3a66396445a",
+    "export_sha256": "8fe5d512264c783f97636c93c2d3b01548429ccf100ae9cd5d8ee3a66396445a"
+  },
+  {
+    "source": "emacstools/local-file-history-tests.el",
+    "destination": "emacstools/local-file-history-tests.el",
+    "source_sha256": "4e80ecf133fc3f1314ba17770717cc047052550fb7697c333b1b0d9f31ffe666",
+    "export_sha256": "4e80ecf133fc3f1314ba17770717cc047052550fb7697c333b1b0d9f31ffe666"
   }
 ]

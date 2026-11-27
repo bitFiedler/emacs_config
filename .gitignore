@@ -21,3 +21,6 @@ emacstools/bm.el
 # Python installer/test caches
 __pycache__/
 *.py[cod]
+
+# Device-local file history databases, snapshots and staging
+/.emacs.d/local-file-history/

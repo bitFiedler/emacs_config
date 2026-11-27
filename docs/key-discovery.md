@@ -3,7 +3,7 @@
 The configuration enables `which-key-mode` through
 `~/emacstools/my-key-discovery.el`. Which-Key is bundled with Emacs 30 and
 later; older Emacs installations need its package. The module does not install
-anything, load Helm eagerly, start builds or enable the proposed history feature.
+anything, load Helm eagerly, start builds or enable local-file-history (its separate config does that).
 
 ## Current shortcuts
 
@@ -20,8 +20,8 @@ anything, load Helm eagerly, start builds or enable the proposed history feature
 
 The old `C-c B` build prefix is removed when it still points at this config's
 build map. The old global `C-c h` Helm binding is removed, leaving lowercase
-`C-c h` available for the planned local-file-history prefix. History commands
-remain design only. Helm Find Files keeps its local `C-c h` path-history key.
+`C-c h` available for the local-file-history prefix. History commands are enabled by the separate `local-file-history-config.el`; see
+[recording and recovery](local-file-history-usage.md). Helm Find Files keeps its local `C-c h` path-history key.
 
 Prefer lowercase letters for future personal shortcuts. Other candidates not
 assigned in the audited personal config include `C-c d`, `C-c j`, `C-c k` and

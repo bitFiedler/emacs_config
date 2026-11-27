@@ -1880,3 +1880,4 @@ Search starts in `default-directory'."
 
 ;; Prefix discovery and readable command labels (built into Emacs 30+).
 (load-file "~/emacstools/my-key-discovery.el")
+(load-file "~/emacstools/local-file-history-config.el")

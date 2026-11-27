@@ -38,7 +38,7 @@ through `describe-key' (C-h k) and M-x."
   "Enable readable prefix help and migrate the requested personal keys.
 Safe to rerun in an active session; does not load Helm or start builds."
   (interactive)
-  ;; Keep lowercase h available for the planned file-history prefix.
+  ;; Keep lowercase h available for the file-history prefix.
   (when (eq (lookup-key global-map (kbd "C-c h")) 'helm-command-prefix)
     (global-unset-key (kbd "C-c h")))
   (global-set-key (kbd "C-c H") '("Helm" . helm-command-prefix))

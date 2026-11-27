@@ -90,7 +90,7 @@ These instructions apply to this repository. They record the owner's preferences
 
 ## Editing, search, preview and integrations
 
-- Prefer lowercase letters for new personal shortcuts; avoid requiring Shift for capitals. The owner explicitly moved Helm to `C-c H` as an exception, freeing `C-c h` for the proposed history feature. Builds use `C-c b` (`b` choose, `p` preview, `c` container); repeat with `g` in the build buffer. Buffer Ediff uses `C-c c`. Preserve Vundo `C-c u` and breadcrumb `C-c .`.
+- Prefer lowercase letters for new personal shortcuts; avoid requiring Shift for capitals. The owner explicitly moved Helm to `C-c H` as an exception, freeing `C-c h` for local-file-history. Builds use `C-c b` (`b` choose, `p` preview, `c` container); repeat with `g` in the build buffer. Buffer Ediff uses `C-c c`. Preserve Vundo `C-c u` and breadcrumb `C-c .`.
 - Enable Which-Key prefix discovery with readable labels and width-aware descriptions; keep popup text legible in split windows and preserve the real command names for `M-x`/`C-h k`.
 
 - Enable Flycheck in programming modes except `*scratch*`. Use Nerd Font diagnostic markers on the left and clear, bright underlines with a subtle background tint; retain syntax foreground colors and existing Eglot/Flymake behavior.
@@ -119,3 +119,12 @@ These instructions apply to this repository. They record the owner's preferences
 - Keep terminal/WSL startup fast. Avoid repeated slow executable probes through mounted Windows directories during startup. Package upgrade checks should be weekly rather than noisy on every launch, with the next eligible launch handling elapsed time.
 - Markdown preview uses **Livedown**, defaults to dark, updates automatically after edits/saves, and embeds Nerd Font symbols in HTML exports. Prefer Xwidget WebKit when supported, with browser fallback.
 - Keep the dark/light chooser at the top left, visible at the document top and hidden after scrolling. Preserve Xwidget page-navigation shortcuts. GitHub README rendering cannot load the custom embedded preview font; keep documentation clear about the separate viewers.
+
+## Local file history
+
+- Keep all personal history policy, activation and C-c h bindings in `local-file-history-config.el`; `.emacs` has only its load entry. Use the dedicated Elisp + Python worker implementation, not vendored real-backup.
+- Protect continuous editing and repeated C-k with five-second draft checkpoints and pre-deletion captures, in addition to idle/save baselines. Keep old backups, autosave and persistent undo enabled during rollout.
+- Preserve raw saved bytes and lossless LFH1 drafts, including raw-byte characters/CRLF; reject ambiguous/unsupported region mappings rather than guessing. Require a durable safety checkpoint before any recovery mutation; preserve one-step undo and unsaved results.
+- Use Helm's source-local keymap for SPC mark/a apply and quoted input, not an unsupported helm keyword or global bindings. Retain Ediff default/configurability, Nerd Icons and which-key labels.
+- Never publish metadata before verified/fsynced objects. Keep SQLite DELETE/EXTRA and cross-process filesystem locking. Retain failed ready captures, reject corrupt stores without reinitializing, and describe pending versus acknowledged state honestly. Do not claim physical-power-loss certification from process-kill tests.
+- Management exports/validates independent backups and currently merges restores; do not silently replace live history. Cleanup requires a fresh preview/confirmation and protects labels plus two newest valid revisions. Keep initial runtime limitations and future design requirements distinct in docs/local-file-history-usage.md.

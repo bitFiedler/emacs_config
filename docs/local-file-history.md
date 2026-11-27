@@ -1,11 +1,25 @@
-# local-file-history: research and proposed design
+# local-file-history: research, design and implementation status
 
-**Status: proposal, not implemented. Reviewed 26 November 2026.**
+**Status: initial implementation enabled in the configuration, 27 November 2026.**
 
-This document records findings and a proposed design before implementation.
-Commands, options, defaults and storage layouts below are proposals, not
-currently installed functionality. No history recorder has been enabled and
-the existing backups, auto-saves and undo configuration remain unchanged.
+Use the [runtime usage/recovery guide](local-file-history-usage.md) for the
+commands and policies currently supported. The remainder records the original
+research and broader design requirements; descriptions of proposed capabilities
+are a roadmap, not a claim that all stages are complete.
+
+Implemented: separate personal config, Python/SQLite/zstd worker, disk baselines
+and save pre/post images, unsaved LFH1 drafts, periodic and pre-deletion captures,
+Helm/built-in history selection, region mark/apply with strict safety checkpoints,
+Ediff, labels, protected cleanup previews, backup verification and merge restore.
+The former 30-second-idle-only default is supplemented by a **five-second
+continuous-edit checkpoint** and pre-deletion captures after the reported C-k
+crash. Ordinary backups, autosave and persistent undo remain enabled.
+
+Differences from the full proposal are explicit in the runtime guide: bounded
+rather than progressively paged scans, text-encoding/ambiguity restrictions on
+selective recovery, backup merge rather than exact generation switching,
+path-based identity rather than full rename/reuse tracking, and retained failed
+staging/view evidence. Physical power-cut/Waypipe failure testing is not claimed.
 
 ## Findings in the current configuration
 
@@ -98,8 +112,7 @@ the separate tracked config is the authoritative source for shared personal
 values. Saving a Customize override into device-local `custom.el` must not
 silently create a competing shared default.
 
-These filenames and integration steps are design requirements only; no Lisp
-files or load entry have been created yet.
+These files and the init load entry now exist; see the runtime guide for activation.
 
 ## Nerd Icons presentation
 
@@ -972,8 +985,7 @@ instantaneous or automatically resolve ambiguous region mappings.
 Thus the target is **background execution for expensive work, with small,
 measured synchronous boundaries**, rather than a promise of zero blocking.
 The language split does not change the capture/region-recovery flowcharts;
-it assigns their steps to Emacs or the worker. No worker, protocol or extra
-dependency has been installed by documenting this recommendation.
+it assigns their steps to Emacs or the worker. The dedicated worker/protocol is now implemented; the earlier architectural discussion remains the design rationale.
 
 ## Performance, failures and external changes
 
@@ -1138,7 +1150,4 @@ mark inferred timestamps and preserve the original backup set.
 - Startup, typing and save latency on Linux and WSL; bounded behavior for large
   logs and no accidental capture of utility/history buffers.
 
-Research checks completed so far: current configuration inspected, local zstd,
-SQLite and Ediff availability checked, and a zstd binary round trip verified
-for control bytes, incomplete UTF-8 and Unicode. No implementation, full startup
-test or performance benchmark has been performed for this feature.
+The initial implementation and targeted interruption/recovery tests are described in the runtime guide. The complete acceptance checklist above remains a roadmap: a full startup/performance benchmark, real power-cut and live Waypipe disconnect tests have not been performed.
