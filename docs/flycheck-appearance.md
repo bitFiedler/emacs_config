@@ -29,7 +29,10 @@ Left-hand diagnostic markers use Nerd Font Codicons:
 Graphical Emacs defaults to actual Nerd Font glyphs at **80%** of the text
 height, displayed in the left margin. This preserves the font's smooth
 outlines instead of squeezing them into an 8-pixel bitmap. A stable
-two-column margin holds the icon and spacing; it does not grow or shrink as
+two-column base margin holds the icon and spacing; graphical windows reserve
+an additional column for a configurable **4-pixel left safety gap**
+(`my/flycheck-icon-left-padding`). This moves the glyph away from the split
+boundary so its left edge is not clipped. The margin it does not grow or shrink as
 diagnostics appear and clear. The module preserves larger existing margins,
 right margins and fringe widths. Window configuration, buffer and size changes
 recheck each pane independently, so a side-by-side split cannot leave the right
@@ -59,6 +62,7 @@ underline rendering depend on the terminal's capabilities.
 | Option | Default | Purpose |
 | --- | --- | --- |
 | `my/flycheck-graphical-marker-style` | `font` | Small font glyphs in the margin; `bitmap` selects the graphical fringe. |
+| `my/flycheck-icon-left-padding` | `4` | Graphical pixels before the icon; margin expands to fit. |
 | `my/flycheck-icon-height` | `0.8` | Graphical icon height relative to buffer text; try `0.7` or `0.9`. |
 | `my/flycheck-underline-style` | `line` | Straight underline; set to `wave` to restore waves. |
 | `my/flycheck-background-tint` | `0.14` | Tint strength, clamped to 0–1; zero removes the tint. |

@@ -12,6 +12,18 @@
 (defcustom my/flycheck-icon-height 0.8
   "Font icon height relative to buffer text; terminals control their own size."
   :type 'float :group 'my/flycheck-appearance)
+(defcustom my/flycheck-icon-left-padding 4
+  "Graphical pixels reserved before diagnostic glyphs to avoid edge clipping.
+Run `my/flycheck-appearance-apply' after changing this option."
+  :type 'natnum :group 'my/flycheck-appearance)
+
+(defun my/flycheck--minimum-margin (&optional frame)
+  "Columns needed for an icon, spacing and graphical safety padding on FRAME."
+  (+ 2 (if (display-graphic-p frame)
+           (ceiling (/ (float my/flycheck-icon-left-padding)
+                       (max 1 (frame-char-width frame))))
+         0)))
+
 (defcustom my/flycheck-underline-style 'line
   "Diagnostic underline style.  Reload/apply after changing this option."
   :type '(choice (const line) (const wave)) :group 'my/flycheck-appearance)
@@ -50,7 +62,7 @@ Preserve existing larger margins and the right margin and fringes."
 	(progn
           (unless my/flycheck--saved-margin
             (setq my/flycheck--saved-margin (list left-margin-width)))
-          (setq-local left-margin-width (max 2 (or left-margin-width 0)))
+          (setq-local left-margin-width (max (my/flycheck--minimum-margin) (or left-margin-width 0)))
           (setq my/flycheck--installed-margin left-margin-width))
       (when my/flycheck--saved-margin
 	(when (equal left-margin-width my/flycheck--installed-margin)
@@ -69,7 +81,8 @@ and right margins, and avoid setting unchanged geometry from a window hook."
         (when (and (bound-and-true-p flycheck-mode)
                    (eq flycheck-indication-mode 'left-margin))
           (let* ((margins (window-margins window))
-                 (width (max 2 (or left-margin-width 0) (or (car margins) 0))))
+                 (width (max (my/flycheck--minimum-margin frame)
+                             (or left-margin-width 0) (or (car margins) 0))))
             (unless (equal (car margins) width)
               (set-window-margins window width (cdr margins)))))))))
 
@@ -103,7 +116,10 @@ and right margins, and avoid setting unchanged geometry from a window hook."
   (let* ((face (intern (format "flycheck-fringe-%s" level)))
          (name (format "nf-cod-%s" level))
          (fallback (pcase level ('error "!") ('warning "!") (_ "i"))))
-    (concat (if (require 'nerd-icons nil t)
+    (concat (when (and (display-graphic-p) (> my/flycheck-icon-left-padding 0))
+              (propertize " " 'display
+                          `(space :width (,my/flycheck-icon-left-padding))))
+            (if (require 'nerd-icons nil t)
                 (let ((nerd-icons-scale-factor 1.0))
                   (nerd-icons-codicon name :face face :height my/flycheck-icon-height))
               (propertize fallback 'face face))

@@ -78,9 +78,10 @@
       (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t)))
         (my/flycheck--margins)
         (should (eq flycheck-indication-mode 'left-margin))
-        (should (= left-margin-width 2))
+        (should (= left-margin-width (my/flycheck--minimum-margin)))
         (let* ((icon (my/flycheck--icon 'error))
-               (face (get-text-property 0 'face icon)))
+               (face (get-text-property 1 'face icon)))
+          (should (equal (get-text-property 0 'display icon) '(space :width (4))))
           (should (= (plist-get face :height) 0.8)))))))
 
 (ert-deftest my/flycheck-fringe-bitmaps-per-severity ()
