@@ -48,6 +48,12 @@ and persistent bookmarks in graphical and terminal frames. Run
   "Graphical pixels before the bookmark glyph, keeping adjacent marks compact."
   :type 'natnum :group 'bm)
 
+(defcustom my/bookmark-graphical-column-width 3
+  "Minimum graphical gutter width in character columns for both symbols.
+Unlike icon padding, this changes the space reserved beside the text.
+Run `my/bookmarks-refresh-terminal-markers' after changing it."
+  :type 'natnum :group 'bm)
+
 (defcustom my/bookmark-terminal-markers t
   "Show Nerd Font ribbons and reserve a stable gutter in editing windows.
 Applies to graphical and terminal windows; name retained for compatibility."
@@ -202,7 +208,7 @@ Restore independent terminal indicators through window-specific copies."
              window
              (and my/bookmark-terminal-markers
                   (or bookmarks (my/bookmarks--editing-window-p window)))
-             (max (if (display-graphic-p frame) 5 1)
+             (max (if (display-graphic-p frame) my/bookmark-graphical-column-width 1)
                   my/bookmark-terminal-column-width
                   (string-width my/bookmark-terminal-symbol)))
             (dolist (bookmark bookmarks)

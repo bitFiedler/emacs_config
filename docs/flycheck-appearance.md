@@ -87,7 +87,7 @@ without starting a checker/server. `flymake-indicator-type` is `margins` and
 automatic margin resizing is disabled; the window gutter hook reserves space.
 
 Bookmarks now use actual Nerd Font ribbons in graphical and terminal margins.
-Graphical editing windows reserve five columns, use 80% bookmark glyphs and a
+Graphical editing windows reserve three columns, use 80% bookmark glyphs and a
 one-pixel leading gap (`my/bookmark-graphical-icon-padding`). Diagnostic trailing
 spacing is also one pixel (`my/diagnostic-icon-spacing`), replacing a full
 character space. Flycheck retains its four-pixel left safety padding. Terminal ribbons retain the existing one-cell layout.
@@ -132,3 +132,17 @@ This corrects the earlier spacing-only change, which did not control the gap
 between independently rendered margin indicators. Batch tests check the exact
 composed string, one-pixel separator and restoration; actual graphical font
 spacing still requires visual review.
+
+The graphical gutter now reserves **three columns**, configurable through
+`my/bookmark-graphical-column-width` (previously hard-coded to five). This changes
+the overall space occupied by the marks; `my/bookmark-diagnostic-gap` changes
+only the separator inside the composed pair. Existing larger margins belonging
+to other features are preserved. Owned five-column margins shrink on refresh.
+
+For an already-running session, explicitly set the new value and reload:
+
+```elisp
+(progn
+  (setq my/bookmark-graphical-column-width 3)
+  (load-file "~/emacstools/bookmarks_config.el"))
+```

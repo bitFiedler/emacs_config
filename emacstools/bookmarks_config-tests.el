@@ -78,7 +78,7 @@
           (should (equal (car display) '(margin left-margin)))
           (should (string-match-p "" icon))
           (should (equal (get-text-property 0 'display icon) '(space :width (1)))))
-        (should (equal (window-margins) '(5 . 1)))))))
+        (should (equal (window-margins) '(3 . 1)))))))
 
 (ert-deftest my/bookmarks-terminal-markers-follow-window-buffer-switches ()
   (my/bookmarks-test-window
@@ -178,5 +178,16 @@
             (should (= (hash-table-count my/bookmarks--combined-originals) 0))
             (should (equal source (buffer-string))))
         (delete-overlay overlay)))))
+
+(ert-deftest my/bookmarks-graphical-gutter-shrinks-owned-space ()
+  (my/bookmarks-test-window
+    (set-window-margins nil 0 1)
+    (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t)))
+      (let ((my/bookmark-graphical-column-width 5))
+        (my/bookmarks-refresh-terminal-markers)
+        (should (equal (window-margins) '(5 . 1))))
+      (let ((my/bookmark-graphical-column-width 3))
+        (my/bookmarks-refresh-terminal-markers)
+        (should (equal (window-margins) '(3 . 1)))))))
 
 (ert-run-tests-batch-and-exit)
