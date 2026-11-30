@@ -59,6 +59,20 @@ Preserve existing larger margins and the right margin and fringes."
   (dolist (window (get-buffer-window-list nil nil t))
     (set-window-margins window left-margin-width (cdr (window-margins window)))))
 
+(defun my/flycheck--sync-window-margins (&rest _)
+  "Keep each displayed Flycheck gutter wide enough after splits/buffer changes.
+Window margins are independent of the buffer default.  Preserve larger gutters
+and right margins, and avoid setting unchanged geometry from a window hook."
+  (dolist (frame (frame-list))
+    (dolist (window (window-list frame 'no-minibuffer))
+      (with-current-buffer (window-buffer window)
+        (when (and (bound-and-true-p flycheck-mode)
+                   (eq flycheck-indication-mode 'left-margin))
+          (let* ((margins (window-margins window))
+                 (width (max 2 (or left-margin-width 0) (or (car margins) 0))))
+            (unless (equal (car margins) width)
+              (set-window-margins window width (cdr margins)))))))))
+
 (defconst my/flycheck--bitmaps
   ;; Rasterized from bundled fonts/SymbolsNerdFontMono/NFM.ttf Codicons:
   ;; error U+EA87, warning U+EA6C, info U+EA74.  8x16 and 16x16 pixels.
@@ -135,6 +149,10 @@ Preserve existing larger margins and the right margin and fringes."
 (add-hook 'enable-theme-functions #'my/flycheck-appearance-apply)
 (add-hook 'after-make-frame-functions #'my/flycheck-appearance-apply)
 (add-hook 'prog-mode-hook #'my/flycheck-enable-in-programming-buffer)
+(add-hook 'window-configuration-change-hook #'my/flycheck--sync-window-margins)
+(add-hook 'window-buffer-change-functions #'my/flycheck--sync-window-margins)
+(add-hook 'window-size-change-functions #'my/flycheck--sync-window-margins)
+(my/flycheck--sync-window-margins)
 
 ;; A targeted reload also activates checks in existing programming buffers.
 (dolist (buffer (buffer-list))

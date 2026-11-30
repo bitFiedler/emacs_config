@@ -31,7 +31,10 @@ height, displayed in the left margin. This preserves the font's smooth
 outlines instead of squeezing them into an 8-pixel bitmap. A stable
 two-column margin holds the icon and spacing; it does not grow or shrink as
 diagnostics appear and clear. The module preserves larger existing margins,
-right margins and fringe widths.
+right margins and fringe widths. Window configuration, buffer and size changes
+recheck each pane independently, so a side-by-side split cannot leave the right
+pane with a narrower gutter than its buffer default. Already-correct geometry
+is left unchanged.
 
 Set `my/flycheck-graphical-marker-style` to `bitmap` to use the earlier
 Nerd Font-derived 8×16 fringe bitmaps instead. Existing fringes at least
@@ -81,9 +84,10 @@ uses the same approach as the graphical bookmark marker.
 
 ## Verification
 
-Ten isolated ERT checks cover programming-only activation, scratch exclusion, preserved larger
+Eleven isolated ERT checks cover programming-only activation, scratch exclusion, preserved larger
 margins, restored small margins, graphical fringe selection without margin
 growth, removal of the old graphical margin, severity-specific narrow/wide
 bitmaps, 80% graphical font glyphs, Nerd Font icon/underline configuration and actual ShellCheck diagnostics
-for an unquoted expansion. No graphical
+for an unquoted expansion, plus independent left/right split-window gutters,
+preserved right margins and idempotent geometry updates. No graphical
 rendering assessment is implied by these checks.

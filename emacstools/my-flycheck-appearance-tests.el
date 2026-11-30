@@ -110,4 +110,35 @@
                   'left-margin)))
     (flycheck-mode -1)))
 
+(ert-deftest my/flycheck-split-window-gutters-stay-wide ()
+  (save-window-excursion
+    (delete-other-windows)
+    (let ((left (generate-new-buffer " flycheck-left-test"))
+          (right (generate-new-buffer " flycheck-right-test")))
+      (unwind-protect
+          (let* ((first (selected-window))
+                 (second (split-window-right)))
+            (set-window-buffer first left)
+            (set-window-buffer second right)
+            (dolist (buffer (list left right))
+              (with-current-buffer buffer
+                (setq-local flycheck-mode t flycheck-indication-mode 'left-margin
+                            left-margin-width 2)))
+            ;; Reproduce a window-local gutter narrower than its buffer default.
+            (set-window-margins first 5 1)
+            (set-window-margins second 1 3)
+            (my/flycheck--sync-window-margins)
+            (should (equal (window-margins first) '(5 . 1)))
+            (should (equal (window-margins second) '(2 . 3)))
+            ;; Geometry hooks must not continually change already-correct windows.
+            (cl-letf (((symbol-function 'set-window-margins)
+                       (lambda (&rest _) (ert-fail "Unnecessary margin update"))))
+              (my/flycheck--sync-window-margins))
+            (with-current-buffer right (setq-local flycheck-mode nil))
+            (set-window-margins second 1 3)
+            (my/flycheck--sync-window-margins)
+            (should (equal (window-margins second) '(1 . 3))))
+        (kill-buffer left)
+        (kill-buffer right)))))
+
 (ert-run-tests-batch-and-exit)
