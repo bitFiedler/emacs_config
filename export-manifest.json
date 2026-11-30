@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "bfd011bd89cfc33f9b16e409d17a945d56f015e1ea8d4ce90fb5b8d75365fa66",
-    "export_sha256": "bfd011bd89cfc33f9b16e409d17a945d56f015e1ea8d4ce90fb5b8d75365fa66"
+    "source_sha256": "b300affa1ac7ebc77afb3f9f4e342126f66f0084a2bb1513c6da88f841f57929",
+    "export_sha256": "b300affa1ac7ebc77afb3f9f4e342126f66f0084a2bb1513c6da88f841f57929"
   },
   {
     "source": "emacstools/my-notes.el",
