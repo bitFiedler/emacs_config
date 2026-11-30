@@ -80,18 +80,35 @@ available checkers. It does not edit or save their text or restart Eglot.
 Use `M-x flycheck-mode` to toggle checking in an individual buffer. Diagnostics
 can be listed with `M-x flycheck-list-errors`; `C-c ! n` / `C-c ! p` navigate
 Flycheck diagnostics. Eglot and Flymake continue their existing operation;
-this module only changes Flycheck's markers and highlighting.
+Flycheck highlighting is unchanged. Flymake (including Eglot) now uses Nerd Font
+margin indicators too: error, warning and note use the same Codicons, retaining
+Flymake's severity colours. Existing Flymake overlays switch on module reload
+without starting a checker/server. `flymake-indicator-type` is `margins` and
+automatic margin resizing is disabled; the window gutter hook reserves space.
 
-Bookmarks retain their graphical bitmap and one-column terminal ribbon.
-Flycheck defaults to smaller graphical font icons; its optional bitmap mode
-uses the same approach as the graphical bookmark marker.
+Bookmarks now use actual Nerd Font ribbons in graphical and terminal margins.
+Graphical editing windows reserve five columns, use 80% bookmark glyphs and a
+four-pixel left safety gap. Terminal ribbons retain the existing one-cell layout.
+Reload both modules to remove existing bookmark fringe markers:
+
+```elisp
+(progn
+  (load-file "~/emacstools/my-flycheck-appearance.el")
+  (load-file "~/emacstools/bookmarks_config.el"))
+```
+
+This font policy covers configured bookmark, Flycheck and Flymake/Eglot markers.
+Emacs native truncation, continuation and buffer-boundary indicators still use
+bitmaps. Arbitrary third-party fringe producers are not intercepted. The earlier
+Flycheck bitmap option remains an explicit legacy alternative, not the default.
 
 ## Verification
 
-Eleven isolated ERT checks cover programming-only activation, scratch exclusion, preserved larger
+Twelve isolated ERT checks cover programming-only activation, scratch exclusion, preserved larger
 margins, restored small margins, graphical fringe selection without margin
 growth, removal of the old graphical margin, severity-specific narrow/wide
 bitmaps, 80% graphical font glyphs, Nerd Font icon/underline configuration and actual ShellCheck diagnostics
 for an unquoted expansion, plus independent left/right split-window gutters,
-preserved right margins and idempotent geometry updates. No graphical
+preserved right margins, idempotent geometry updates and real Flymake diagnostic
+font-margin configuration. No graphical
 rendering assessment is implied by these checks.

@@ -78,8 +78,10 @@ and right margins, and avoid setting unchanged geometry from a window hook."
   (dolist (frame (frame-list))
     (dolist (window (window-list frame 'no-minibuffer))
       (with-current-buffer (window-buffer window)
-        (when (and (bound-and-true-p flycheck-mode)
-                   (eq flycheck-indication-mode 'left-margin))
+        (when (or (and (bound-and-true-p flycheck-mode)
+                       (eq flycheck-indication-mode 'left-margin))
+                  (and (bound-and-true-p flymake-mode)
+                       (eq (bound-and-true-p flymake-indicator-type) 'margins)))
           (let* ((margins (window-margins window))
                  (width (max (my/flycheck--minimum-margin frame)
                              (or left-margin-width 0) (or (car margins) 0))))
@@ -158,6 +160,54 @@ and right margins, and avoid setting unchanged geometry from a window hook."
           (dolist (overlay (overlays-in (point-min) (point-max)))
             (when-let* ((err (overlay-get overlay 'flycheck-error)))
               (flycheck--setup-highlighting err overlay))))))))
+
+(defun my/diagnostic-font-markers-flymake (&rest _)
+  "Use Nerd Font margin symbols for Flymake, including Eglot diagnostics."
+  (when (boundp 'flymake-indicator-type)
+    (setq-default flymake-indicator-type 'margins
+          flymake-margin-indicator-position 'left-margin
+          flymake-autoresize-margins nil
+          flymake-margin-indicators-string
+          (mapcar
+           (lambda (entry)
+             (let* ((kind (car entry)) (name (cadr entry)) (face (caddr entry))
+                    (icon (if (require 'nerd-icons nil t)
+                              (let ((nerd-icons-scale-factor 1.0))
+                                (nerd-icons-codicon name :face face
+                                                   :height my/flycheck-icon-height))
+                            (propertize "!" 'face face))))
+               (let ((font-face (intern (format "my/diagnostic-font-%s" kind))))
+                 (unless (facep font-face) (make-face font-face))
+                 (set-face-attribute font-face nil :inherit face
+                                     :family (or (plist-get (get-text-property 0 'face icon) :family)
+                                                 "Symbols Nerd Font Mono")
+                                     :height my/flycheck-icon-height)
+                 (list kind (concat icon " ") font-face))))
+           '((error "nf-cod-error" flymake-error-fringe)
+             (warning "nf-cod-warning" flymake-warning-fringe)
+             (note "nf-cod-info" flymake-note-fringe))))
+    (dolist (entry flymake-margin-indicators-string)
+      (put (intern (format "flymake-%s" (car entry)))
+           'flymake-margin-string (cdr entry)))
+    (dolist (buffer (buffer-list))
+      (with-current-buffer buffer
+        (when (bound-and-true-p flymake-mode)
+          (setq-local flymake-indicator-type 'margins
+                      flymake-margin-indicator-position 'left-margin
+                      flymake-autoresize-margins nil
+                      left-margin-width (max (my/flycheck--minimum-margin)
+                                             (or left-margin-width 0)))
+          (dolist (overlay (overlays-in (point-min) (point-max)))
+            (when-let* ((diagnostic (overlay-get overlay 'flymake-diagnostic)))
+              (overlay-put overlay 'before-string
+                           (propertize "!" 'display
+                                       (flymake--bs-display
+                                        (flymake-diagnostic-type diagnostic) 'margins))))))))
+    (my/flycheck--sync-window-margins)))
+
+(with-eval-after-load 'flymake
+  (add-hook 'flymake-mode-hook #'my/diagnostic-font-markers-flymake)
+  (my/diagnostic-font-markers-flymake))
 
 (with-eval-after-load 'flycheck
   (add-hook 'flycheck-mode-hook #'my/flycheck--margins)

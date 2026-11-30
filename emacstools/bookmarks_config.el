@@ -8,7 +8,7 @@
   (global-set-key (kbd "<C-S-f2>") 'bm-remove-all-current-buffer)
   ;; Allow cross-buffer 'next'
   (setq bm-cycle-all-buffers t)
-  (setq bm-highlight-style 'bm-highlight-line-and-fringe) ;; the first one
+  (setq bm-highlight-style 'bm-highlight-only-line) ;; the first one
   )
 
 ;; Key Binding	Action
@@ -40,8 +40,13 @@ and persistent bookmarks in graphical and terminal frames. Run
 `my/bookmarks-refresh-appearance' after changing this option."
   :type 'boolean :group 'bm)
 
+(defcustom my/bookmark-graphical-icon-height 0.8
+  "Graphical Nerd Font bookmark size, relative to the buffer font."
+  :type 'float :group 'bm)
+
 (defcustom my/bookmark-terminal-markers t
-  "Show terminal ribbons and reserve a stable column in editing windows."
+  "Show Nerd Font ribbons and reserve a stable gutter in editing windows.
+Applies to graphical and terminal windows; name retained for compatibility."
   :type 'boolean :group 'bm)
 (defcustom my/bookmark-terminal-column-width 1
   "Minimum fixed terminal bookmark column width, in character cells.
@@ -117,7 +122,7 @@ Use a simple character such as B if the terminal lacks that font."
                (derived-mode-p 'prog-mode 'text-mode 'conf-mode 'fundamental-mode))))))
 
 (defun my/bookmarks-refresh-terminal-markers (&rest _)
-  "Refresh window-specific terminal ribbons while preserving existing margins."
+  "Refresh window-specific Nerd Font ribbons while preserving existing margins."
   (unless my/bookmarks--refreshing
     (let ((my/bookmarks--refreshing t))
       (mapc #'delete-overlay my/bookmarks--terminal-overlays)
@@ -125,23 +130,29 @@ Use a simple character such as B if the terminal lacks that font."
       (dolist (frame (frame-list))
         (dolist (window (window-list frame 'no-minibuffer))
           (let ((bookmarks
-                 (when (and my/bookmark-terminal-markers
-                            (not (display-graphic-p frame)))
+                 (when my/bookmark-terminal-markers
                    (with-current-buffer (window-buffer window)
                      (save-restriction
                        (widen)
                        (let ((lists (bm-lists))) (append (car lists) (cdr lists))))))))
             (my/bookmarks--terminal-margin
              window
-             (and my/bookmark-terminal-markers (not (display-graphic-p frame))
+             (and my/bookmark-terminal-markers
                   (or bookmarks (my/bookmarks--editing-window-p window)))
-             (max 1 my/bookmark-terminal-column-width
+             (max (if (display-graphic-p frame) 5 1)
+                  my/bookmark-terminal-column-width
                   (string-width my/bookmark-terminal-symbol)))
             (dolist (bookmark bookmarks)
               (let* ((marker (make-overlay (overlay-start bookmark) (overlay-end bookmark)
                                             (overlay-buffer bookmark)))
-                     (icon (propertize my/bookmark-terminal-symbol
-                                       'face 'my/bookmark-terminal-marker)))
+                     (icon (if (and (display-graphic-p frame) (require 'nerd-icons nil t))
+                               (let ((nerd-icons-scale-factor 1.0))
+                                 (concat (propertize " " 'display '(space :width (4)))
+                                         (nerd-icons-faicon "nf-fa-bookmark"
+                                                           :face 'my/bookmark-terminal-marker
+                                                           :height my/bookmark-graphical-icon-height)))
+                             (propertize my/bookmark-terminal-symbol
+                                         'face 'my/bookmark-terminal-marker))))
                 (overlay-put marker 'window window)
                 (overlay-put marker 'my/bookmark-terminal t)
                 (overlay-put marker 'before-string
@@ -184,18 +195,14 @@ Use a simple character such as B if the terminal lacks that font."
                             :background 'unspecified :box nil :inverse-video nil))))
   (set-face-attribute 'my/bookmark-terminal-marker nil :weight 'normal)
   (set-face-attribute 'my/bookmark-terminal-marker t :weight 'normal)
-  ;; Fringe markers cannot display font glyphs.  This 8x16 bitmap is
-  ;; rasterized from Nerd Font nf-fa-bookmark (U+F02E), NFM.ttf.
-  ;; It fits the existing fringe without adding a margin or moving text.
-  (when (fboundp 'define-fringe-bitmap)
-    (dolist (marker '(bm-marker-left bm-marker-right))
-      (define-fringe-bitmap marker
-        [#x00 #x00 #xFF #xFF #xFF #xFF #xFF #xFF
-         #xFF #xFF #xFF #xE7 #x81 #x00 #x00 #x00]
-        16 8 'center)))
+  ;; BM retains line highlighting; our per-window font overlays own the markers.
+  (setq bm-highlight-style 'bm-highlight-only-line)
   (dolist (buffer (buffer-list))
     (with-current-buffer buffer
       (when (> (bm-count) 0)
+        (let ((lists (bm-lists)))
+          (dolist (bookmark (append (car lists) (cdr lists)))
+            (overlay-put bookmark 'before-string nil)))
         (bm-redraw-bookmarks))))
   (my/bookmarks-refresh-terminal-markers)
   (force-mode-line-update t))

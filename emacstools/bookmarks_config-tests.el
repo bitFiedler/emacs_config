@@ -65,15 +65,20 @@
         (should-not my/bookmarks--terminal-overlays)
         (should (equal (window-margins window) '(3 . 1)))))))
 
-(ert-deftest my/bookmarks-gui-keeps-fringe-marker-without-adding-margins ()
+(ert-deftest my/bookmarks-gui-uses-font-marker-without-fringe ()
   (my/bookmarks-test-window
     (set-window-margins nil 3 1)
     (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t)))
-      (let* ((bookmark (bm-bookmark-add))
-             (display (get-text-property 0 'display (overlay-get bookmark 'before-string))))
-        (should (eq (car display) 'left-fringe))
-        (should-not my/bookmarks--terminal-overlays)
-        (should (equal (window-margins) '(3 . 1)))))))
+      (let ((bookmark (bm-bookmark-add)))
+        (should-not (overlay-get bookmark 'before-string))
+        (should (= (length my/bookmarks--terminal-overlays) 1))
+        (let* ((marker (car my/bookmarks--terminal-overlays))
+               (display (get-text-property 0 'display (overlay-get marker 'before-string)))
+               (icon (cadr display)))
+          (should (equal (car display) '(margin left-margin)))
+          (should (string-match-p "" icon))
+          (should (equal (get-text-property 0 'display icon) '(space :width (4)))))
+        (should (equal (window-margins) '(5 . 1)))))))
 
 (ert-deftest my/bookmarks-terminal-markers-follow-window-buffer-switches ()
   (my/bookmarks-test-window

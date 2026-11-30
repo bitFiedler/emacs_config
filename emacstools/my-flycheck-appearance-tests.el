@@ -142,4 +142,25 @@
         (kill-buffer left)
         (kill-buffer right)))))
 
+(ert-deftest my/flymake-font-diagnostics-replace-fringe-on-reload ()
+  (require 'flymake)
+  (with-temp-buffer
+    (insert "example\n")
+    (setq-local flymake-diagnostic-functions
+                (list (lambda (report &rest _)
+                        (funcall report
+                                 (list (flymake-make-diagnostic
+                                        (current-buffer) 1 4 :error "example error"))))))
+    (flymake-mode 1)
+    (flymake-start)
+    (my/diagnostic-font-markers-flymake)
+    (should (eq flymake-indicator-type 'margins))
+    (should-not flymake-autoresize-margins)
+    (let* ((diagnostic (car (flymake-diagnostics)))
+           (display (flymake--bs-display (flymake-diagnostic-type diagnostic) 'margins)))
+      (should (equal (car display) '(margin left-margin)))
+      (should (> (aref (cadr display) 0) #xe000))
+      (should (facep 'my/diagnostic-font-error)))
+    (flymake-mode -1)))
+
 (ert-run-tests-batch-and-exit)
