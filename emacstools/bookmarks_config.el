@@ -48,7 +48,7 @@ and persistent bookmarks in graphical and terminal frames. Run
   "Graphical pixels before the bookmark glyph, keeping adjacent marks compact."
   :type 'natnum :group 'bm)
 
-(defcustom my/bookmark-graphical-column-width 3
+(defcustom my/bookmark-graphical-column-width 5
   "Minimum graphical gutter width in character columns for both symbols.
 Unlike icon padding, this changes the space reserved beside the text.
 Run `my/bookmarks-refresh-terminal-markers' after changing it."
@@ -136,6 +136,21 @@ Use a simple character such as B if the terminal lacks that font."
 (defcustom my/bookmark-diagnostic-gap 1
   "Exact graphical pixel gap between a bookmark and its diagnostic icon."
   :type 'natnum :group 'bm)
+
+(defun my/bookmarks--margin-display-string (icons)
+  "Build direct margin specifications for ICONS and its pixel spacers.
+Display strings do not interpret nested display properties.  Therefore each
+spacer must be a top-level margin display, not a property inside its string."
+  (mapconcat
+   (lambda (index)
+     (let* ((text (substring icons index (1+ index)))
+            (display (get-text-property 0 'display text))
+            (spec (if (and (eq (aref text 0) ?\s)
+                           (eq (car-safe display) 'space))
+                      display
+                    text)))
+       (propertize " " 'display `((margin left-margin) ,spec))))
+   (number-sequence 0 (1- (length icons))) ""))
 
 (defun my/bookmarks--combined-icon (bookmark-icon bookmark window)
   "Return one tightly composed graphical string for BOOKMARK in WINDOW.
@@ -229,7 +244,9 @@ Restore independent terminal indicators through window-specific copies."
                 (overlay-put marker 'window window)
                 (overlay-put marker 'my/bookmark-terminal t)
                 (overlay-put marker 'before-string
-                             (propertize " " 'display `((margin left-margin) ,icon)))
+                             (if (display-graphic-p frame)
+                                 (my/bookmarks--margin-display-string icon)
+                               (propertize " " 'display `((margin left-margin) ,icon))))
                 (push marker my/bookmarks--terminal-overlays)))))))))
 
 (defun my/bookmarks--after-edit (_overlay after &rest _)

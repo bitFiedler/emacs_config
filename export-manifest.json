@@ -38,8 +38,8 @@
   {
     "source": "emacstools/bookmarks_config.el",
     "destination": "emacstools/bookmarks_config.el",
-    "source_sha256": "4c13cf5ea0062e7428addddc63cb9e38bf345730a72be5d55a9c40fe23f37059",
-    "export_sha256": "4c13cf5ea0062e7428addddc63cb9e38bf345730a72be5d55a9c40fe23f37059"
+    "source_sha256": "5cabe494b4a2bf3e02950717cd725b4c26b0abe54962966455325280fa101779",
+    "export_sha256": "5cabe494b4a2bf3e02950717cd725b4c26b0abe54962966455325280fa101779"
   },
   {
     "source": "emacstools/c_cpp_templates.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "ed56f0b7725d4dae854ea06d08faccd131ab35bab566a2c629eaa16728ef5aee",
-    "export_sha256": "ed56f0b7725d4dae854ea06d08faccd131ab35bab566a2c629eaa16728ef5aee"
+    "source_sha256": "285b730b6ca0628a58df5553fa188ec30b1a8430b4374f974210f6406bd345be",
+    "export_sha256": "285b730b6ca0628a58df5553fa188ec30b1a8430b4374f974210f6406bd345be"
   },
   {
     "source": "emacstools/my-notes.el",

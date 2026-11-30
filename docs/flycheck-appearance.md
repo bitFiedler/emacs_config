@@ -87,7 +87,7 @@ without starting a checker/server. `flymake-indicator-type` is `margins` and
 automatic margin resizing is disabled; the window gutter hook reserves space.
 
 Bookmarks now use actual Nerd Font ribbons in graphical and terminal margins.
-Graphical editing windows reserve three columns, use 80% bookmark glyphs and a
+Graphical editing windows reserve five columns, use 80% bookmark glyphs and a
 one-pixel leading gap (`my/bookmark-graphical-icon-padding`). Diagnostic trailing
 spacing is also one pixel (`my/diagnostic-icon-spacing`), replacing a full
 character space. Flycheck retains its four-pixel left safety padding. Terminal ribbons retain the existing one-cell layout.
@@ -133,16 +133,27 @@ between independently rendered margin indicators. Batch tests check the exact
 composed string, one-pixel separator and restoration; actual graphical font
 spacing still requires visual review.
 
-The graphical gutter now reserves **three columns**, configurable through
-`my/bookmark-graphical-column-width` (previously hard-coded to five). This changes
-the overall space occupied by the marks; `my/bookmark-diagnostic-gap` changes
-only the separator inside the composed pair. Existing larger margins belonging
-to other features are preserved. Owned five-column margins shrink on refresh.
+The graphical gutter default is restored to **five columns** because three
+clipped one of the symbols on the user's display. Gutter width controls available
+room, not the gap. Configure it with `my/bookmark-graphical-column-width`.
 
-For an already-running session, explicitly set the new value and reload:
+The pixel separator must be emitted as its **own top-level margin display
+specification**: `((margin left-margin) (space :width (1)))`. Emacs ignores
+nested `display` properties on a replacement string (Emacs Lisp Reference,
+“Other Display Specifications”). Earlier attempts put the spacer inside the
+replacement string, where it became an ordinary full-width space. The renderer
+now emits separate direct margin specs for the outer pad, bookmark, separator
+and diagnostic; the glyphs retain Nerd Font faces and colours. Tests inspect
+the actual top-level output rather than only the intermediate string.
+
+For an already-running session, explicitly restore the safe gutter and reload:
 
 ```elisp
 (progn
-  (setq my/bookmark-graphical-column-width 3)
+  (setq my/bookmark-graphical-column-width 5
+        my/bookmark-diagnostic-gap 1)
   (load-file "~/emacstools/bookmarks_config.el"))
 ```
+
+The setting controls the added separator between glyph cells; any blank bearings
+inside the font glyph itself remain. A zero-pixel separator is also supported.
