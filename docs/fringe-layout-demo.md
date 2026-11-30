@@ -6,6 +6,23 @@ bookmarks, Eglot settings or production fringe definitions are changed.
 
 ![Three fringe layout alternatives](images/fringe-layout-demo.svg)
 
+## Native symbols first
+
+The demo now opens with **24 actual built-in Emacs bitmap shapes**, shown in
+both fringes and labelled with their exact bitmap names. No custom bitmap
+approximations are used in this gallery. Scroll down to see every shape.
+Press `g` for scenarios; the initial scenario uses native shapes too. `n`/`p`
+cycle four layouts, including the three older custom-icon designs for comparison.
+The static image above illustrates only the earlier custom-icon designs.
+
+The native scenario selects exclamation/question marks for diagnostics, a filled
+rectangle for bookmarks, an arrow for debugger state and a bar for Git. These
+are proposed assignments of native shapes, **not every package's factory
+settings**. In particular, upstream Flycheck normally uses its own double-arrow
+bitmap for all three severities and distinguishes them by colour; your personal
+configuration replaces those shapes. The demo does not load Flycheck or change
+its error levels. Package-specific factory bitmaps are not part of the gallery.
+
 ## Open the actual Emacs demo
 
 Evaluate with `M-:` in graphical Emacs:
@@ -18,7 +35,8 @@ Evaluate with `M-:` in graphical Emacs:
 
 | Key | Action |
 | --- | --- |
-| `n` / `p` | Compare balanced, combined and priority layouts |
+| `g` | Toggle the built-in bitmap gallery and scenarios |
+| `n` / `p` | Compare native, balanced, combined and priority layouts |
 | `s` | Split the demo side by side, including the same buffer in both panes |
 | `RET` | List all simulated marks on the current line, including hidden marks |
 | `t` | Toggle real native boundary/empty-line indicators and truncation versus wrapping; resize/scroll to inspect collisions |

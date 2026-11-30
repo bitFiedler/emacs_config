@@ -1,8 +1,17 @@
 ;;; fringe-demo.el --- Isolated fringe design comparison -*- lexical-binding: t; -*-
 ;; No startup integration and no third-party packages required.
 (require 'cl-lib)
+(require 'fringe)
 (defvar fringe-demo--frame nil)
-(defvar-local fringe-demo--layout 0)
+(defvar-local fringe-demo--layout 3)
+(defvar-local fringe-demo--gallery t)
+(defconst fringe-demo--native-bitmaps
+  '(empty-line horizontal-bar vertical-bar hollow-square filled-square
+    hollow-rectangle filled-rectangle right-bracket left-bracket
+    bottom-right-angle bottom-left-angle top-right-angle top-left-angle
+    right-triangle left-triangle large-circle right-curly-arrow left-curly-arrow
+    down-arrow up-arrow right-arrow left-arrow exclamation-mark question-mark)
+  "Emacs built-in bitmaps, excluding any package or demo redefinitions.")
 (defvar-local fringe-demo--overlays nil)
 (defconst fringe-demo--shapes
   '((bookmark . [126 66 66 66 66 66 102 36])
@@ -46,27 +55,41 @@
     (let ((overlay (make-overlay position position)))
       (overlay-put overlay 'before-string
                    (propertize " " 'display
-                               (list side (fringe-demo--bitmap marks)
+                               (list side
+                                     (if (= fringe-demo--layout 3)
+                                         (pcase (car marks)
+                                           ('error 'exclamation-mark)
+                                           ('warning 'question-mark)
+                                           ('info 'right-triangle)
+                                           ('bookmark 'filled-rectangle)
+                                           ('debug 'right-arrow)
+                                           ('git 'vertical-bar)
+                                           (_ 'right-triangle))
+                                       (fringe-demo--bitmap marks))
                                      (fringe-demo--face marks))))
       (overlay-put overlay 'help-echo (format "All marks: %s" all))
       (push overlay fringe-demo--overlays))))
-(defun fringe-demo-render ()
+(defun fringe-demo--render-layout ()
   (let ((inhibit-read-only t))
     (mapc #'delete-overlay fringe-demo--overlays)
     (setq fringe-demo--overlays nil)
     (erase-buffer)
     (insert "FRINGE DESIGN DEMO — simulated marks; no real checker or debugger\n\n"
-            "n / p: layout    s: split comparison    RET: all marks on line    q: close demo\n"
+            "n/p: layout   g: native gallery   s: split   t: boundaries   RET: details   q: close\n"
             (format "Layout: %s\n\n"
                     (nth fringe-demo--layout '("balanced: left bookmark/diagnostic; right Git/debug/fold"
                                                "combined: two left symbols; other marks listed on RET"
-                                               "priority: one left symbol; other marks listed on RET"))))
+                                               "priority: one left symbol; other marks listed on RET"
+                                               "native: diagnostic left, bookmark/right-side marks right"))))
     (cl-loop for (label . marks) in fringe-demo--rows for line from 1 do
              (let* ((start (point))
                     (diagnostic (cl-find-if (lambda (m) (memq m marks)) '(error warning info)))
                     (left (delq nil (list (and (memq 'bookmark marks) 'bookmark) diagnostic)))
                     (right (cl-remove-if-not (lambda (m) (memq m marks)) '(git debug fold))))
-               (when (and (null left) right (not (= fringe-demo--layout 0)))
+               (when (= fringe-demo--layout 3)
+                 (setq left (delq nil (list (or diagnostic (car right))))
+                       right (and (memq 'bookmark marks) '(bookmark))))
+               (when (and (null left) right (memq fringe-demo--layout '(1 2)))
                  (setq left right))
                (insert (format "%2d  %s%s\n" line label
                                (if (= line 10)
@@ -77,16 +100,47 @@
                                           (delq nil (list (or diagnostic (car left))))
                                         (cl-subseq left 0 (min 2 (length left))))
                                       marks)
-               (when (= fringe-demo--layout 0)
+               (when (memq fringe-demo--layout '(0 3))
                  (fringe-demo--indicator start 'right-fringe right marks))))
     (goto-char (point-min))
     (forward-line 6)
     (dolist (window (get-buffer-window-list nil nil t))
       (set-window-margins window 0 0)
-      (set-window-fringes window 20 (if (= fringe-demo--layout 0) 20 8)))))
+      (set-window-fringes window 20 (if (memq fringe-demo--layout '(0 3)) 20 8)))))
+(defun fringe-demo-render ()
+  "Show actual built-in bitmap catalog, or the selected scenario layout."
+  (if (not fringe-demo--gallery)
+      (fringe-demo--render-layout)
+    (let ((inhibit-read-only t))
+      (mapc #'delete-overlay fringe-demo--overlays)
+      (setq fringe-demo--overlays nil)
+      (erase-buffer)
+      (insert "EMACS NATIVE FRINGE BITMAPS — actual built-in shapes, unmodified\n\n"
+              "g: scenarios   n/p: layouts   s: split   RET: bitmap name   q: close\n\n"
+              "Left and right samples use the same bitmap; colours are demo faces.\n"
+              "These are native shapes, not claims about each mode's default choice.\n\n")
+      (dolist (bitmap fringe-demo--native-bitmaps)
+        (let ((position (point)))
+          (insert (format "    %s\n" bitmap))
+          (add-text-properties position (point) (list 'fringe-demo-marks bitmap))
+          (dolist (side '(left-fringe right-fringe))
+            (let ((overlay (make-overlay position position)))
+              (overlay-put overlay 'before-string
+                           (propertize " " 'display (list side bitmap 'font-lock-constant-face)))
+              (push overlay fringe-demo--overlays)))))
+      (goto-char (point-min))
+      (forward-line 7)
+      (dolist (window (get-buffer-window-list nil nil t))
+        (set-window-margins window 0 0)
+        (set-window-fringes window 20 20)))))
+(defun fringe-demo-gallery ()
+  (interactive)
+  (setq fringe-demo--gallery (not fringe-demo--gallery))
+  (fringe-demo-render))
 (defun fringe-demo-next (&optional backwards)
   (interactive)
-  (setq fringe-demo--layout (mod (+ fringe-demo--layout (if backwards -1 1)) 3))
+  (setq fringe-demo--gallery nil
+        fringe-demo--layout (mod (+ fringe-demo--layout (if backwards -1 1)) 4))
   (fringe-demo-render))
 (defun fringe-demo-previous () (interactive) (fringe-demo-next t))
 (defun fringe-demo-details ()
@@ -112,6 +166,7 @@
 (define-derived-mode fringe-demo-mode special-mode "Fringe-Demo"
   "Isolated, read-only fringe layout demonstration."
   (setq-local truncate-lines t display-line-numbers nil)
+  (define-key fringe-demo-mode-map (kbd "g") #'fringe-demo-gallery)
   (define-key fringe-demo-mode-map (kbd "n") #'fringe-demo-next)
   (define-key fringe-demo-mode-map (kbd "p") #'fringe-demo-previous)
   (define-key fringe-demo-mode-map (kbd "t") #'fringe-demo-native)

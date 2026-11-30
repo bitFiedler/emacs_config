@@ -2859,7 +2859,7 @@ Shell scripts use `sh-mode` or `bash-ts-mode`; interactive `shell-mode` (`M-x sh
 
 ## Shared fringe design demo (not enabled)
 
-A standalone [fringe layout demo](docs/fringe-layout-demo.md) compares combined,
+A standalone [fringe layout demo](docs/fringe-layout-demo.md) opens with 24 labelled native Emacs bitmap shapes and compares native, combined,
 left/right and priority-based marks, with side-by-side splits and native
 boundary/wrapping indicators. Load `demos/fringe-demo.el` and run `M-x fringe-demo`
 in graphical Emacs. It creates a separate frame; `q` closes it. Production
