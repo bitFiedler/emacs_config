@@ -213,4 +213,28 @@
                              (alist-get 'warning my/flycheck-colors)))))
         (delete-overlay overlay)))))
 
+(ert-deftest my/bookmarks-many-diagnostics-stay-one-marker-after-removal ()
+  (load-file (expand-file-name "my-flycheck-appearance.el" my/bookmarks-test-directory))
+  (require 'flymake)
+  (my/bookmarks-test-window
+    (let (diagnostics)
+      (dolist (kind '(:note :warning :note :warning :note :note))
+        (let ((overlay (make-overlay 1 4)))
+          (overlay-put overlay 'flymake-diagnostic
+                       (flymake-make-diagnostic (current-buffer) 1 4 kind "test"))
+          (overlay-put overlay 'before-string (propertize "!" 'display (flymake--bs-display kind 'margins)))
+          (push overlay diagnostics)))
+      (unwind-protect
+          (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t)))
+            (my/diagnostics-one-marker-per-line)
+            (bm-bookmark-add)
+            (my/diagnostics-one-marker-per-line)
+            (should (= (length my/bookmarks--terminal-overlays) 1))
+            (should (= (length (overlay-get (car my/bookmarks--terminal-overlays) 'before-string)) 4))
+            (should-not (cl-some (lambda (ov) (overlay-get ov 'before-string)) diagnostics))
+            (bm-bookmark-remove)
+            (should (= 1 (cl-count-if (lambda (ov) (overlay-get ov 'before-string)) diagnostics)))
+            (should (= (length diagnostics) 6)))
+        (mapc #'delete-overlay diagnostics)))))
+
 (ert-run-tests-batch-and-exit)

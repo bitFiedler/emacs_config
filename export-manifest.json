@@ -248,14 +248,14 @@
   {
     "source": "emacstools/my-flycheck-appearance.el",
     "destination": "emacstools/my-flycheck-appearance.el",
-    "source_sha256": "87d633b12ba7039283a85c33318d3b0770b00d822977a960ed32aee9ac9efa35",
-    "export_sha256": "87d633b12ba7039283a85c33318d3b0770b00d822977a960ed32aee9ac9efa35"
+    "source_sha256": "621899b55d7ef50d5436ca3cfafa0f2a57d322a05d56b0fab7176c785d5ba0d2",
+    "export_sha256": "621899b55d7ef50d5436ca3cfafa0f2a57d322a05d56b0fab7176c785d5ba0d2"
   },
   {
     "source": "emacstools/my-flycheck-appearance-tests.el",
     "destination": "emacstools/my-flycheck-appearance-tests.el",
-    "source_sha256": "1a09cf194d5048fcb41dc6c7a4ffa38fbeedb12269ea7e5fe20cdbd1d1bf49a8",
-    "export_sha256": "1a09cf194d5048fcb41dc6c7a4ffa38fbeedb12269ea7e5fe20cdbd1d1bf49a8"
+    "source_sha256": "ca47d9b0d66088d4fe98b705403035faaa153ff784c22055d84805a52ac4430f",
+    "export_sha256": "ca47d9b0d66088d4fe98b705403035faaa153ff784c22055d84805a52ac4430f"
   },
   {
     "source": "emacstools/my-shellcheck-help.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "5449c42cdeb64fdd325649a0625c1c0ec9c2c4e9575e9969ee93ca02539010c3",
-    "export_sha256": "5449c42cdeb64fdd325649a0625c1c0ec9c2c4e9575e9969ee93ca02539010c3"
+    "source_sha256": "77f8868ade6c0f9ee70647ca138fbc53f2060890c4ea0e1528bac11ca3d3b50d",
+    "export_sha256": "77f8868ade6c0f9ee70647ca138fbc53f2060890c4ea0e1528bac11ca3d3b50d"
   },
   {
     "source": "emacstools/my-notes.el",

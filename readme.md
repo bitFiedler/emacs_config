@@ -2855,7 +2855,7 @@ If `.dir-locals.el` was missing when a source buffer opened, restore it and run 
 
 `my-shell-indentation.el` detects tabs versus spaces and the indentation step in `sh-mode` and `bash-ts-mode`. `my/shell-indent-detect-width` defaults to `t`: use the most frequent positive 1–8-column block-body step from space-indented code; ties, absent evidence and tab-only files use `my/shell-indent-offset` (default 4). Comments, multiline strings and continuation alignment do not vote for width. Set width detection to nil to force the fallback. Literal tabs do not encode a display width. `my/shell-indent-tabs` defaults to `detect`, choosing tabs or spaces by majority of indented code lines; ties fall back to spaces. Explicit file/directory-local indentation settings take precedence, and `tab-width` otherwise follows the effective indentation step. The module keeps contextual dtrt/SMIE guessing disabled and clears prior learned shell rules without editing text or restarting Eglot. Interactive `shell-mode` remains unchanged; other modes retain their detection. Apply with `M-: (load-file "~/emacstools/my-shell-indentation.el")`, then `TAB` or `C-x h` followed by `C-M-\` to indent. `eglot-format` is a separate formatting path. See [shell indentation](docs/shell-indentation.md) for configuration and validation.
 
-Shell scripts use `sh-mode` or `bash-ts-mode`; interactive `shell-mode` (`M-x shell`) is separate. Flycheck's `sh-shellcheck` checker supports both script modes and runs the external ShellCheck program for diagnostics, not formatting. Check `shellcheck --version` in a terminal or `M-: (executable-find "shellcheck")` in Emacs. On Debian/Ubuntu/Pop!_OS, install it if missing with `sudo apt update && sudo apt install shellcheck`. The checked machine already has `/usr/bin/shellcheck` 0.9.0. Enable with `M-x flycheck-mode`, select `sh-shellcheck` using `M-x flycheck-select-checker`, inspect availability with `M-x flycheck-verify-setup`, and view diagnostics with `M-x flycheck-list-errors`. Flycheck is now enabled automatically in programming buffers, including `sh-mode` and `bash-ts-mode`; checker selection remains automatic. Eglot/bash-language-server and its Flymake diagnostics remain enabled. See the shell indentation guide for dependency checks and executable configuration.
+Shell scripts use `sh-mode` or `bash-ts-mode`; interactive `shell-mode` (`M-x shell`) is separate. Flycheck's `sh-shellcheck` checker supports both script modes and runs the external ShellCheck program for diagnostics, not formatting. Check `shellcheck --version` in a terminal or `M-: (executable-find "shellcheck")` in Emacs. On Debian/Ubuntu/Pop!_OS, install it if missing with `sudo apt update && sudo apt install shellcheck`. The checked machine already has `/usr/bin/shellcheck` 0.9.0. Enable with `M-x flycheck-mode`, select `sh-shellcheck` using `M-x flycheck-select-checker`, inspect availability with `M-x flycheck-verify-setup`, and view diagnostics with `M-x flycheck-list-errors`. Flycheck is enabled automatically in programming buffers, including `sh-mode` and `bash-ts-mode`, unless Eglot manages the buffer; Eglot uses Flymake. Flycheck resumes on Eglot disconnection. Checker selection remains automatic. Eglot/bash-language-server and its Flymake diagnostics remain enabled. See the shell indentation guide for dependency checks and executable configuration.
 
 ## Shared fringe design demo (not enabled)
 
@@ -3236,5 +3236,11 @@ avoid clipping; reducing that width does not tighten the inter-icon separator.
 Flymake and Flycheck diagnostic icons now share the same severity palette even
 when combined with a bookmark; the ribbon keeps its orange. Flymake uses one
 Nerd Font glyph with an explicit named face, no trailing font-space, and retained
-mouse/help properties. Both diagnostic engines remain enabled; duplicate
-ShellCheck reporting is a separate configuration choice.
+mouse/help properties. Eglot-managed buffers now use Flymake with Flycheck suspended; Flycheck resumes
+after disconnection.
+
+Diagnostic markers are aggregated per source line: only the highest severity
+(error > warning > information) is displayed, even if multiple findings exist.
+A graphical bookmark adds one ribbon alongside that icon. Diagnostic messages,
+underlines and navigation remain available. `my/diagnostics-prefer-eglot`
+(default t) controls automatic Flycheck suspension in Eglot-managed buffers.

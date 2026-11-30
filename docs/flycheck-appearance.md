@@ -161,8 +161,10 @@ inside the font glyph itself remain. A zero-pixel separator is also supported.
 ## Stable diagnostic colours beside bookmarks
 
 Flycheck and Flymake can report the same ShellCheck findings through different
-paths (Flycheck's checker and bash-language-server/Eglot). Both remain enabled;
-this presentation change does not remove duplicate reports. In addition, line
+paths (Flycheck's checker and bash-language-server/Eglot). Previously both remained enabled;
+earlier presentation changes alone did not remove duplicate reports. The
+backend-selection policy below now prevents both engines running automatically
+in Eglot-managed buffers. In addition, line
 221 in the inspected script genuinely had two SC2254 findings at different
 columns, so several overlays can exist even with a single checker.
 
@@ -179,3 +181,28 @@ a missing-glyph rectangle; the actual reported rectangle was not visually
 inspected. Thirteen bookmark tests, thirteen diagnostic presentation tests and
 the independent lazy-startup test pass, including standalone/combined colour
 identity and single-glyph font-face assertions.
+
+## One diagnostic icon per line and automatic checker selection
+
+The previous compact pair applied only when a bookmark existed. Independent
+Flycheck and Flymake overlays could otherwise each add a marker for every
+finding on the line, overflowing the gutter. The renderer now leaves only
+one highest-severity diagnostic before-string visible per source line:
+**error > warning > information**. No diagnostic objects, text highlighting,
+messages or navigation are removed. Several findings are still available in
+Flymake's buffer diagnostics or Flycheck's error list and diagnostic hover.
+A graphical bookmark adds its ribbon beside this single marker. The same
+aggregation applies to terminal diagnostic markers.
+
+By default `my/diagnostics-prefer-eglot` is t: entering Eglot-managed mode
+suspends Flycheck in that buffer; Eglot continues to supply Flymake diagnostics.
+Leaving Eglot management re-enables Flycheck in programming buffers except
+`*scratch*`. Mere Eglot installation or loading does not trigger the switch.
+Set the option to nil to opt out, then reload this module. Aggregation still
+limits visible markers if both engines are enabled manually.
+
+Apply this update with the existing two-module reload expression above.
+No language server restart is required. Fifteen diagnostic tests, fourteen
+bookmark tests and the lazy-startup test pass, including six findings on one
+line, higher-severity replacement, Eglot handoff, and bookmark removal without
+resurrecting extra diagnostic markers. Physical GUI rendering is not implied.

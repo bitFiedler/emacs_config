@@ -51,14 +51,68 @@ Run `my/flycheck-appearance-apply' after changing this option."
 (defvar flycheck-indication-mode)
 (autoload 'flycheck-mode "flycheck" nil t)
 
+(defcustom my/diagnostics-prefer-eglot t
+  "Use Eglot/Flymake instead of Flycheck while Eglot manages a buffer."
+  :type 'boolean :group 'my/flycheck-appearance)
+(defvar-local my/diagnostics--original-markers nil)
+(defvar my/diagnostics--refreshing nil)
+
+(defun my/diagnostics--rank (overlay)
+  "Return diagnostic severity rank for OVERLAY."
+  (let ((error (overlay-get overlay 'flycheck-error))
+        (diagnostic (overlay-get overlay 'flymake-diagnostic)))
+    (if error
+        (pcase (flycheck-error-level error) ('error 3) ('warning 2) (_ 1))
+      (when diagnostic
+        (let ((severity (flymake--lookup-type-property
+                         (flymake-diagnostic-type diagnostic) 'severity 0)))
+          (cond ((>= severity (warning-numeric-level :error)) 3)
+                ((>= severity (warning-numeric-level :warning)) 2) (t 1)))))))
+
+(defun my/diagnostics-one-marker-per-line (&rest _)
+  "Keep only the highest-severity diagnostic marker per source line.
+All diagnostics, underlines and navigation remain available.  This changes
+only before-strings, including when both engines have been enabled manually."
+  (unless my/diagnostics--refreshing
+    (let ((my/diagnostics--refreshing t)
+          (winners (make-hash-table :test #'eql))
+          (next nil))
+      ;; Release the previous bookmark composition before choosing new winners.
+      (when (boundp 'my/bookmarks--combined-originals)
+        (maphash (lambda (overlay string)
+                   (when (overlay-buffer overlay) (overlay-put overlay 'before-string string)))
+                 my/bookmarks--combined-originals)
+        (clrhash my/bookmarks--combined-originals))
+      (save-restriction
+        (widen)
+        (dolist (overlay (overlays-in (point-min) (point-max)))
+          (when-let* ((rank (my/diagnostics--rank overlay)))
+            (let* ((original (or (overlay-get overlay 'before-string)
+                                 (cdr (assq overlay my/diagnostics--original-markers))))
+                   (line (save-excursion (goto-char (overlay-start overlay))
+                                         (line-beginning-position)))
+                   (winner (gethash line winners)))
+              (when original
+                (push (cons overlay original) next)
+                (overlay-put overlay 'before-string nil)
+                (when (or (not winner) (> rank (car winner)))
+                  (puthash line (list rank overlay original) winners)))))))
+      (setq my/diagnostics--original-markers next)
+      (maphash (lambda (_ winner) (overlay-put (nth 1 winner) 'before-string (nth 2 winner)))
+               winners)
+      (when (fboundp 'my/bookmarks-refresh-terminal-markers)
+        (my/bookmarks-refresh-terminal-markers)))))
+
 (defun my/flycheck-enable-in-programming-buffer ()
-  "Enable Flycheck in programming buffers except the scratch buffer."
+  "Use Flymake for Eglot-managed buffers, otherwise Flycheck in code buffers."
   (cond
-   ((equal (buffer-name) "*scratch*")
+   ((or (equal (buffer-name) "*scratch*")
+        (and my/diagnostics-prefer-eglot (bound-and-true-p eglot--managed-mode)))
     (when (bound-and-true-p flycheck-mode)
       (flycheck-mode -1)))
    ((derived-mode-p 'prog-mode)
-    (flycheck-mode 1))))
+    (flycheck-mode 1)))
+  (my/diagnostics-one-marker-per-line))
 
 (defun my/flycheck--margins ()
   "Use the chosen graphical markers, or terminal margin glyphs.
@@ -231,19 +285,30 @@ inheritance; that can yield a missing-glyph box.  Keep its mouse/help properties
                            (propertize "!" 'display
                                        (flymake--bs-display
                                         (flymake-diagnostic-type diagnostic) 'margins))))))))
-    (my/flycheck--sync-window-margins)))
+    (my/flycheck--sync-window-margins)
+    (dolist (buffer (buffer-list))
+      (with-current-buffer buffer (my/diagnostics-one-marker-per-line)))))
 
 (with-eval-after-load 'flymake
   (advice-add 'flymake--bs-display :around #'my/diagnostic-font--flymake-display)
   (add-hook 'flymake-mode-hook #'my/diagnostic-font-markers-flymake)
+  (advice-add 'flymake--handle-report :after #'my/diagnostics-one-marker-per-line)
   (my/diagnostic-font-markers-flymake))
 
 (with-eval-after-load 'flycheck
   (add-hook 'flycheck-mode-hook #'my/flycheck--margins)
+  (advice-add 'flycheck--setup-highlighting :after #'my/diagnostics-one-marker-per-line)
+  (add-hook 'flycheck-after-syntax-check-hook #'my/diagnostics-one-marker-per-line)
   (my/flycheck-appearance-apply))
 (add-hook 'enable-theme-functions #'my/flycheck-appearance-apply)
 (add-hook 'after-make-frame-functions #'my/flycheck-appearance-apply)
 (add-hook 'prog-mode-hook #'my/flycheck-enable-in-programming-buffer)
+(add-hook 'eglot-managed-mode-hook #'my/flycheck-enable-in-programming-buffer)
+(defun my/diagnostics-refresh-all (&rest _)
+  "Refresh line marker aggregation without starting any checker."
+  (dolist (buffer (buffer-list))
+    (with-current-buffer buffer (my/diagnostics-one-marker-per-line))))
+(advice-add 'my/flycheck-appearance-apply :after #'my/diagnostics-refresh-all)
 (add-hook 'window-configuration-change-hook #'my/flycheck--sync-window-margins)
 (add-hook 'window-buffer-change-functions #'my/flycheck--sync-window-margins)
 (add-hook 'window-size-change-functions #'my/flycheck--sync-window-margins)
@@ -253,8 +318,7 @@ inheritance; that can yield a missing-glyph box.  Keep its mouse/help properties
 (dolist (buffer (buffer-list))
   (with-current-buffer buffer
     (when (or (equal (buffer-name) "*scratch*")
-              (and (derived-mode-p 'prog-mode)
-                   (not (bound-and-true-p flycheck-mode))))
+              (derived-mode-p 'prog-mode))
       (my/flycheck-enable-in-programming-buffer))))
 
 (provide 'my-flycheck-appearance)
