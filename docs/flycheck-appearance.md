@@ -114,3 +114,21 @@ for an unquoted expansion, plus independent left/right split-window gutters,
 preserved right margins, idempotent geometry updates and real Flymake diagnostic
 font-margin configuration. No graphical
 rendering assessment is implied by these checks.
+
+## Bookmarks beside diagnostics
+
+Graphical lines containing both a bookmark and diagnostic now use **one composed
+margin string**, rather than two independently padded overlays. The separator
+is exactly `my/bookmark-diagnostic-gap` pixels (default 1). Diagnostic-specific
+leading/trailing padding is omitted inside the pair; the bookmark's outer pad
+remains. The highest severity on that line supplies the diagnostic icon, while
+all underlying diagnostic overlays, underlines and messages remain intact.
+Original diagnostic marker strings are restored when the bookmark is removed.
+Terminal windows retain separate original indicators, including when the same
+buffer is shown in graphical and terminal frames. Checker reports refresh the
+combined display. Reload `bookmarks_config.el` to apply this correction.
+
+This corrects the earlier spacing-only change, which did not control the gap
+between independently rendered margin indicators. Batch tests check the exact
+composed string, one-pixel separator and restoration; actual graphical font
+spacing still requires visual review.

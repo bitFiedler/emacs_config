@@ -151,4 +151,32 @@
               (should (equal source (buffer-string)))))
         (my/bookmarks-refresh-appearance)))))
 
+(ert-deftest my/bookmarks-combined-diagnostic-has-one-pixel-gap-and-restores ()
+  (require 'flymake)
+  (my/bookmarks-test-window
+    (let* ((diagnostic (flymake-make-diagnostic (current-buffer) 1 4 :warning "warning"))
+           (overlay (make-overlay 1 4))
+           (original (propertize "!" 'display '((margin left-margin) "old diagnostic")))
+           (source (buffer-string)))
+      (unwind-protect
+          (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t)))
+            (overlay-put overlay 'flymake-diagnostic diagnostic)
+            (overlay-put overlay 'before-string original)
+            (bm-bookmark-add)
+            (should-not (overlay-get overlay 'before-string))
+            (let* ((marker (car my/bookmarks--terminal-overlays))
+                   (icon (cadr (get-text-property 0 'display (overlay-get marker 'before-string)))))
+              ;; Leading pad, bookmark, one-pixel separator, diagnostic. No diagnostic padding.
+              (should (= (length icon) 4))
+              (should (equal (get-text-property 2 'display icon) '(space :width (1))))
+              (should (> (aref icon 1) #xe000))
+              (should (> (aref icon 3) #xe000)))
+            (my/bookmarks-refresh-terminal-markers)
+            (should (= (hash-table-count my/bookmarks--combined-originals) 1))
+            (bm-bookmark-remove)
+            (should (equal (overlay-get overlay 'before-string) original))
+            (should (= (hash-table-count my/bookmarks--combined-originals) 0))
+            (should (equal source (buffer-string))))
+        (delete-overlay overlay)))))
+
 (ert-run-tests-batch-and-exit)

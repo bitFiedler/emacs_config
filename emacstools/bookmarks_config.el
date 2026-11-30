@@ -125,10 +125,69 @@ Use a simple character such as B if the terminal lacks that font."
            (or buffer-file-name
                (derived-mode-p 'prog-mode 'text-mode 'conf-mode 'fundamental-mode))))))
 
+(defvar my/bookmarks--combined-originals (make-hash-table :test #'eq)
+  "Original diagnostic strings temporarily owned by combined graphical marks.")
+(defcustom my/bookmark-diagnostic-gap 1
+  "Exact graphical pixel gap between a bookmark and its diagnostic icon."
+  :type 'natnum :group 'bm)
+
+(defun my/bookmarks--combined-icon (bookmark-icon bookmark window)
+  "Return one tightly composed graphical string for BOOKMARK in WINDOW.
+Restore independent terminal indicators through window-specific copies."
+  (let* ((begin (save-excursion (goto-char (overlay-start bookmark)) (line-beginning-position)))
+         (end (save-excursion (goto-char begin) (min (point-max) (1+ (line-end-position)))))
+         (diagnostics (cl-remove-if-not
+                       (lambda (overlay)
+                         (and (= begin (save-excursion
+                                         (goto-char (overlay-start overlay))
+                                         (line-beginning-position)))
+                              (or (overlay-get overlay 'flycheck-error)
+                                  (overlay-get overlay 'flymake-diagnostic))))
+                       (overlays-in begin end)))
+         (severity 0) (face nil))
+    (dolist (overlay diagnostics)
+      (let* ((error (overlay-get overlay 'flycheck-error))
+             (diagnostic (overlay-get overlay 'flymake-diagnostic))
+             (kind (if error (flycheck-error-level error)
+                     (flymake-diagnostic-type diagnostic)))
+             (rank (pcase kind ((or 'error :error) 3) ((or 'warning :warning) 2) (_ 1))))
+        (when (> rank severity)
+          (setq severity rank
+                face (if error
+                         (intern (format "flycheck-fringe-%s" kind))
+                       (pcase rank (3 'flymake-error-fringe)
+                         (2 'flymake-warning-fringe) (_ 'flymake-note-fringe)))))
+        (unless (gethash overlay my/bookmarks--combined-originals)
+          (when-let* ((original (overlay-get overlay 'before-string)))
+            (puthash overlay original my/bookmarks--combined-originals)
+            (overlay-put overlay 'before-string nil)
+            ;; Leave terminal rendering unchanged even in mixed GUI/TTY sessions.
+            (dolist (terminal-window (get-buffer-window-list (overlay-buffer overlay) nil t))
+              (unless (display-graphic-p (window-frame terminal-window))
+                (let ((copy (make-overlay (overlay-start overlay) (overlay-end overlay)
+                                          (overlay-buffer overlay))))
+                  (overlay-put copy 'window terminal-window)
+                  (overlay-put copy 'before-string original)
+                  (push copy my/bookmarks--terminal-overlays))))))))
+    (if (= severity 0) bookmark-icon
+      (concat bookmark-icon
+              (propertize " " 'display `(space :width (,my/bookmark-diagnostic-gap)))
+              (if (require 'nerd-icons nil t)
+                  (let ((nerd-icons-scale-factor 1.0))
+                    (nerd-icons-codicon
+                     (pcase severity (3 "nf-cod-error") (2 "nf-cod-warning") (_ "nf-cod-info"))
+                     :face face :height (if (boundp 'my/flycheck-icon-height)
+                                            my/flycheck-icon-height 0.8)))
+                (propertize "!" 'face face))))))
+
 (defun my/bookmarks-refresh-terminal-markers (&rest _)
   "Refresh window-specific Nerd Font ribbons while preserving existing margins."
   (unless my/bookmarks--refreshing
     (let ((my/bookmarks--refreshing t))
+      (maphash (lambda (overlay string)
+                 (when (overlay-buffer overlay) (overlay-put overlay 'before-string string)))
+               my/bookmarks--combined-originals)
+      (clrhash my/bookmarks--combined-originals)
       (mapc #'delete-overlay my/bookmarks--terminal-overlays)
       (setq my/bookmarks--terminal-overlays nil)
       (dolist (frame (frame-list))
@@ -158,6 +217,9 @@ Use a simple character such as B if the terminal lacks that font."
                                                            :height my/bookmark-graphical-icon-height)))
                              (propertize my/bookmark-terminal-symbol
                                          'face 'my/bookmark-terminal-marker))))
+                (when (display-graphic-p frame)
+                  (with-current-buffer (overlay-buffer bookmark)
+                    (setq icon (my/bookmarks--combined-icon icon bookmark window))))
                 (overlay-put marker 'window window)
                 (overlay-put marker 'my/bookmark-terminal t)
                 (overlay-put marker 'before-string
@@ -174,6 +236,11 @@ Use a simple character such as B if the terminal lacks that font."
 (dolist (function '(bm-freeze bm-freeze-in-front))
   (unless (advice-member-p #'my/bookmarks--after-edit function)
     (advice-add function :after #'my/bookmarks--after-edit)))
+(with-eval-after-load 'flycheck
+  (advice-add 'flycheck--setup-highlighting :after #'my/bookmarks-refresh-terminal-markers))
+(with-eval-after-load 'flymake
+  (advice-add 'flymake--handle-report :after #'my/bookmarks-refresh-terminal-markers))
+(add-hook 'flycheck-after-syntax-check-hook #'my/bookmarks-refresh-terminal-markers)
 (add-hook 'window-state-change-functions #'my/bookmarks-refresh-terminal-markers)
 
 ;; Original orange ribbon; hl-line-like tint instead of a solid color slab.

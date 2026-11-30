@@ -3221,3 +3221,9 @@ Graphical diagnostic glyphs use a compact one-pixel trailing gap
 (`my/diagnostic-icon-spacing`), rather than a full character space. Bookmark
 leading padding is one pixel; Flycheck's four-pixel outer safety padding remains.
 Terminal marker spacing remains unchanged.
+
+On graphical bookmarked lines, the bookmark and highest-severity diagnostic
+are now composed into one margin string, with `my/bookmark-diagnostic-gap`
+(default 1 pixel) controlling the actual separator. Independent diagnostic
+padding is omitted within the pair. Removing the bookmark restores the original
+diagnostic marker; diagnostic messages/highlighting are retained.
