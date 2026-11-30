@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "ae93449713669e85364c4b0e2ad661b10807ef646d06260b08895d1369dbc9fa",
-    "export_sha256": "ae93449713669e85364c4b0e2ad661b10807ef646d06260b08895d1369dbc9fa"
+    "source_sha256": "74baefa006d53f5c61dbeb2f102182c66d5fde399d0cf85fb8b1488ec439fe61",
+    "export_sha256": "74baefa006d53f5c61dbeb2f102182c66d5fde399d0cf85fb8b1488ec439fe61"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -422,14 +422,14 @@
   {
     "source": "emacstools/local-file-history.el",
     "destination": "emacstools/local-file-history.el",
-    "source_sha256": "f66a0de3e7debac365da9092ee4af7adae40a56da3cb716994a5f4b670708cb5",
-    "export_sha256": "f66a0de3e7debac365da9092ee4af7adae40a56da3cb716994a5f4b670708cb5"
+    "source_sha256": "042dff43f803fddcb4daf688a40f011219e9c8d288c146bac3960f5942e4e947",
+    "export_sha256": "042dff43f803fddcb4daf688a40f011219e9c8d288c146bac3960f5942e4e947"
   },
   {
     "source": "emacstools/local-file-history-config.el",
     "destination": "emacstools/local-file-history-config.el",
-    "source_sha256": "24082c646916977723d2b92b2283f8fe3e9d644f813b96eae2b838f93a1fcb49",
-    "export_sha256": "24082c646916977723d2b92b2283f8fe3e9d644f813b96eae2b838f93a1fcb49"
+    "source_sha256": "03485269cbbfec618fd4ffdc617f06fda42c55a421ffa7de86e302e48d57f85e",
+    "export_sha256": "03485269cbbfec618fd4ffdc617f06fda42c55a421ffa7de86e302e48d57f85e"
   },
   {
     "source": "emacstools/local-file-history-worker.py",
@@ -440,7 +440,7 @@
   {
     "source": "emacstools/local-file-history-tests.el",
     "destination": "emacstools/local-file-history-tests.el",
-    "source_sha256": "769d3755a1232c080d25f1b83ce2dd1fb7bd2390ad15cfd4d2199d102dbffa7f",
-    "export_sha256": "769d3755a1232c080d25f1b83ce2dd1fb7bd2390ad15cfd4d2199d102dbffa7f"
+    "source_sha256": "e4465f34a703f0a8b2c830aab68df68ba5259b3d861d18af2375b9fd4ed27a64",
+    "export_sha256": "e4465f34a703f0a8b2c830aab68df68ba5259b3d861d18af2375b9fd4ed27a64"
   }
 ]

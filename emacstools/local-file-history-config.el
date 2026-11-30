@@ -23,6 +23,7 @@
       local-file-history-picker 'auto
       local-file-history-use-icons t
       local-file-history-diff-function #'local-file-history-ediff
+      local-file-history-syntax-highlighting t
       local-file-history-retention-days 30
       local-file-history-retention-basis 'active-editing-days
       local-file-history-max-revisions 200

@@ -258,3 +258,34 @@ After updating an already running session, evaluate with `M-:`:
 ```
 
 Restart retries retained ready captures and clears the previous worker error.
+
+### Syntax highlighting in comparisons
+
+`local-file-history-syntax-highlighting` defaults to t and is explicitly enabled
+in `local-file-history-config.el`. Whole-file Ediff comparisons and region hunk
+comparisons now fontify both temporary copies using the live source buffer's
+major mode. Viewing a stored revision infers the mode from its recorded filename.
+The source file is not visited or modified for highlighting; file/directory
+locals are not loaded and major-mode hooks are suppressed, so these views do not
+start Eglot/Flycheck through those hooks. Copies remain read-only, with `q` to
+quit a revision view. Mode/grammar unavailability falls back to an unhighlighted
+view with a message; captured data is unchanged.
+
+The Helm `C-z` unified preview enables Diff mode's `hunk-only` source syntax
+highlighting over its addition/removal colours. Preview-only headers use the
+source filename to identify the language. Diff mode does not fetch Git revisions
+or read the live source file for this hunk highlighting. Truncated code fragments
+may lack the context for perfect multiline-string/comment colours. Ediff's
+change-region faces can also overlay parts of ordinary syntax colours.
+
+Set the option to nil to disable source syntax highlighting (Diff mode's own
+addition/removal colouring remains). Apply to newly opened comparisons with:
+
+```elisp
+(load-file "~/emacstools/local-file-history.el")
+```
+
+Close/reopen existing comparisons to pick up their new modes. Nineteen isolated
+history tests pass, including string/keyword faces in snapshots and hunk copies,
+source syntax overlays in unified previews, read-only views and suppressed mode
+hooks. No storage format or worker change is involved.

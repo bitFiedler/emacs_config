@@ -267,4 +267,60 @@
            (should local-file-history-mode))
        (local-file-history-mode -1)))))
 
+(ert-deftest local-file-history-source-views-fontify-without-running-mode-hooks ()
+  (let ((hook-ran nil)
+        (emacs-lisp-mode-hook (list (lambda () (setq hook-ran t)))))
+    (with-temp-buffer
+      (insert "(message \"text\")\n")
+      (local-file-history--prepare-source-view nil "/tmp/example.el")
+      (should (eq major-mode 'emacs-lisp-mode))
+      (should-not hook-ran)
+      (should-not delayed-mode-hooks)
+      (should-not buffer-file-name)
+      (should buffer-read-only)
+      (should-not (buffer-modified-p))
+      (goto-char (point-min)) (search-forward "text")
+      (should (eq (get-text-property (1- (point)) 'face) 'font-lock-string-face)))))
+
+(ert-deftest local-file-history-hunk-ediff-uses-source-language-in-both-copies ()
+  (with-temp-buffer
+    (emacs-lisp-mode)
+    (let ((source (current-buffer))
+          (local-file-history-diff-function
+           (lambda (old current)
+             (unwind-protect
+                 (dolist (buffer (list old current))
+                   (with-current-buffer buffer
+                     (should (eq major-mode 'emacs-lisp-mode))
+                     (should buffer-read-only)
+                     (goto-char (point-min)) (search-forward "defun")
+                     (should (eq (get-text-property (1- (point)) 'face) 'font-lock-keyword-face))))
+               (kill-buffer old) (kill-buffer current)))))
+      (local-file-history--compare-hunk
+       '(:expected "(defun current () nil)" :replacement "(defun historical () t)") source))))
+
+(ert-deftest local-file-history-unified-preview-fontifies-language-and-diff ()
+  (with-temp-buffer
+    (setq buffer-file-name "/tmp/lfh-example.el")
+    (let ((source (current-buffer)) (hook-ran nil)
+          (emacs-lisp-mode-hook (list (lambda () (setq hook-ran t)))))
+      (unwind-protect
+          (progn
+            (local-file-history--preview-hunk
+             '(:diff "--- current\n+++ historical\n@@ -1 +1 @@\n-(defun old () nil)\n+(defun new () t)\n") source)
+            (with-current-buffer "*Local History Change*"
+              (should (eq major-mode 'diff-mode))
+              (should (eq diff-font-lock-syntax 'hunk-only))
+              (should (string-match-p "lfh-example.el" (buffer-string)))
+              (goto-char (point-min)) (search-forward "defun")
+              (should (cl-some (lambda (overlay)
+                                 (let ((face (overlay-get overlay 'face)))
+                                   (or (eq face 'font-lock-keyword-face)
+                                       (memq 'font-lock-keyword-face (and (listp face) face)))))
+                               (overlays-at (1- (point)))))
+              (should buffer-read-only))
+            (should-not hook-ran))
+        (when (get-buffer "*Local History Change*")
+          (kill-buffer "*Local History Change*"))))))
+
 (ert-run-tests-batch-and-exit)

@@ -3256,3 +3256,10 @@ finding uses the normal icon. The highest severity remains selected and the
 bookmark stays unchanged. Disable with
 `my/bookmark-diagnostic-invert-multiple` (default t). The icon's help text includes
 the number of findings.
+
+Local-file-history comparison buffers now use source-language syntax highlighting
+for whole-file Ediff, region Ediff and stored-revision views. Helm's unified diff
+preview uses hunk-only source highlighting alongside diff colours. Configure
+`local-file-history-syntax-highlighting` in the separate history config (enabled).
+Temporary views stay read-only and suppress source mode hooks; see the
+[runtime guide](docs/local-file-history-usage.md#syntax-highlighting-in-comparisons).

@@ -29,6 +29,10 @@
 (defcustom local-file-history-use-icons t "Use Nerd Icons with text labels." :type 'boolean)
 (defcustom local-file-history-diff-function #'local-file-history-ediff
   "Function called with two temporary buffers for comparison." :type 'function)
+(defcustom local-file-history-syntax-highlighting t
+  "Fontify snapshot comparisons with their source language and diff previews.
+Temporary snapshots remain read-only and never run source major-mode hooks."
+  :type 'boolean)
 (defcustom local-file-history-retention-days 30 "Retention used by cleanup previews." :type 'integer)
 (defcustom local-file-history-retention-basis 'active-editing-days
   "Retention basis for cleanup." :type '(choice (const active-editing-days) (const calendar-days)))
@@ -402,6 +406,29 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
   (if (and local-file-history-use-icons (require 'nerd-icons nil t))
       (condition-case nil (concat (nerd-icons-codicon name) " ") (error "")) ""))
 
+(defun local-file-history--prepare-source-view (&optional source path)
+  "Fontify this temporary snapshot using SOURCE's mode or PATH's extension.
+Do not visit a file, load directory/file locals, or run editor/server hooks."
+  (let ((inhibit-read-only t))
+    (when local-file-history-syntax-highlighting
+      (let* ((mode (if (buffer-live-p source)
+                       (buffer-local-value 'major-mode source)
+                     (assoc-default (or path "") auto-mode-alist #'string-match))))
+        (when (consp mode) (setq mode (car mode)))
+        (when (and (symbolp mode) (fboundp mode))
+          (condition-case error
+              (progn
+                (delay-mode-hooks (funcall mode))
+                (setq delayed-mode-hooks nil)
+                (font-lock-mode 1)
+                (font-lock-ensure))
+            (error (message "History syntax highlighting unavailable: %s"
+                            (error-message-string error)))))))
+    (use-local-map (copy-keymap (or (current-local-map) (make-sparse-keymap))))
+    (local-set-key (kbd "q") #'quit-window)
+    (setq buffer-read-only t buffer-offer-save nil)
+    (set-buffer-modified-p nil)))
+
 (defun local-file-history--checkout (revision callback)
   "Load a verified REVISION into a utility buffer, then call CALLBACK."
   (local-file-history--request
@@ -424,6 +451,8 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
                  (insert text)
                  (setq buffer-file-coding-system coding))
                (special-mode)
+               (local-file-history--prepare-source-view nil (or (plist-get row :visited)
+                                                               (plist-get row :path)))
                (funcall callback buffer row))
            (delete-file file)))))))
 
@@ -443,11 +472,12 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
   (local-file-history--checkout
    row (lambda (old _row)
          (if (not (buffer-live-p source)) (kill-buffer old)
+           (with-current-buffer old (local-file-history--prepare-source-view source))
            (let ((current (generate-new-buffer " *local-file-history current*")))
              (with-current-buffer current
                (insert (with-current-buffer source
                          (save-restriction (widen) (buffer-substring-no-properties (point-min) (point-max)))))
-               (setq buffer-read-only t))
+               (local-file-history--prepare-source-view source))
              (funcall local-file-history-diff-function old current))))))
 
 (defun local-file-history--ensure-undo-capacity (bytes)
@@ -583,19 +613,36 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
              (message "Applied %s history changes; one undo step; buffer remains unsaved" (length hunks))
              (when after (funcall after)))))))))
 
-(defun local-file-history--compare-hunk (hunk)
+(defun local-file-history--compare-hunk (hunk &optional source)
   "Compare exact current and historical hunk text with the configured tool."
   (let ((old (generate-new-buffer " *local-history historical hunk*"))
         (current (generate-new-buffer " *local-history current hunk*")))
-    (with-current-buffer old (insert (plist-get hunk :replacement)) (setq buffer-read-only t))
-    (with-current-buffer current (insert (plist-get hunk :expected)) (setq buffer-read-only t))
+    (with-current-buffer old
+      (insert (plist-get hunk :replacement)) (local-file-history--prepare-source-view source))
+    (with-current-buffer current
+      (insert (plist-get hunk :expected)) (local-file-history--prepare-source-view source))
     (funcall local-file-history-diff-function old current)))
 
-(defun local-file-history--preview-hunk (hunk)
+(defun local-file-history--preview-hunk (hunk &optional source)
   (let ((buffer (get-buffer-create "*Local History Change*")))
     (with-current-buffer buffer
       (let ((inhibit-read-only t))
-        (erase-buffer) (insert (plist-get hunk :diff)) (diff-mode) (setq buffer-read-only t)))
+        (erase-buffer) (insert (plist-get hunk :diff))
+        ;; Real filenames let Diff mode infer the language; hunk-only avoids
+        ;; reopening the source or fetching unrelated Git revisions.
+        (when-let* ((path (and (buffer-live-p source)
+                              (buffer-local-value 'buffer-file-name source))))
+          (goto-char (point-min))
+          (when (looking-at "--- [^\n]*\n[+][+][+] [^\n]*\n")
+            (replace-match (format "--- %s\n+++ %s\n"
+                                   (file-name-nondirectory path) (file-name-nondirectory path)) t t)))
+        (delay-mode-hooks (diff-mode))
+        (setq delayed-mode-hooks nil)
+        (setq-local diff-font-lock-syntax (and local-file-history-syntax-highlighting 'hunk-only))
+        (font-lock-mode 1)
+        (font-lock-ensure)
+        (goto-char (point-min))
+        (setq buffer-read-only t)))
     (display-buffer buffer)))
 
 (defun local-file-history--apply-and-refresh (hunks source tick result)
@@ -640,9 +687,10 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
           (helm :sources (list (helm-make-source
 				(if (plist-get result :partial) "Region changes (partial; SPC mark, a apply)" "Region changes (SPC mark, a apply)")
 				'helm-source-sync :candidates candidates :multiline nil :keymap map
-				:action (list (cons "Compare change (configured tool)" #'local-file-history--compare-hunk)
+				:action (list (cons "Compare change (configured tool)"
+                                                           (lambda (hunk) (local-file-history--compare-hunk hunk source)))
                                               (cons "Apply marked/current changes" apply-action))
-				:persistent-action #'local-file-history--preview-hunk))
+				:persistent-action (lambda (hunk) (local-file-history--preview-hunk hunk source))))
                 :buffer "*Local History Region*"))
       (let ((choices (completing-read-multiple "Changes to apply (comma-separated): " candidates nil t)))
         (when choices
