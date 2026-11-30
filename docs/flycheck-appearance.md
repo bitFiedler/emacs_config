@@ -222,3 +222,20 @@ Reload `bookmarks_config.el` to apply this change. Fifteen bookmark tests pass,
 including fixed-slot structure and colour/glyph preservation across add/remove,
 plus the fifteen diagnostic tests and independent startup test. This verifies
 display specifications; visual appearance still needs review in graphical Emacs.
+
+## More than one finding: inverted slot-two icon
+
+The graphical diagnostic icon in slot two now uses inverse video when its source
+line has more than one diagnostic overlay. It retains the highest-severity glyph,
+with foreground/background swapped; the bookmark, spacing and position are not
+changed. One remaining finding returns to the normal icon. This applies with
+or without a bookmark and counts all severity levels, including information.
+All messages remain available through the diagnostic interfaces; icon help text
+also reports the number of findings. If both engines are manually enabled,
+their reported findings each count; identical reports are not deduplicated here.
+
+`my/bookmark-diagnostic-invert-multiple` defaults to t; set it to nil and run
+`my/bookmarks-refresh-terminal-markers` to disable this cue. Reload the bookmark
+module to apply the update. Sixteen bookmark tests pass, including multiple to
+single transitions, bookmark independence and disabling the inversion option.
+Terminal presentation remains unchanged by this graphical-slot feature.

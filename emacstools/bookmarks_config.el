@@ -137,6 +137,11 @@ Use a simple character such as B if the terminal lacks that font."
   "Exact graphical pixel gap between a bookmark and its diagnostic icon."
   :type 'natnum :group 'bm)
 
+(defcustom my/bookmark-diagnostic-invert-multiple t
+  "Invert slot two when a graphical source line has multiple diagnostics.
+Applies with or without a bookmark.  The highest-severity icon is retained."
+  :type 'boolean :group 'bm)
+
 (defun my/bookmarks--margin-display-string (icons)
   "Build direct margin specifications for ICONS and its pixel spacers.
 Display strings do not interpret nested display properties.  Therefore each
@@ -195,15 +200,21 @@ Restore independent terminal indicators through window-specific copies."
                   (overlay-put copy 'before-string original)
                   (push copy my/bookmarks--terminal-overlays))))))))
     (if (= severity 0) bookmark-icon
-      (concat bookmark-icon
-              (propertize " " 'display `(space :width (,my/bookmark-diagnostic-gap)))
-              (if (require 'nerd-icons nil t)
-                  (let ((nerd-icons-scale-factor 1.0))
-                    (nerd-icons-codicon
-                     (pcase severity (3 "nf-cod-error") (2 "nf-cod-warning") (_ "nf-cod-info"))
-                     :face face :height (if (boundp 'my/flycheck-icon-height)
-                                            my/flycheck-icon-height 0.8)))
-                (propertize "!" 'face face))))))
+      (let ((icon (if (require 'nerd-icons nil t)
+                      (let ((nerd-icons-scale-factor 1.0))
+                        (nerd-icons-codicon
+                         (pcase severity (3 "nf-cod-error") (2 "nf-cod-warning") (_ "nf-cod-info"))
+                         :face face :height (if (boundp 'my/flycheck-icon-height)
+                                                my/flycheck-icon-height 0.8)))
+                    (propertize "!" 'face face))))
+        (when (and my/bookmark-diagnostic-invert-multiple (> (length diagnostics) 1))
+          (add-face-text-property 0 (length icon) '(:inverse-video t) nil icon))
+        (put-text-property 0 (length icon) 'help-echo
+                           (format "%d diagnostic%s on this line; highest severity shown"
+                                   (length diagnostics) (if (= (length diagnostics) 1) "" "s")) icon)
+        (concat bookmark-icon
+                (propertize " " 'display `(space :width (,my/bookmark-diagnostic-gap)))
+                icon)))))
 
 (defun my/bookmarks--empty-bookmark-slot (window)
   "Reserve exactly the width of WINDOW's graphical bookmark glyph."

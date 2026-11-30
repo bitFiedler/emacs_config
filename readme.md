@@ -3249,3 +3249,10 @@ Graphical gutter positions are now fixed: bookmark in the first slot, diagnostic
 in the second. Without a bookmark, the first slot reserves the bookmark glyph's
 measured pixel width; toggling it no longer moves the diagnostic. The four-column
 gutter, one-pixel separator and existing terminal layout are retained.
+
+When a graphical line has multiple diagnostic findings, the slot-two icon is
+inverted (foreground/background swapped) to signal additional messages. A single
+finding uses the normal icon. The highest severity remains selected and the
+bookmark stays unchanged. Disable with
+`my/bookmark-diagnostic-invert-multiple` (default t). The icon's help text includes
+the number of findings.
