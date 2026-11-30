@@ -205,6 +205,45 @@ Restore independent terminal indicators through window-specific copies."
                                             my/flycheck-icon-height 0.8)))
                 (propertize "!" 'face face))))))
 
+(defun my/bookmarks--empty-bookmark-slot (window)
+  "Reserve exactly the width of WINDOW's graphical bookmark glyph."
+  (let* ((nerd-icons-scale-factor 1.0)
+         (glyph (if (require 'nerd-icons nil t)
+                    (nerd-icons-faicon "nf-fa-bookmark"
+                                      :face 'my/bookmark-terminal-marker
+                                      :height my/bookmark-graphical-icon-height)
+                  my/bookmark-terminal-symbol))
+         (width (with-selected-window window (max 1 (string-pixel-width glyph)))))
+    (concat (propertize " " 'display `(space :width (,my/bookmark-graphical-icon-padding)))
+            (propertize " " 'display `(space :width (,width))))))
+
+(defun my/bookmarks--diagnostic-slots (window bookmarks)
+  "Keep graphical diagnostic icons in slot two, even without BOOKMARKS."
+  (when (and my/bookmark-terminal-markers (display-graphic-p (window-frame window)))
+    (with-current-buffer (window-buffer window)
+      (save-restriction
+        (widen)
+        (let ((lines (make-hash-table :test #'eql)))
+          (dolist (bookmark bookmarks)
+            (puthash (save-excursion (goto-char (overlay-start bookmark))
+                                    (line-beginning-position)) t lines))
+          (dolist (overlay (overlays-in (point-min) (point-max)))
+            (when (and (or (overlay-get overlay 'flycheck-error)
+                           (overlay-get overlay 'flymake-diagnostic))
+                       (or (overlay-get overlay 'before-string)
+                           (gethash overlay my/bookmarks--combined-originals)))
+              (let ((line (save-excursion (goto-char (overlay-start overlay))
+                                          (line-beginning-position))))
+                (unless (gethash line lines)
+                  (puthash line t lines)
+                  (let* ((icon (my/bookmarks--combined-icon
+                                (my/bookmarks--empty-bookmark-slot window) overlay window))
+                         (marker (make-overlay line line (current-buffer))))
+                    (overlay-put marker 'window window)
+                    (overlay-put marker 'my/diagnostic-fixed-slot t)
+                    (overlay-put marker 'before-string (my/bookmarks--margin-display-string icon))
+                    (push marker my/bookmarks--terminal-overlays)))))))))))
+
 (defun my/bookmarks-refresh-terminal-markers (&rest _)
   "Refresh window-specific Nerd Font ribbons while preserving existing margins."
   (unless my/bookmarks--refreshing
@@ -251,7 +290,8 @@ Restore independent terminal indicators through window-specific copies."
                              (if (display-graphic-p frame)
                                  (my/bookmarks--margin-display-string icon)
                                (propertize " " 'display `((margin left-margin) ,icon))))
-                (push marker my/bookmarks--terminal-overlays)))))))))
+                (push marker my/bookmarks--terminal-overlays)))
+            (my/bookmarks--diagnostic-slots window bookmarks)))))))
 
 (defun my/bookmarks--after-edit (_overlay after &rest _)
   "Follow the bookmark after its upstream edit hook adjusts its bounds."

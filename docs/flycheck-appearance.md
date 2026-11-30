@@ -206,3 +206,19 @@ No language server restart is required. Fifteen diagnostic tests, fourteen
 bookmark tests and the lazy-startup test pass, including six findings on one
 line, higher-severity replacement, Eglot handoff, and bookmark removal without
 resurrecting extra diagnostic markers. Physical GUI rendering is not implied.
+
+## Fixed graphical slots
+
+The first graphical slot is always reserved for the bookmark ribbon; the second
+contains the single highest-severity diagnostic. Without a bookmark, the first
+slot is a direct pixel-space display matching the ribbon's measured glyph width
+in that window. Outer padding and the one-pixel separator are the same with or
+without a bookmark. The status therefore no longer changes position when a
+bookmark is toggled. A per-window overlay renders diagnostic-only lines too,
+while preserving source diagnostic messages and underlines. Terminal rendering
+is unchanged. The compact four-column graphical gutter is retained.
+
+Reload `bookmarks_config.el` to apply this change. Fifteen bookmark tests pass,
+including fixed-slot structure and colour/glyph preservation across add/remove,
+plus the fifteen diagnostic tests and independent startup test. This verifies
+display specifications; visual appearance still needs review in graphical Emacs.

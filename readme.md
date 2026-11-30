@@ -3244,3 +3244,8 @@ Diagnostic markers are aggregated per source line: only the highest severity
 A graphical bookmark adds one ribbon alongside that icon. Diagnostic messages,
 underlines and navigation remain available. `my/diagnostics-prefer-eglot`
 (default t) controls automatic Flycheck suspension in Eglot-managed buffers.
+
+Graphical gutter positions are now fixed: bookmark in the first slot, diagnostic
+in the second. Without a bookmark, the first slot reserves the bookmark glyph's
+measured pixel width; toggling it no longer moves the diagnostic. The four-column
+gutter, one-pixel separator and existing terminal layout are retained.
