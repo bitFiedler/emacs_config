@@ -77,7 +77,7 @@
                (before (overlay-get marker 'before-string)))
           (should (equal display '((margin left-margin) (space :width (1)))))
           (should (string-match-p "" (cadr (get-text-property 1 'display before)))))
-        (should (equal (window-margins) '(5 . 1)))))))
+        (should (equal (window-margins) '(4 . 1)))))))
 
 (ert-deftest my/bookmarks-terminal-markers-follow-window-buffer-switches ()
   (my/bookmarks-test-window

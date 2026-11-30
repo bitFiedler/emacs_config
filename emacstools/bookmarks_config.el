@@ -48,7 +48,7 @@ and persistent bookmarks in graphical and terminal frames. Run
   "Graphical pixels before the bookmark glyph, keeping adjacent marks compact."
   :type 'natnum :group 'bm)
 
-(defcustom my/bookmark-graphical-column-width 5
+(defcustom my/bookmark-graphical-column-width 4
   "Minimum graphical gutter width in character columns for both symbols.
 Unlike icon padding, this changes the space reserved beside the text.
 Run `my/bookmarks-refresh-terminal-markers' after changing it."
