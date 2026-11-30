@@ -174,10 +174,14 @@ Restore independent terminal indicators through window-specific copies."
              (rank (pcase kind ((or 'error :error) 3) ((or 'warning :warning) 2) (_ 1))))
         (when (> rank severity)
           (setq severity rank
-                face (if error
-                         (intern (format "flycheck-fringe-%s" kind))
-                       (pcase rank (3 'flymake-error-fringe)
-                         (2 'flymake-warning-fringe) (_ 'flymake-note-fringe)))))
+                ;; Use the same severity palette regardless of which checker
+                ;; happened to report first.  A bookmark must not recolor it.
+                face (let* ((name (pcase rank (3 "error") (2 "warning") (_ "note")))
+                            (shared (intern (concat "my/diagnostic-font-" name))))
+                       (if (facep shared) shared
+                         (if error (intern (format "flycheck-fringe-%s" kind))
+                           (pcase rank (3 'flymake-error-fringe)
+                             (2 'flymake-warning-fringe) (_ 'flymake-note-fringe)))))))
         (unless (gethash overlay my/bookmarks--combined-originals)
           (when-let* ((original (overlay-get overlay 'before-string)))
             (puthash overlay original my/bookmarks--combined-originals)

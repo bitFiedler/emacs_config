@@ -3232,3 +3232,9 @@ Pixel spacing for the bookmark/diagnostic pair is emitted as direct margin
 space specifications: nested `display` properties inside replacement strings
 are ignored by Emacs. The graphical gutter default is four columns to
 avoid clipping; reducing that width does not tighten the inter-icon separator.
+
+Flymake and Flycheck diagnostic icons now share the same severity palette even
+when combined with a bookmark; the ribbon keeps its orange. Flymake uses one
+Nerd Font glyph with an explicit named face, no trailing font-space, and retained
+mouse/help properties. Both diagnostic engines remain enabled; duplicate
+ShellCheck reporting is a separate configuration choice.

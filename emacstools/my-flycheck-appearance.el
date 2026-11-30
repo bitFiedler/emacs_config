@@ -171,6 +171,20 @@ and right margins, and avoid setting unchanged geometry from a window hook."
             (when-let* ((err (overlay-get overlay 'flycheck-error)))
               (flycheck--setup-highlighting err overlay))))))))
 
+(defun my/diagnostic-font--flymake-display (original type where)
+  "Preserve a real font face on Flymake margin strings.
+Flymake's generic wrapper may replace the glyph's family with nested face
+inheritance; that can yield a missing-glyph box.  Keep its mouse/help properties."
+  (let ((display (funcall original type where)))
+    (when (and (eq where 'margins) (stringp (cadr display)))
+      (let* ((kind (flymake--lookup-type-property type 'flymake-type-name))
+             (face (and kind (intern (format "my/diagnostic-font-%s" kind)))))
+        (when (and face (facep face))
+          (add-text-properties 0 (length (cadr display))
+                               (list 'face face 'font-lock-face face)
+                               (cadr display)))))
+    display))
+
 (defun my/diagnostic-font-markers-flymake (&rest _)
   "Use Nerd Font margin symbols for Flymake, including Eglot diagnostics."
   (when (boundp 'flymake-indicator-type)
@@ -188,11 +202,15 @@ and right margins, and avoid setting unchanged geometry from a window hook."
                             (propertize "!" 'face face))))
                (let ((font-face (intern (format "my/diagnostic-font-%s" kind))))
                  (unless (facep font-face) (make-face font-face))
-                 (set-face-attribute font-face nil :inherit face
+                 (set-face-attribute font-face nil :inherit 'default
+                                     :foreground (alist-get (if (eq kind 'note) 'info kind)
+                                                            my/flycheck-colors)
+                                     :background 'unspecified :box nil :underline nil
+                                     :weight 'normal :slant 'normal
                                      :family (or (plist-get (get-text-property 0 'face icon) :family)
                                                  "Symbols Nerd Font Mono")
                                      :height my/flycheck-icon-height)
-                 (list kind (concat icon (my/diagnostic-icon-space)) font-face))))
+                 (list kind icon font-face))))
            '((error "nf-cod-error" flymake-error-fringe)
              (warning "nf-cod-warning" flymake-warning-fringe)
              (note "nf-cod-info" flymake-note-fringe))))
@@ -216,6 +234,7 @@ and right margins, and avoid setting unchanged geometry from a window hook."
     (my/flycheck--sync-window-margins)))
 
 (with-eval-after-load 'flymake
+  (advice-add 'flymake--bs-display :around #'my/diagnostic-font--flymake-display)
   (add-hook 'flymake-mode-hook #'my/diagnostic-font-markers-flymake)
   (my/diagnostic-font-markers-flymake))
 

@@ -157,3 +157,25 @@ For an already-running session, explicitly set the compact gutter and reload:
 
 The setting controls the added separator between glyph cells; any blank bearings
 inside the font glyph itself remain. A zero-pixel separator is also supported.
+
+## Stable diagnostic colours beside bookmarks
+
+Flycheck and Flymake can report the same ShellCheck findings through different
+paths (Flycheck's checker and bash-language-server/Eglot). Both remain enabled;
+this presentation change does not remove duplicate reports. In addition, line
+221 in the inspected script genuinely had two SC2254 findings at different
+columns, so several overlays can exist even with a single checker.
+
+Diagnostic glyphs now use the same configured severity palette with or without
+a bookmark: error red, warning amber, information blue, from
+`my/flycheck-colors`. The combined renderer no longer changes colours according
+to which checker wins a same-severity tie. The bookmark ribbon retains orange.
+
+Flymake margin glyphs now carry an explicit named Nerd Font face after its
+wrapper runs, rather than nested inheritance that can lose the font family.
+The trailing font-space has also been removed: each Flymake marker is exactly
+one glyph. Mouse/help properties are retained. This addresses likely causes of
+a missing-glyph rectangle; the actual reported rectangle was not visually
+inspected. Thirteen bookmark tests, thirteen diagnostic presentation tests and
+the independent lazy-startup test pass, including standalone/combined colour
+identity and single-glyph font-face assertions.

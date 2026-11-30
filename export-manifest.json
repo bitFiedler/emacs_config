@@ -38,8 +38,8 @@
   {
     "source": "emacstools/bookmarks_config.el",
     "destination": "emacstools/bookmarks_config.el",
-    "source_sha256": "cc8095019e5d40b415db9b42846bb82b8762cab587859b2e1df379858107a4f9",
-    "export_sha256": "cc8095019e5d40b415db9b42846bb82b8762cab587859b2e1df379858107a4f9"
+    "source_sha256": "5a84b23c3c00a211a3052810a157735d648e29ff47c397434b7c95b1ccc429ec",
+    "export_sha256": "5a84b23c3c00a211a3052810a157735d648e29ff47c397434b7c95b1ccc429ec"
   },
   {
     "source": "emacstools/c_cpp_templates.el",
@@ -248,14 +248,14 @@
   {
     "source": "emacstools/my-flycheck-appearance.el",
     "destination": "emacstools/my-flycheck-appearance.el",
-    "source_sha256": "00bbc1cf7546568827130f5c46ba4c8599018a30003686393857c27caa3a0713",
-    "export_sha256": "00bbc1cf7546568827130f5c46ba4c8599018a30003686393857c27caa3a0713"
+    "source_sha256": "87d633b12ba7039283a85c33318d3b0770b00d822977a960ed32aee9ac9efa35",
+    "export_sha256": "87d633b12ba7039283a85c33318d3b0770b00d822977a960ed32aee9ac9efa35"
   },
   {
     "source": "emacstools/my-flycheck-appearance-tests.el",
     "destination": "emacstools/my-flycheck-appearance-tests.el",
-    "source_sha256": "0071044479c4753b148cf5cc1b57d0935329b2586c5a388e3c05069680937402",
-    "export_sha256": "0071044479c4753b148cf5cc1b57d0935329b2586c5a388e3c05069680937402"
+    "source_sha256": "1a09cf194d5048fcb41dc6c7a4ffa38fbeedb12269ea7e5fe20cdbd1d1bf49a8",
+    "export_sha256": "1a09cf194d5048fcb41dc6c7a4ffa38fbeedb12269ea7e5fe20cdbd1d1bf49a8"
   },
   {
     "source": "emacstools/my-shellcheck-help.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "babac11a9c124d9b6bfe699838476d1f40fa03aa9023604c06a28e0a76c95bcc",
-    "export_sha256": "babac11a9c124d9b6bfe699838476d1f40fa03aa9023604c06a28e0a76c95bcc"
+    "source_sha256": "5449c42cdeb64fdd325649a0625c1c0ec9c2c4e9575e9969ee93ca02539010c3",
+    "export_sha256": "5449c42cdeb64fdd325649a0625c1c0ec9c2c4e9575e9969ee93ca02539010c3"
   },
   {
     "source": "emacstools/my-notes.el",

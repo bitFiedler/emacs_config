@@ -190,4 +190,27 @@
         (my/bookmarks-refresh-terminal-markers)
         (should (equal (window-margins) '(3 . 1)))))))
 
+(ert-deftest my/bookmarks-combined-diagnostic-preserves-standalone-colour ()
+  (load-file (expand-file-name "my-flycheck-appearance.el" my/bookmarks-test-directory))
+  (require 'flymake)
+  (my/diagnostic-font-markers-flymake)
+  (my/bookmarks-test-window
+    (let* ((diagnostic (flymake-make-diagnostic (current-buffer) 1 4 :warning "warning"))
+           (overlay (make-overlay 1 4))
+           (standalone (cadr (flymake--bs-display :warning 'margins)))
+           (original-face (get-text-property 0 'face standalone)))
+      (unwind-protect
+          (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t)))
+            (overlay-put overlay 'flymake-diagnostic diagnostic)
+            (overlay-put overlay 'before-string
+                         (propertize "!" 'display `((margin left-margin) ,standalone)))
+            (bm-bookmark-add)
+            (let* ((before (overlay-get (car my/bookmarks--terminal-overlays) 'before-string))
+                   (icon (cadr (get-text-property 3 'display before)))
+                   (face (get-text-property 0 'face icon)))
+              (should (eq (plist-get face :inherit) original-face))
+              (should (equal (face-attribute original-face :foreground)
+                             (alist-get 'warning my/flycheck-colors)))))
+        (delete-overlay overlay)))))
+
 (ert-run-tests-batch-and-exit)
