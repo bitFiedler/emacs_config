@@ -77,7 +77,7 @@
                (icon (cadr display)))
           (should (equal (car display) '(margin left-margin)))
           (should (string-match-p "" icon))
-          (should (equal (get-text-property 0 'display icon) '(space :width (4)))))
+          (should (equal (get-text-property 0 'display icon) '(space :width (1)))))
         (should (equal (window-margins) '(5 . 1)))))))
 
 (ert-deftest my/bookmarks-terminal-markers-follow-window-buffer-switches ()

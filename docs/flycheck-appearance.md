@@ -88,7 +88,9 @@ automatic margin resizing is disabled; the window gutter hook reserves space.
 
 Bookmarks now use actual Nerd Font ribbons in graphical and terminal margins.
 Graphical editing windows reserve five columns, use 80% bookmark glyphs and a
-four-pixel left safety gap. Terminal ribbons retain the existing one-cell layout.
+one-pixel leading gap (`my/bookmark-graphical-icon-padding`). Diagnostic trailing
+spacing is also one pixel (`my/diagnostic-icon-spacing`), replacing a full
+character space. Flycheck retains its four-pixel left safety padding. Terminal ribbons retain the existing one-cell layout.
 Reload both modules to remove existing bookmark fringe markers:
 
 ```elisp

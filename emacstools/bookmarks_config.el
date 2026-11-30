@@ -44,6 +44,10 @@ and persistent bookmarks in graphical and terminal frames. Run
   "Graphical Nerd Font bookmark size, relative to the buffer font."
   :type 'float :group 'bm)
 
+(defcustom my/bookmark-graphical-icon-padding 1
+  "Graphical pixels before the bookmark glyph, keeping adjacent marks compact."
+  :type 'natnum :group 'bm)
+
 (defcustom my/bookmark-terminal-markers t
   "Show Nerd Font ribbons and reserve a stable gutter in editing windows.
 Applies to graphical and terminal windows; name retained for compatibility."
@@ -147,7 +151,8 @@ Use a simple character such as B if the terminal lacks that font."
                                             (overlay-buffer bookmark)))
                      (icon (if (and (display-graphic-p frame) (require 'nerd-icons nil t))
                                (let ((nerd-icons-scale-factor 1.0))
-                                 (concat (propertize " " 'display '(space :width (4)))
+                                 (concat (propertize " " 'display
+                                                     `(space :width (,my/bookmark-graphical-icon-padding)))
                                          (nerd-icons-faicon "nf-fa-bookmark"
                                                            :face 'my/bookmark-terminal-marker
                                                            :height my/bookmark-graphical-icon-height)))

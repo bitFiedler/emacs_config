@@ -1251,7 +1251,7 @@ A mouse highlight is not by itself a clipboard copy in your configuration. In no
 
 ## Bookmarks
 
-`bookmarks_config.el` configures the external `bm` package, enables cycling across buffers and retains line highlighting. Both graphical and terminal windows now display the actual Nerd Font `nf-fa-bookmark` (U+F02E, ) in the left margin. Graphical icons use `my/bookmark-graphical-icon-height` (default 0.8), a four-pixel leading safety gap and a stable five-column gutter with room for diagnostic markers. Old bookmark fringe before-strings are removed on reload. Native Emacs boundary/wrapping arrows retain their required bitmap rendering.
+`bookmarks_config.el` configures the external `bm` package, enables cycling across buffers and retains line highlighting. Both graphical and terminal windows now display the actual Nerd Font `nf-fa-bookmark` (U+F02E, ) in the left margin. Graphical icons use `my/bookmark-graphical-icon-height` (default 0.8), a compact one-pixel leading gap (`my/bookmark-graphical-icon-padding`) and a stable five-column gutter with room for diagnostic markers. Old bookmark fringe before-strings are removed on reload. Native Emacs boundary/wrapping arrows retain their required bitmap rendering.
 
 Terminal Emacs has no graphical fringe. It displays the **actual Nerd Font ribbon glyph** at normal weight in a fixed one-cell left column beside the editing area/line numbers. There is no extra blank padding. Terminal glyphs occupy character cells and cannot be shrunk with Emacs pixel-height settings. Each marker overlay belongs to its specific window, so graphical and terminal frames can show the same buffer with their own font sizing. Editing windows keep that column even when they have no bookmarks, so toggling a bookmark does not move text or line numbers. Existing left margins are reused rather than enlarged; a wider existing margin is preserved. The original margin is restored when markers are disabled or the window switches to a non-editing utility buffer. A reload can adjust the old two-cell layout once; subsequent bookmark toggles keep the layout stable. Marker updates follow bookmark addition, removal, redraw and edits without inserting any buffer text.
 
@@ -3216,3 +3216,8 @@ retention protection and backup verification/merge. An isolated real terminal
 Emacs verified Helm marking, applying, refresh, quoted input, cancellation and
 undo with a temporary store. Graphical Ediff and a live Waypipe interruption
 still require device testing. Full personal init was not loaded by automated tests.
+
+Graphical diagnostic glyphs use a compact one-pixel trailing gap
+(`my/diagnostic-icon-spacing`), rather than a full character space. Bookmark
+leading padding is one pixel; Flycheck's four-pixel outer safety padding remains.
+Terminal marker spacing remains unchanged.

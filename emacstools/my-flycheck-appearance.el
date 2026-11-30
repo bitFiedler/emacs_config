@@ -17,6 +17,16 @@
 Run `my/flycheck-appearance-apply' after changing this option."
   :type 'natnum :group 'my/flycheck-appearance)
 
+(defcustom my/diagnostic-icon-spacing 1
+  "Graphical pixels after a diagnostic glyph; terminals retain one space."
+  :type 'natnum :group 'my/flycheck-appearance)
+
+(defun my/diagnostic-icon-space ()
+  "Return compact graphical spacing, or an ordinary terminal space."
+  (if (display-graphic-p)
+      (propertize " " 'display `(space :width (,my/diagnostic-icon-spacing)))
+    " "))
+
 (defun my/flycheck--minimum-margin (&optional frame)
   "Columns needed for an icon, spacing and graphical safety padding on FRAME."
   (+ 2 (if (display-graphic-p frame)
@@ -114,7 +124,7 @@ and right margins, and avoid setting unchanged geometry from a window hook."
         (put level 'flycheck-fringe-bitmaps (cons small large))))))
 
 (defun my/flycheck--icon (level)
-  "Return a LEVEL icon followed by one column of spacing."
+  "Return a LEVEL icon with compact graphical or one-cell terminal spacing."
   (let* ((face (intern (format "flycheck-fringe-%s" level)))
          (name (format "nf-cod-%s" level))
          (fallback (pcase level ('error "!") ('warning "!") (_ "i"))))
@@ -125,7 +135,7 @@ and right margins, and avoid setting unchanged geometry from a window hook."
                 (let ((nerd-icons-scale-factor 1.0))
                   (nerd-icons-codicon name :face face :height my/flycheck-icon-height))
               (propertize fallback 'face face))
-            " ")))
+            (my/diagnostic-icon-space))))
 
 (defun my/flycheck-appearance-apply (&rest _)
   "Apply diagnostic icons and faces, including after theme/frame changes."
@@ -182,7 +192,7 @@ and right margins, and avoid setting unchanged geometry from a window hook."
                                      :family (or (plist-get (get-text-property 0 'face icon) :family)
                                                  "Symbols Nerd Font Mono")
                                      :height my/flycheck-icon-height)
-                 (list kind (concat icon " ") font-face))))
+                 (list kind (concat icon (my/diagnostic-icon-space)) font-face))))
            '((error "nf-cod-error" flymake-error-fringe)
              (warning "nf-cod-warning" flymake-warning-fringe)
              (note "nf-cod-info" flymake-note-fringe))))
