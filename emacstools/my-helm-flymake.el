@@ -2,17 +2,17 @@
 (require 'cl-lib)
 (require 'flymake)
 (require 'project)
-(defgroup my/helm-flymake nil "Flymake navigation with Helm." :group 'flymake)
-(defcustom my/helm-flymake-follow t
+(defgroup helm-flymake nil "Flymake navigation with Helm." :group 'flymake)
+(defcustom helm-flymake-follow t
   "Follow the selected diagnostic automatically in each new Helm session."
-  :type 'boolean :group 'my/helm-flymake)
+  :type 'boolean :group 'helm-flymake)
 (defvar helm-map)
 (defvar helm-full-frame)
 (defvar helm-follow-mode-persistent)
 (declare-function helm "helm" (&rest args))
 (declare-function helm-make-source "helm-source" (name class &rest args))
 
-(defun my/helm-flymake--candidates (buffers)
+(defun helm-flymake--candidates (buffers)
   "Collect all reported diagnostics in BUFFERS, ordered by location."
   (cl-loop for buffer in buffers when (buffer-live-p buffer) append
            (with-current-buffer buffer
@@ -33,7 +33,7 @@
                                 (copy-marker (point)))))))))
 
 ;;;###autoload
-(defun my/helm-flymake (&optional project-wide)
+(defun helm-flymake (&optional project-wide)
   "List every current-buffer Flymake diagnostic in Helm.
 With prefix PROJECT-WIDE, include live buffers in the current project.
 C-c f toggles automatic following; C-z previews manually.  RET accepts
@@ -43,7 +43,7 @@ This lists already reported diagnostics, without starting checks."
   (unless (and (require 'helm nil t) (require 'helm-source nil t))
     (user-error "Helm is not installed"))
   (let* ((project (and project-wide (project-current t)))
-         (candidates (my/helm-flymake--candidates
+         (candidates (helm-flymake--candidates
                       (if project (project-buffers project) (list (current-buffer)))))
          (origin-window (selected-window))
          (configuration (current-window-configuration))
@@ -70,7 +70,7 @@ This lists already reported diagnostics, without starting checks."
                    "Flymake: C-c f follow on/off; C-z preview; RET jump; C-g cancel"
                    'helm-source-sync
                    :candidates candidates :keymap map
-                   :follow (if my/helm-flymake-follow 1 -1) :follow-delay 0.1
+                   :follow (if helm-flymake-follow 1 -1) :follow-delay 0.1
                    :persistent-action (cons #'visit 'never-split)
                    :action (list (cons "Jump to diagnostic"
                                        (lambda (marker)
