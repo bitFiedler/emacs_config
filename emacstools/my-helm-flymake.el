@@ -72,6 +72,8 @@ This lists already reported diagnostics, without starting checks."
                    :candidates candidates :keymap map
                    :follow (if helm-flymake-follow 1 -1) :follow-delay 0.1
                    :persistent-action (cons #'visit 'never-split)
+                   ;; Helm's inferred header assumes list-shaped closures.
+                   :persistent-help "Preview diagnostic; C-c f toggles following"
                    :action (list (cons "Jump to diagnostic"
                                        (lambda (marker)
                                          (visit marker) (setq accepted t)))))

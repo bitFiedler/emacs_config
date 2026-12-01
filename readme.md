@@ -3290,4 +3290,4 @@ it is not a guarantee of runtime function availability.
 
 ## Helm Flymake diagnostics
 
-`M-x helm-flymake` lists all current-buffer Flymake diagnostics; prefix `C-u` includes open project buffers. Automatic following defaults on; `C-c f` toggles it, `C-z` previews, `RET` jumps and `C-g` restores the starting view. Customize `helm-flymake-follow` for the default. See [Helm Flymake](docs/helm-flymake.md).
+`M-x helm-flymake` lists all current-buffer Flymake diagnostics; prefix `C-u` includes open project buffers. Automatic following defaults on; `C-c f` toggles it, `C-z` previews, `RET` jumps and `C-g` restores the starting view. Customize `helm-flymake-follow` for the default. The preview header supports Emacs 31 lexical closures. See [Helm Flymake](docs/helm-flymake.md).

@@ -13,4 +13,4 @@ Set `helm-flymake-follow` to `nil` to disable automatic following by default. Ex
 
 Load into a running session with `M-: (load-file "~/emacstools/my-helm-flymake.el")`. Helm loads only when the command is invoked. Requires the existing Helm package and built-in Flymake/project libraries.
 
-Validation: isolated ERT covers severity collection, location ordering, narrowed buffers, follow setup, its toggle binding and cancellation after preview. Interactive GUI appearance was not verified.
+Validation: isolated ERT covers severity collection, location ordering, narrowed buffers, follow setup, its toggle binding and cancellation after preview. Real Helm source/header construction is also tested with lexical preview closures (Emacs 31 compatibility). An explicit preview help header avoids Helm trying to interpret a compiled closure as a list. Interactive GUI appearance was not verified.

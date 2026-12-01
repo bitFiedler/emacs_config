@@ -39,4 +39,23 @@
                      (should (= (point) 8))))))
         (helm-flymake)
         (should (= (point) 2))))))
+(ert-deftest helm-flymake-real-source-with-lexical-preview ()
+  ;; Emacs 31 closures are not necessarily lists.  Exercise Helm's actual
+  ;; source/header construction, rather than mocking away that boundary.
+  (with-temp-buffer
+    (switch-to-buffer (current-buffer))
+    (insert "first\nsecond\n")
+    (goto-char 2)
+    (let ((diag (flymake-make-diagnostic (current-buffer) 8 9 :warning "warn")))
+      (cl-letf (((symbol-function 'flymake-diagnostics) (lambda (&rest _) (list diag)))
+                ((symbol-function 'helm)
+                 (lambda (&rest args)
+                   (let* ((source (plist-get args :sources))
+                          (preview (cdr (assq 'persistent-action source)))
+                          (marker (cdar (cdr (assq 'candidates source)))))
+                     (should (stringp (cdr (assq 'header-line source))))
+                     (funcall (car preview) marker)
+                     (should (= (point) 8))))))
+        (helm-flymake)
+        (should (= (point) 2))))))
 (ert-run-tests-batch-and-exit)

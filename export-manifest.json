@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "56d779853853fdbda0e77ca7c0e2bc0d00cc840b5daa08f66db983c2b2131e84",
-    "export_sha256": "56d779853853fdbda0e77ca7c0e2bc0d00cc840b5daa08f66db983c2b2131e84"
+    "source_sha256": "f80f594c21b2f86fbeebc474024a2a85e59af5201fecf0c04aa26784c431a5aa",
+    "export_sha256": "f80f594c21b2f86fbeebc474024a2a85e59af5201fecf0c04aa26784c431a5aa"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -464,13 +464,13 @@
   {
     "source": "emacstools/my-helm-flymake.el",
     "destination": "emacstools/my-helm-flymake.el",
-    "source_sha256": "7bd5b3ccbb0c9972a42f1dd3cb58c3d524975949d616696509e555590333c1e5",
-    "export_sha256": "7bd5b3ccbb0c9972a42f1dd3cb58c3d524975949d616696509e555590333c1e5"
+    "source_sha256": "d4ec3cbbf14b66bc02501b83941edfb022f633436ecd41130fe5ac816340fd2d",
+    "export_sha256": "d4ec3cbbf14b66bc02501b83941edfb022f633436ecd41130fe5ac816340fd2d"
   },
   {
     "source": "emacstools/my-helm-flymake-tests.el",
     "destination": "emacstools/my-helm-flymake-tests.el",
-    "source_sha256": "0848959f76f9bbad0e53d163e3d8892b170ac665b3eaec955278022fdbd5fd3e",
-    "export_sha256": "0848959f76f9bbad0e53d163e3d8892b170ac665b3eaec955278022fdbd5fd3e"
+    "source_sha256": "43a77dcc87c5678e3c463f92c0634619d3476f8e8ed962337cc50ffbcd2ec1b9",
+    "export_sha256": "43a77dcc87c5678e3c463f92c0634619d3476f8e8ed962337cc50ffbcd2ec1b9"
   }
 ]
