@@ -12,8 +12,34 @@
 (declare-function helm "helm" (&rest args))
 (declare-function helm-make-source "helm-source" (name class &rest args))
 
-(defun helm-flymake--candidates (buffers)
-  "Collect all reported diagnostics in BUFFERS, ordered by location."
+(defface helm-flymake-error
+  '((t (:foreground "#ff6b6b" :weight bold)))
+  "Error severity in the diagnostic picker." :group 'helm-flymake)
+(defface helm-flymake-warning
+  '((t (:foreground "#ffbf47" :weight bold)))
+  "Warning severity in the diagnostic picker." :group 'helm-flymake)
+(defface helm-flymake-note
+  '((t (:foreground "#63c5ef")))
+  "Informational severity in the diagnostic picker." :group 'helm-flymake)
+
+(defun helm-flymake--severity (type)
+  "Return a colored, fixed-width label for diagnostic TYPE."
+  (let* ((level (flymake--severity type))
+         (kind (cond ((>= level (flymake--severity :error)) 'error)
+                     ((>= level (flymake--severity :warning)) 'warning)
+                     (t 'note)))
+         (label (pcase kind ('error "Error") ('warning "Warning") (_ "Info"))))
+    (propertize (format "%-7s" label)
+                'face (intern (format "helm-flymake-%s" kind)))))
+
+(defun helm-flymake--columns (&optional project-wide)
+  "Return the column heading for PROJECT-WIDE or buffer diagnostics."
+  (concat (when project-wide (format "%-24s  " "Buffer"))
+          (format "%6s %4s  %-7s  %s" "Line" "Col" "Level" "Message")))
+
+(defun helm-flymake--candidates (buffers &optional project-wide)
+  "Collect all diagnostics in BUFFERS, ordered by location.
+Show the buffer column only when PROJECT-WIDE is non-nil."
   (cl-loop for buffer in buffers when (buffer-live-p buffer) append
            (with-current-buffer buffer
              (save-restriction
@@ -24,11 +50,18 @@
                         collect
                         (save-excursion
                           (goto-char (flymake-diagnostic-beg diag))
-                          (cons (format "%s:%d:%d  %-8s %s"
-                                        (buffer-name) (line-number-at-pos)
-                                        (1+ (current-column))
-                                        (flymake-diagnostic-type diag)
-                                        (replace-regexp-in-string
+                          (cons (concat
+                                 (when project-wide
+                                   (concat (propertize
+                                            (truncate-string-to-width
+                                             (buffer-name) 24 nil ?\s "…")
+                                            'face 'font-lock-string-face) "  "))
+                                 (propertize (format "%6d %4d"
+                                                     (line-number-at-pos)
+                                                     (1+ (current-column)))
+                                             'face 'font-lock-constant-face)
+                                 "  " (helm-flymake--severity (flymake-diagnostic-type diag))
+                                 "  " (replace-regexp-in-string
                                          "[\n\r]+" " " (flymake-diagnostic-text diag)))
                                 (copy-marker (point)))))))))
 
@@ -44,7 +77,7 @@ This lists already reported diagnostics, without starting checks."
     (user-error "Helm is not installed"))
   (let* ((project (and project-wide (project-current t)))
          (candidates (helm-flymake--candidates
-                      (if project (project-buffers project) (list (current-buffer)))))
+                      (if project (project-buffers project) (list (current-buffer))) project-wide))
          (origin-window (selected-window))
          (configuration (current-window-configuration))
          (origin (copy-marker (point)))
@@ -67,7 +100,8 @@ This lists already reported diagnostics, without starting checks."
             (define-key map (kbd "C-c f") 'helm-follow-mode)
             (helm :sources
                   (helm-make-source
-                   "Flymake: C-c f follow on/off; C-z preview; RET jump; C-g cancel"
+                   (concat "Flymake — " (if project-wide "open project buffers" (buffer-name (marker-buffer origin)))
+                           "\n" (helm-flymake--columns project-wide))
                    'helm-source-sync
                    :candidates candidates :keymap map
                    :follow (if helm-flymake-follow 1 -1) :follow-delay 0.1
