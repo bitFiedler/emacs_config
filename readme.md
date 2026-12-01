@@ -3287,3 +3287,7 @@ activation, limits, target inventory handling, false-positive risks and thirteen
 regression checks. Toggle per buffer with `M-x my/shell-call-check-mode`. This
 adds the unresolved-call analysis that source-path mapping alone cannot provide;
 it is not a guarantee of runtime function availability.
+
+## Helm Flymake diagnostics
+
+`M-x my/helm-flymake` lists all current-buffer Flymake diagnostics; prefix `C-u` includes open project buffers. Automatic following defaults on; `C-c f` toggles it, `C-z` previews, `RET` jumps and `C-g` restores the starting view. Customize `my/helm-flymake-follow` for the default. See [Helm Flymake](docs/helm-flymake.md).

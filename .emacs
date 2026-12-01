@@ -681,6 +681,9 @@ This follows existing frame alpha; it does not change frame opacity."
   :after helm
   )
 
+;; Flymake counterpart with optional automatic following.
+(load-file "~/emacstools/my-helm-flymake.el")
+
 (use-package helm-flycheck
   :ensure t
   :commands helm-flycheck
