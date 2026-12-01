@@ -3263,3 +3263,10 @@ preview uses hunk-only source highlighting alongside diff colours. Configure
 `local-file-history-syntax-highlighting` in the separate history config (enabled).
 Temporary views stay read-only and suppress source mode hooks; see the
 [runtime guide](docs/local-file-history-usage.md#syntax-highlighting-in-comparisons).
+
+For image-building projects whose scripts source target paths such as
+`/bin/helpers.sh`, configure ShellCheck source roots in `.shellcheckrc` and
+project-local Eglot/Flycheck arguments; see
+[shell source resolution](docs/shell-source-resolution.md). Helpers are parsed,
+not executed. This improves analysis without editing deployment scripts, while
+general missing-function detection remains outside ShellCheck's guarantees.
