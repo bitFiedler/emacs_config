@@ -342,6 +342,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-project-build.el`, `my-project-build.py` | Helm task chooser, compilation output following and native/Docker build execution |
 | `my-flycheck-appearance.el`, `my-shellcheck-help.el` | Programming-buffer diagnostics except scratch, readable markers and offline ShellCheck explanations |
 | `my-shell-indentation.el` | Shell-script tabs/spaces and indentation-width detection, respecting explicit local settings |
+| `my-shell-call-check.el`, `my-shell-call-check-worker.el` | Opt-in async Flymake check for unresolved literal shell calls and mapped helpers |
 | `my-ligatures.el` | Ligature styling that preserves comment/string/Org colors |
 | `my-magit-log.el` | Loaded with Magit; colored graph lanes and Nerd Font nodes, author/date/time margin |
 | `my-syslog-display.el` | Syslog terminal rendering toggle; ANSI colors and display-only CR/NUL/ESC/ellipsis handling |
@@ -3270,3 +3271,19 @@ project-local Eglot/Flycheck arguments; see
 [shell source resolution](docs/shell-source-resolution.md). Helpers are parsed,
 not executed. This improves analysis without editing deployment scripts, while
 general missing-function detection remains outside ShellCheck's guarantees.
+
+## Unresolved shell calls (opt-in prototype)
+
+`my-shell-call-check.el` is loaded at startup but starts checks only for local
+shell buffers whose project contains `.shell-call-check.json`. A separate batch
+Emacs/tree-sitter worker reads the unsaved main buffer, mapped helper files and
+configured target command roots without executing scripts. Unresolved literal
+calls produce Flymake diagnostics alongside Eglot or standalone Flycheck; missing
+sources/parse errors are explicitly marked incomplete. It retains all other
+backends and uses the existing gutter/hover presentation. There are no new keys.
+
+See [shell call checking](docs/shell-call-check.md) for the JSON configuration,
+activation, limits, target inventory handling, false-positive risks and thirteen
+regression checks. Toggle per buffer with `M-x my/shell-call-check-mode`. This
+adds the unresolved-call analysis that source-path mapping alone cannot provide;
+it is not a guarantee of runtime function availability.

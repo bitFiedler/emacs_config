@@ -987,6 +987,9 @@ but avoids huge-file slowdowns."
   (dtrt-indent-global-mode 1)
   )
 
+;; Opt-in static shell call checks; only projects with JSON configuration.
+(load-file "~/emacstools/my-shell-call-check.el")
+
 ;; Package: clean-aindent-mode
 ;; git clone https://github.com/pmarinov/clean-aindent-mode.git
 ;;(add-to-list 'load-path "~/emacstools/clean-aindent-mode")
