@@ -3291,3 +3291,5 @@ it is not a guarantee of runtime function availability.
 ## Helm Flymake diagnostics
 
 `M-x helm-flymake` lists all current-buffer Flymake diagnostics; prefix `C-u` includes open project buffers. Automatic following defaults on; `C-c f` toggles it, `C-z` previews, `RET` jumps and `C-g` restores the starting view. Customize `helm-flymake-follow` for the default. Aligned Line/Col/Level/Message columns use red errors, orange warnings and blue information; the buffer name appears once in the heading (project lists add a shortened buffer column). Severity faces are customizable. The preview header supports Emacs 31 lexical closures. See [Helm Flymake](docs/helm-flymake.md).
+
+Personal editor guides and project-local editor examples remain in `~/Documents/codex/emacs/`, outside project documentation. Changes to `.dir-locals.el`, `.shell-call-check.json` or `.shellcheckrc` must also refresh the matching internal `docs/examples/<project-name>/` copy.
