@@ -964,7 +964,7 @@ Other commands are available through `M-x`; their names are listed in the comman
 
 ### Remove a pair without deleting its contents
 
-`my-pair-editing.el` adds global shifted shortcuts. For forward deletion, place point immediately **before** the opening delimiter and press **Ctrl+Shift+D**. For backward deletion, place point **on the closing delimiter or immediately after it** and press **Alt+Shift+D**. Both preserve the enclosed text. Forward deletion uses the built-in `delete-pair`; the backward wrapper uses direct delimiter scanning so Shell mode does not include the preceding dollar sign in its expression movement.
+`my-pair-editing.el` adds global shifted shortcuts. For forward deletion, place point immediately **before** the opening delimiter and press **Ctrl+Shift+D**. For backward deletion, place point **on the closing delimiter or immediately after it** and press **Alt+Shift+D**. Both preserve the enclosed text. Forward deletion uses the built-in `delete-pair` with a targeted shell-backtick extension; the backward wrapper uses direct delimiter scanning so Shell mode does not include the preceding dollar sign in its expression movement.
 
 ```text
 Before: |(text)     Ctrl+Shift+D → |text
@@ -974,6 +974,8 @@ Before: "${HW_TYPE|}"  Alt+Shift+D → "$HW_TYPE|"
 ```
 
 Backward deletion matches pairs from `insert-pair-alist`, handles nesting and escaped delimiters, and validates the match before editing. In `"${HW_TYPE}"`, it removes only `{` and `}` and preserves the dollar sign and double quotes. A non-quote closing bracket under the cursor takes priority over one behind it. If the cursor is just after `}` and on the surrounding closing quote, it prefers the braces behind it. Unmatched delimiters raise an error without editing.
+
+Shell backtick pairs are supported in `sh-mode`, `bash-ts-mode` and interactive `shell-mode`. At the first backtick in `$(`ls /etc/${WHICHCACHE}`)`, `C-S-d` removes the two backticks, leaving `$(ls /etc/${WHICHCACHE})`. The built-in `delete-pair` receives the same extension, so `M-x delete-pair` works too. Escaped backticks are skipped and unmatched/escaped opening delimiters do not edit the text. Backward deletion recognizes backtick/backtick pairs in these modes. Existing priority for a closing bracket under point is retained; if point is on an enclosing `)` immediately after a backtick it targets those parentheses, so place point on the closing backtick to remove backticks specifically. Other modes keep their configured backtick/apostrophe conventions. Four ERT tests cover forward/backward shell backticks, escapes/unmatched cases and existing bracket deletion.
 
 The forward key is explicitly `(kbd "C-S-d")`: `(kbd "C-D")` is equivalent to lowercase Ctrl+D and would overwrite normal deletion. Backward deletion accepts both `M-D` and `M-S-d` event forms. Lowercase `C-d` retains its existing character-deletion binding and lowercase `M-d` retains word killing. Global keys can still be overridden by an active major/minor mode, including terminal modes that deliberately forward keys to their subprocess.
 

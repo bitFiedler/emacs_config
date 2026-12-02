@@ -1,0 +1,40 @@
+;;; my-pair-editing-tests.el --- Pair regressions -*- lexical-binding: t; -*-
+(require 'ert)
+(require 'my-pair-editing)
+(require 'sh-script)
+(ert-deftest my/pair-shell-backticks-forward ()
+  (with-temp-buffer
+    (sh-mode)
+    (insert "$(`ls /etc/${WHICHCACHE}`)")
+    (goto-char 3)
+    (delete-pair)
+    (should (equal (buffer-string) "$(ls /etc/${WHICHCACHE})"))
+    (should (= (point) 3))))
+(ert-deftest my/pair-shell-backticks-backward ()
+  (dolist (after '(nil t))
+    (with-temp-buffer
+      (sh-mode)
+      (insert "`ls /etc/${WHICHCACHE}`")
+      (goto-char (- (point-max) (if after 0 1)))
+      (my/delete-pair-backward)
+      (should (equal (buffer-string) "ls /etc/${WHICHCACHE}")))))
+(ert-deftest my/pair-backticks-escaped-and-unmatched ()
+  (with-temp-buffer
+    (sh-mode)
+    (insert "`echo \\`nested\\``")
+    (goto-char 1) (delete-pair)
+    (should (equal (buffer-string) "echo \\`nested\\`")))
+  (dolist (text '("`unclosed" "\\`escaped`"))
+    (with-temp-buffer
+      (sh-mode) (insert text) (goto-char (if (eq (aref text 0) ?\\) 2 1))
+      (should-error (delete-pair) :type 'user-error)
+      (should (equal (buffer-string) text)))))
+(ert-deftest my/pair-ordinary-behavior-retained ()
+  (with-temp-buffer
+    (emacs-lisp-mode) (insert "(hello)") (goto-char 1) (delete-pair)
+    (should (equal (buffer-string) "hello")))
+  (with-temp-buffer
+    (sh-mode) (insert "\"${HW_TYPE}\"") (goto-char 12)
+    (my/delete-pair-backward)
+    (should (equal (buffer-string) "\"$HW_TYPE\""))))
+(ert-run-tests-batch-and-exit)

@@ -6,8 +6,11 @@
 
 (defun my/pair-editing--pairs ()
   "Normalize the configured `insert-pair-alist' to delimiter pairs."
-  (mapcar (lambda (entry) (if (= (length entry) 3) (cdr entry) entry))
-          insert-pair-alist))
+  (let ((pairs (mapcar (lambda (entry) (if (= (length entry) 3) (cdr entry) entry))
+                       insert-pair-alist)))
+    (if (derived-mode-p 'sh-mode 'bash-ts-mode 'shell-mode)
+        (cons '(?` ?`) pairs)
+      pairs)))
 
 (defun my/pair-editing--escaped-p (position)
   "Whether the character at POSITION follows an odd number of backslashes."
@@ -44,6 +47,28 @@ work literally inside strings or in modes where braces are punctuation."
                             (not (my/pair-editing--escaped-p position)))
                    position))
              (scan-error nil))))))))
+
+(defun my/pair-editing--shell-backticks (original &optional arg)
+  "Handle literal shell backtick pairs before calling ORIGINAL with ARG."
+  (if (not (and (derived-mode-p 'sh-mode 'bash-ts-mode 'shell-mode)
+                (= (prefix-numeric-value arg) 1)
+                (save-excursion (skip-chars-forward " \t") (eq (char-after) ?`))))
+      (funcall original arg)
+    (let ((opening (save-excursion (skip-chars-forward " \t") (point))) closing)
+      (when (my/pair-editing--escaped-p opening)
+        (user-error "Backtick at point is escaped"))
+      (save-excursion
+        (goto-char (1+ opening))
+        (while (and (not closing) (search-forward "`" nil t))
+          (unless (my/pair-editing--escaped-p (1- (point)))
+            (setq closing (1- (point))))))
+      (unless closing (user-error "No closing shell backtick"))
+      (atomic-change-group
+        (delete-region closing (1+ closing))
+        (delete-region opening (1+ opening))))))
+
+;; Preserve ordinary built-in behavior outside a shell backtick pair.
+(advice-add 'delete-pair :around #'my/pair-editing--shell-backticks)
 
 (defun my/delete-pair-backward ()
   "Remove a pair at or just before point, preserving the enclosed text.
