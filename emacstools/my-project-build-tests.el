@@ -327,4 +327,21 @@
                                      '("Eglot" :command "true" :docker-image "image" :container-root "/project") t))
                                 :docker-container) "chosen")))))
 
-(when noninteractive (ert-run-tests-batch-and-exit))
+(when noninteractive (ert-deftest my/build-shellcheck-severity-and-purple-style ()
+  (with-temp-buffer
+    (my/project-build-compilation-mode)
+    (let ((inhibit-read-only t))
+      (dolist (level '("style" "warning" "info" "error"))
+        (insert (format "/tmp/a.sh:83:10: %s: example [SC2236]\n" level))))
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (dolist (expected '((0 my/project-build-shellcheck-style)
+                        (1 compilation-warning) (0 compilation-info) (2 compilation-error)))
+      (let ((message (get-text-property (point) 'compilation-message))
+            (faces (get-text-property (point) 'font-lock-face)))
+        (should message)
+        (should (= (compilation--message->type message) (car expected)))
+        (should (memq (cadr expected) faces)))
+      (forward-line))))
+
+(ert-run-tests-batch-and-exit))

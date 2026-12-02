@@ -284,8 +284,8 @@
   {
     "source": "emacstools/my-project-build.el",
     "destination": "emacstools/my-project-build.el",
-    "source_sha256": "410920e43d2b93e97e37e759edf4cef0ffcc76910424d69c2ba0d1eefb3af1cf",
-    "export_sha256": "410920e43d2b93e97e37e759edf4cef0ffcc76910424d69c2ba0d1eefb3af1cf"
+    "source_sha256": "39a8a996b3817d6728ba6a9849e0a1617672163e6c6bc5c55b16cbeed22d7c0c",
+    "export_sha256": "39a8a996b3817d6728ba6a9849e0a1617672163e6c6bc5c55b16cbeed22d7c0c"
   },
   {
     "source": "emacstools/my-project-build.py",
@@ -296,8 +296,8 @@
   {
     "source": "emacstools/my-project-build-tests.el",
     "destination": "emacstools/my-project-build-tests.el",
-    "source_sha256": "8a725033629c9cf571958b228f485c746d5b827f93f6f4b60e5cf7de4a188ae9",
-    "export_sha256": "8a725033629c9cf571958b228f485c746d5b827f93f6f4b60e5cf7de4a188ae9"
+    "source_sha256": "293028caa8db0ae1d7ac7d0cef84f9357c4ec59bfcf1e54144958226a5ac9dcc",
+    "export_sha256": "293028caa8db0ae1d7ac7d0cef84f9357c4ec59bfcf1e54144958226a5ac9dcc"
   },
   {
     "source": "tests/test_project_build.py",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "9efa0cb3f9decbeea968df0c51979b64ac79aa5f00228e10d561efc9674e88be",
-    "export_sha256": "9efa0cb3f9decbeea968df0c51979b64ac79aa5f00228e10d561efc9674e88be"
+    "source_sha256": "cde734d7862d70dbf3d5cbede9434541f45476952a0d2068e5466a86db4f0962",
+    "export_sha256": "cde734d7862d70dbf3d5cbede9434541f45476952a0d2068e5466a86db4f0962"
   },
   {
     "source": "emacstools/my-notes.el",

@@ -174,9 +174,25 @@ Returning to the bottom resumes following, even without moving point to EOF."
   (when-let* ((process (get-buffer-process (current-buffer))))
     (my/project-build--install-follow-filter process)))
 
+(defface my/project-build-shellcheck-style
+  '((t (:foreground "#c792ea")))
+  "ShellCheck style findings in project build output."
+  :group 'my/project-build)
+
+(defun my/project-build--diagnostic-colors ()
+  "Parse ShellCheck severities before generic compiler messages."
+  (setq-local compilation-error-regexp-alist
+              (append
+               '(("^\\(.+?\\):\\([0-9]+\\):\\([0-9]+\\): style: .*\\[SC[0-9]+\\]$"
+                  1 2 3 0 1 (0 'my/project-build-shellcheck-style))
+                 ("^\\(.+?\\):\\([0-9]+\\):\\([0-9]+\\): \\(?:\\(warning\\)\\|\\(info\\)\\|error\\): .*\\[SC[0-9]+\\]$"
+                  1 2 3 (4 . 5) 1))
+               (default-value 'compilation-error-regexp-alist))))
+
 (define-derived-mode my/project-build-compilation-mode compilation-mode "Project-Build"
   "Compilation mode with Docker paths and pausable live-output following."
   (my/project-build--configure-output)
+  (my/project-build--diagnostic-colors)
   (my/project-build--setup-scrolling))
 
 (defun my/project-build--preview (root task)
@@ -361,6 +377,8 @@ This command does not run a build.  Restart requires an explicit action."
 (dolist (buffer (buffer-list))
   (with-current-buffer buffer
     (when (derived-mode-p 'my/project-build-compilation-mode)
+      (my/project-build--diagnostic-colors)
+      (font-lock-flush)
       (my/project-build--setup-scrolling))))
 
 (provide 'my-project-build)

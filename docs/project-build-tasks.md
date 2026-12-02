@@ -276,3 +276,5 @@ first. The `No Xref backend` message follows from Eglot not having connected.
 Validation: 21 runner and eight clangd Python tests pass; 15 batch ERT tests
 pass, including direct Eglot preflight and saved-choice reuse. The existing
 scroll-rendering check is skipped in batch.
+
+ShellCheck build output recognizes `error`, `warning`, `info` and `style` severities. Style findings (for example SC2236) use the configurable purple face `my/project-build-shellcheck-style` and informational navigation priority; they are not counted as compiler errors. Existing open project build buffers are refreshed when the module is reloaded.
