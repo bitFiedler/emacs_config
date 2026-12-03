@@ -141,9 +141,11 @@ INFO is the measured geometry supplied by posframe, including popup borders."
     (cons (max (min 8 right) (min (car position) right))
           (max (min 8 bottom) (min (cdr position) bottom)))))
 
-(defun my/shellcheck--popup-limits ()
+(defun my/shellcheck--popup-limits (&optional max-width max-height min-width)
   "Return character size limits fitted to the current frame and point.
-Use the larger of the spaces above/below point, allowing for popup padding."
+Use the larger of the spaces above/below point, allowing for popup padding.
+Optional MAX-WIDTH, MAX-HEIGHT and MIN-WIDTH override character limits;
+the frame bounds still take precedence."
   (let* ((window (selected-window))
          (position (posn-at-point (point) window))
          (edges (window-inside-pixel-edges window))
@@ -151,10 +153,10 @@ Use the larger of the spaces above/below point, allowing for popup padding."
          (top (+ (nth 1 edges) (or (cdr (posn-x-y position)) 0)))
          (available (max (- top 8)
                          (- (frame-pixel-height) top line-height 8)))
-         (width (max 1 (min 86 (/ (max 1 (- (frame-pixel-width) 32))
+         (width (max 1 (min (or max-width 86) (/ (max 1 (- (frame-pixel-width) 32))
                                   (max 1 (frame-char-width))))))
-         (height (max 1 (min 30 (/ (max 1 (- available 16)) line-height)))))
-    (list :max-width width :min-width (min 36 width) :max-height height)))
+         (height (max 1 (min (or max-height 30) (/ (max 1 (- available 16)) line-height)))))
+    (list :max-width width :min-width (max 1 (min (or min-width 36) width)) :max-height height)))
 
 (defun my/shellcheck--show-popup (code &optional text origin)
   "Show CODE or supplied TEXT with frame-aware placement at current point.

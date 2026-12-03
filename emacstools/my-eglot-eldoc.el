@@ -298,6 +298,16 @@ Reapply using `my/eglot-eldoc-install' after changing this option."
   "Mouse popup content: full documentation or a syntax-colored summary."
   :type '(choice (const full) (const summary)) :group 'my/eglot-eldoc)
 
+(defcustom my/eglot-eldoc-mouse-max-width 120
+  "Maximum mouse-hover width in columns, constrained by the whole frame."
+  :type 'integer :group 'my/eglot-eldoc)
+(defcustom my/eglot-eldoc-mouse-min-width 60
+  "Preferred minimum mouse-hover width, reduced to fit smaller frames."
+  :type 'integer :group 'my/eglot-eldoc)
+(defcustom my/eglot-eldoc-mouse-max-height 40
+  "Maximum mouse-hover rows, reduced to available space above/below the symbol."
+  :type 'integer :group 'my/eglot-eldoc)
+
 (declare-function eglot-current-server "eglot")
 (declare-function eglot-server-capable "eglot")
 (declare-function eglot--async-request "eglot")
@@ -380,7 +390,10 @@ Reapply using `my/eglot-eldoc-install' after changing this option."
            :internal-border-width 8
            :internal-border-color (face-background 'default nil t)
            :accept-focus nil
-           (my/shellcheck--popup-limits))))
+           (my/shellcheck--popup-limits
+            my/eglot-eldoc-mouse-max-width
+            my/eglot-eldoc-mouse-max-height
+            my/eglot-eldoc-mouse-min-width))))
 
 (defun my/eglot-eldoc--mouse-reply (target generation tick server mode response)
   "Display RESPONSE only while TARGET, GENERATION, TICK and SERVER agree.

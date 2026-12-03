@@ -113,3 +113,16 @@ graphical Emacs session.
 ### Lazy-load startup regression fixed
 
 The first offline-help integration could raise `Symbol’s function definition is void: (setf flycheck-checker-get)` when Flycheck was initially unloaded. Its deferred body was expanded before Flycheck registered the generalized-variable setter. Eager-load tests missed this path. The integration now sets the documented checker property representation directly, without depending on that setter. An independent fresh-process regression starts without Flycheck, loads the modules, opens a shell file and checks that Flycheck, offline explanations and line numbers work. An isolated terminal startup with a `.bashrc` command-line argument also opened the file and displayed line numbers. The full live init was not loaded by these checks. This was a startup integration failure, not missing `.dir-locals.el` settings.
+
+
+Eglot mouse documentation uses configurable bounds independent of ordinary
+ShellCheck popups: `my/eglot-eldoc-mouse-max-width` 120 columns,
+`my/eglot-eldoc-mouse-min-width` 60 columns, and
+`my/eglot-eldoc-mouse-max-height` 40 rows. These are preferred limits rather
+than guaranteed dimensions: the entire parent frame and available space above
+or below the hovered symbol take precedence. A right-hand split can use space
+to its left, rather than being restricted to that split. Short content may use
+the minimum width; small frames shrink it. Position still flips/clamps within
+the frame. Geometry and option forwarding were tested in isolation; a live GUI
+hover was not observed. Reload both `my-shellcheck-help.el` and
+`my-eglot-eldoc.el` for these changes to take effect without restarting.

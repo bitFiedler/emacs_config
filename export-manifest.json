@@ -260,14 +260,14 @@
   {
     "source": "emacstools/my-shellcheck-help.el",
     "destination": "emacstools/my-shellcheck-help.el",
-    "source_sha256": "a06388641bcdf0a2fd953f6addb035cc8a5d5b632af6c381762a85f18c9067a6",
-    "export_sha256": "a06388641bcdf0a2fd953f6addb035cc8a5d5b632af6c381762a85f18c9067a6"
+    "source_sha256": "dd60577d46200d91c9ddc3539f1d560b706c0f19967d78c98afc706c109587fa",
+    "export_sha256": "dd60577d46200d91c9ddc3539f1d560b706c0f19967d78c98afc706c109587fa"
   },
   {
     "source": "emacstools/my-shellcheck-help-tests.el",
     "destination": "emacstools/my-shellcheck-help-tests.el",
-    "source_sha256": "214e3f8612995fcd53836ce90d0720991e8eab443f1eaab007a2a3b41e5bf40e",
-    "export_sha256": "214e3f8612995fcd53836ce90d0720991e8eab443f1eaab007a2a3b41e5bf40e"
+    "source_sha256": "859328d0c11ab50cdc47ced512dc3b9a60d0878cd116d1ffacf83a5c41e02c1e",
+    "export_sha256": "859328d0c11ab50cdc47ced512dc3b9a60d0878cd116d1ffacf83a5c41e02c1e"
   },
   {
     "source": "emacstools/my-editing-line-numbers-tests.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "cde734d7862d70dbf3d5cbede9434541f45476952a0d2068e5466a86db4f0962",
-    "export_sha256": "cde734d7862d70dbf3d5cbede9434541f45476952a0d2068e5466a86db4f0962"
+    "source_sha256": "5f115efd7da187d481a253820ec2436c88f00c41fa21721a329f83a5e62875d8",
+    "export_sha256": "5f115efd7da187d481a253820ec2436c88f00c41fa21721a329f83a5e62875d8"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -398,14 +398,14 @@
   {
     "source": "emacstools/my-eglot-eldoc.el",
     "destination": "emacstools/my-eglot-eldoc.el",
-    "source_sha256": "b33fc34993fff44c259a2058be4eb61435dba25d16ea7cc1d99a5c982f78033b",
-    "export_sha256": "b33fc34993fff44c259a2058be4eb61435dba25d16ea7cc1d99a5c982f78033b"
+    "source_sha256": "8d67b7977f51726e9d72ded9e029fc9a584ed7b158e34358d2434e28ac95c47c",
+    "export_sha256": "8d67b7977f51726e9d72ded9e029fc9a584ed7b158e34358d2434e28ac95c47c"
   },
   {
     "source": "emacstools/my-eglot-eldoc-tests.el",
     "destination": "emacstools/my-eglot-eldoc-tests.el",
-    "source_sha256": "0980f1b1e3c2cdc06b772f436f2c6edede276b1dbb35814e2e78e8ffa74391f0",
-    "export_sha256": "0980f1b1e3c2cdc06b772f436f2c6edede276b1dbb35814e2e78e8ffa74391f0"
+    "source_sha256": "c331956308c265309adf60e91bf0443ad628583cb8c0722a0d35d39034a8772c",
+    "export_sha256": "c331956308c265309adf60e91bf0443ad628583cb8c0722a0d35d39034a8772c"
   },
   {
     "source": "emacstools/my-symbol-icons.el",

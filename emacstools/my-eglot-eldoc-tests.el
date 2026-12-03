@@ -229,7 +229,11 @@
         (cl-letf (((symbol-function 'posframe-workable-p) (lambda () t))
                   ((symbol-function 'my/shellcheck--popup-position) #'ignore)
                   ((symbol-function 'my/shellcheck--popup-limits)
-                   (lambda () '(:max-width 40 :max-height 10)))
+                   (lambda (&rest limits)
+                     (should (equal limits (list my/eglot-eldoc-mouse-max-width
+                                                 my/eglot-eldoc-mouse-max-height
+                                                 my/eglot-eldoc-mouse-min-width)))
+                     '(:max-width 40 :max-height 10)))
                   ((symbol-function 'posframe-show)
                    (lambda (_buffer &rest options) (setq args options))))
           (my/eglot-eldoc--mouse-show "documentation")

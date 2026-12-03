@@ -3297,3 +3297,16 @@ it is not a guarantee of runtime function availability.
 Personal editor guides and project-local editor examples remain in `~/Documents/codex/emacs/`, outside project documentation. Changes to `.dir-locals.el`, `.shell-call-check.json` or `.shellcheckrc` must also refresh the matching internal `docs/examples/<project-name>/` copy.
 
 ShellCheck build output recognizes `error`, `warning`, `info` and `style` severities. Style findings (for example SC2236) use the configurable purple face `my/project-build-shellcheck-style` and informational navigation priority; they are not counted as compiler errors. Existing open project build buffers are refreshed when the module is reloaded.
+
+
+Eglot mouse documentation uses configurable bounds independent of ordinary
+ShellCheck popups: `my/eglot-eldoc-mouse-max-width` 120 columns,
+`my/eglot-eldoc-mouse-min-width` 60 columns, and
+`my/eglot-eldoc-mouse-max-height` 40 rows. These are preferred limits rather
+than guaranteed dimensions: the entire parent frame and available space above
+or below the hovered symbol take precedence. A right-hand split can use space
+to its left, rather than being restricted to that split. Short content may use
+the minimum width; small frames shrink it. Position still flips/clamps within
+the frame. Geometry and option forwarding were tested in isolation; a live GUI
+hover was not observed. Reload both `my-shellcheck-help.el` and
+`my-eglot-eldoc.el` for these changes to take effect without restarting.
