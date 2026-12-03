@@ -27,7 +27,21 @@ that observation forever.
 External source discovery (first existing path): `~/sourcen/emacs`, `~/src/emacs`,
 `~/emacs`. An existing folder must be a Git checkout with Savannah as `origin`
 and the `emacs-31` branch checked out; an unrelated folder is never overwritten.
-If none exists, clone to `~/sourcen/emacs`. Override with:
+If none exists, clone to `~/sourcen/emacs`. New clones use `--depth 1` and
+`--single-branch --branch emacs-31`, fetching only the branch-tip history needed
+to build. Clone/fetch retries transient network/HTTP 500/502/503/504 failures up
+to three attempts (one- and two-second pauses). Authentication/configuration
+failures are not retried. A persistent HTTP 500 is a Savannah-side failure; retry
+later rather than treating an incomplete clone as usable. The normal redirect to
+`https.git.savannah.gnu.org` is accepted.
+
+Clones are downloaded into an owned temporary sibling directory and moved to the
+requested path only after success. Failed partial transfers are removed only
+inside that owned temporary area; existing checkouts/files are never deleted.
+An incomplete folder left by an older/manual clone is not automatically removed.
+No alternate Git host is silently substituted. See [Git clone depth semantics](https://git-scm.com/docs/git-clone).
+
+Override the external checkout with:
 
 ```sh
 python3 build-native.py --emacs-source ~/other-checkouts/emacs
@@ -189,7 +203,7 @@ before loading a rebuilt native module. Keep `~/.local/bin` in shell/Emacs paths
 
 ## Validation and sources
 
-The full Python suite passes (81 tests), including dependency command selection,
+The full Python suite passes (85 tests), including dependency command selection,
 existing/missing Cargo, failed download rejection, dry-run/build-only behavior,
 platform font destinations, repeated real font installation and replacement
 backups in a temporary home. Package downloads, real native builds and macOS

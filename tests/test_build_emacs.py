@@ -31,7 +31,7 @@ class SourceTests(unittest.TestCase):
             with patch.object(build, 'query') as query, patch.object(native, 'run') as run:
                 self.assertEqual(build.update_source(source, True, run, Error), '<latest-emacs-31-commit>')
                 query.assert_not_called()
-                self.assertEqual(run.call_args.args[0], ['git', 'clone', '--single-branch', '--branch', 'emacs-31', build.URL, str(source)])
+                self.assertEqual(run.call_args.args[0], ['git', 'clone', '--depth', '1', '--single-branch', '--branch', 'emacs-31', build.URL, str(source)])
             self.assertFalse(source.parent.exists())
 
     def source_fixture(self, directory):
@@ -80,6 +80,58 @@ class SourceTests(unittest.TestCase):
                  patch.object(native, 'run') as run:
                 with self.assertRaises(Error): build.update_source(source, False, run, Error)
                 self.assertEqual(run.call_count, 1)  # fetch only, never merge/reset
+
+    def test_transient_clone_retries_owned_partial_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'emacs'
+            attempts = 0
+            def run(command, **kwargs):
+                nonlocal attempts
+                attempts += 1
+                staging = Path(command[-1])
+                staging.mkdir()
+                if attempts == 1:
+                    (staging / 'partial').write_text('interrupted')
+                    raise subprocess.CalledProcessError(128, command, stderr='RPC failed; HTTP 500 curl 22')
+                (staging / 'complete').write_text('cloned')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            with patch.object(build.time, 'sleep'):
+                build.clone_source(source, False, run, Error)
+            self.assertEqual(attempts, 2)
+            self.assertTrue((source / 'complete').is_file())
+            self.assertFalse((source / 'partial').exists())
+            self.assertEqual(list(Path(directory).iterdir()), [source])
+
+    def test_persistent_server_error_stops_after_three_and_leaves_no_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'emacs'
+            with patch.object(build.time, 'sleep'), \
+                 patch.object(native, 'run', side_effect=subprocess.CalledProcessError(128, 'git', stderr='The requested URL returned error: 500')) as run:
+                with self.assertRaisesRegex(Error, 'after 3 attempts'):
+                    build.clone_source(source, False, run, Error)
+                self.assertEqual(run.call_count, 3)
+            self.assertFalse(source.exists())
+            self.assertEqual(list(Path(directory).iterdir()), [])
+
+    def test_authentication_error_is_not_retried(self):
+        with patch.object(native, 'run', side_effect=subprocess.CalledProcessError(128, 'git', stderr='Authentication failed')) as run, \
+             patch.object(build.time, 'sleep') as sleep:
+            with self.assertRaises(Error):
+                build.network_operation(['git', 'fetch'], False, run, Error)
+            self.assertEqual(run.call_count, 1)
+            sleep.assert_not_called()
+
+    def test_clone_never_replaces_destination_created_concurrently(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'emacs'
+            def run(command, **kwargs):
+                Path(command[-1]).mkdir()
+                source.mkdir()
+                (source / 'mine').write_text('keep')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            with self.assertRaisesRegex(Error, 'preserving'):
+                build.clone_source(source, False, run, Error)
+            self.assertEqual((source / 'mine').read_text(), 'keep')
 
 
 class BuildTests(unittest.TestCase):
