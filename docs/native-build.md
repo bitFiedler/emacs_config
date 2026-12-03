@@ -8,12 +8,80 @@ python3 build-native.py --dry-run
 python3 build-native.py
 ```
 
-The script builds the pinned vterm and LSP booster sources. Normal invocation now
+The script builds the latest Emacs 31 branch and pinned vterm/LSP booster sources. Normal invocation now
 prepares missing system packages, bootstraps missing Cargo, builds both modules,
-deploys native paths through the recoverable installer, then ensures the bundled
+installs Emacs into a user-local versioned prefix, deploys activation/native paths through the recoverable installer, then ensures the bundled
 font files are installed. It does not install all Emacs configuration files or
 language servers. Do not run the whole script with sudo: apt requests sudo only
 for its own operations; Rust, native deployment and fonts belong to your user.
+
+## Latest Emacs 31 from Git
+
+Normal `build-native.py` now builds Emacs from Savannah's latest **`emacs-31`**
+branch before vterm/booster. No apt/Homebrew Emacs package is installed. It follows
+[this upstream repository](https://git.savannah.gnu.org/git/emacs.git/) and the
+repository's `INSTALL.REPO` instructions. Savannah's `emacs-31` ref was verified
+on 2026-12-03; each normal run fetches its then-current tip rather than pinning
+that observation forever.
+
+External source discovery (first existing path): `~/sourcen/emacs`, `~/src/emacs`,
+`~/emacs`. An existing folder must be a Git checkout with Savannah as `origin`
+and the `emacs-31` branch checked out; an unrelated folder is never overwritten.
+If none exists, clone to `~/sourcen/emacs`. Override with:
+
+```sh
+python3 build-native.py --emacs-source ~/other-checkouts/emacs
+```
+
+Tracked edits or local/divergent commits stop the update. Untracked files such as
+`prepare.sh` are retained; Git will refuse an update if one would be overwritten.
+Updates use fetch and fast-forward-only merge, never reset/clean/stash. A failed
+fetch stops the build rather than silently treating old source as latest. The
+separate source checkout remains outside emacs_config and is not a new submodule.
+
+A detached build worktree under `~/.cache/emacs-config/emacs-31/worktrees/` avoids
+changing the existing source checkout's configured/in-tree build. Compiler outputs
+are under that cache's `build/` directory. Linux uses your prepare.sh profile:
+GCC 14, PGTK, Xwidgets, tree-sitter, Mailutils, file notification and requested
+image libraries, with `--disable-gc-mark-trace` and uncompressed installation.
+Dynamic modules, SQLite, GnuTLS and native compilation are explicitly enabled.
+Steps are `autogen.sh`, configure, `make -j N bootstrap`, then `make install`.
+No old WebKit version-check patch is applied; configure failures are reported.
+
+Linux apt setup additionally installs the Emacs development headers/tools listed
+in `build-emacs.py`, including GCC 14/libgccjit 14, GTK3, WebKitGTK 4.1, tree-sitter,
+Mailutils, Texinfo and Autoconf. Repositories must provide these packages; the
+script does not add PPAs or change distribution repositories automatically.
+macOS uses its separate Cocoa/NS profile, Clang and Homebrew libraries, not PGTK
+or GCC-14-specific Linux options. NS self-containment is disabled so user-local
+prefix installation is honored; no `/Applications` bundle is replaced.
+
+Additional configure options:
+
+```sh
+python3 build-native.py --emacs-configure-arg=--without-imagemagick
+```
+
+`--prefix` is managed and cannot be overridden. Installation uses
+`~/.local/opt/emacs-31/<commit>-<profile>/`, preserving old installed revisions.
+The profile includes configure flags and compiler environment. A batch `-Q` check
+verifies major version 31, modules, SQLite, tree-sitter and native compilation
+before recording a completed installation. An already completed revision/profile
+is reused. No cache cleanup is automatic; retain prefixes referenced by current
+or rollback links. Do not run simultaneous builds sharing this checkout/cache.
+
+`~/.local/bin/emacs` and `emacsclient` are activated together through the existing
+backup/skip/cancel installer journal after the native dependencies build. If
+`~/.local/bin` precedes `/usr/local/bin` in PATH, new shell launches use this Emacs.
+Use `hash -r`, `command -v emacs` and `emacs --version` to check. Existing running
+Emacs and `/usr/local` files are untouched; desktop launchers with absolute paths
+continue using their configured binary. Restart Emacs explicitly when ready.
+
+`--skip-emacs` restores the previous behavior of building only vterm/booster.
+`--build-only` fetches/builds source but skips `make install`, activation links and
+fonts. `--dry-run` prints the planned Git/compiler/install operations without
+fetching, cloning, building, or writing. A placeholder commit in dry-run output
+means the latest revision is deliberately not fetched until normal execution.
 
 ## System packages
 
@@ -121,7 +189,7 @@ before loading a rebuilt native module. Keep `~/.local/bin` in shell/Emacs paths
 
 ## Validation and sources
 
-The full Python suite passes (70 tests), including dependency command selection,
+The full Python suite passes (81 tests), including dependency command selection,
 existing/missing Cargo, failed download rejection, dry-run/build-only behavior,
 platform font destinations, repeated real font installation and replacement
 backups in a temporary home. Package downloads, real native builds and macOS

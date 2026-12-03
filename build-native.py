@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build pinned vterm/booster sources and install for the current user."""
+"""Build Savannah Emacs 31 plus pinned vterm/booster and install for the current user."""
 import argparse
 import importlib.util
 import os
@@ -16,6 +16,10 @@ spec = importlib.util.spec_from_file_location('config_installer', REPO / 'instal
 installer = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(installer)
 
+emacs_spec = importlib.util.spec_from_file_location('emacs_source_builder', REPO / 'build-emacs.py')
+emacs_builder = importlib.util.module_from_spec(emacs_spec)
+emacs_spec.loader.exec_module(emacs_builder)
+
 
 APT_PACKAGES = ('build-essential', 'cmake', 'libtool-bin', 'libvterm-dev',
                 'pkg-config', 'git', 'curl', 'ca-certificates', 'fontconfig')
@@ -29,18 +33,18 @@ def run(command, dry_run=False, **kwargs):
         return subprocess.run(command, check=True, **kwargs)
 
 
-def missing_packages(system):
+def missing_packages(system, with_emacs=True):
     """Query installed packages without updating indexes or modifying the host."""
     if system == 'Linux':
         if not (shutil.which('apt-get') and shutil.which('dpkg-query')):
             raise installer.InstallError('Automatic Linux setup requires apt-get/dpkg-query; install dependencies manually and use --skip-deps.')
         result = subprocess.run(['dpkg-query', '-W', '-f=${Package}\t${db:Status-Status}\n',
-                                 *APT_PACKAGES], capture_output=True, text=True)
+                                 *(APT_PACKAGES + emacs_builder.APT_PACKAGES if with_emacs else APT_PACKAGES)], capture_output=True, text=True)
         if result.returncode not in (0, 1):
             raise installer.InstallError('Cannot query Debian packages: ' + result.stderr.strip())
         installed = {line.split('\t')[0] for line in result.stdout.splitlines()
                      if line.endswith('\tinstalled')}
-        return [name for name in APT_PACKAGES if name not in installed]
+        return [name for name in (APT_PACKAGES + emacs_builder.APT_PACKAGES if with_emacs else APT_PACKAGES) if name not in installed]
     if not shutil.which('brew'):
         raise installer.InstallError('Homebrew is missing; install Homebrew first, then rerun (or use --skip-deps).')
     result = subprocess.run(['brew', 'list', '--formula', '--versions'],
@@ -49,12 +53,12 @@ def missing_packages(system):
     # pkg-config is an alias of the pkgconf formula in current Homebrew.
     if 'pkgconf' in installed:
         installed.add('pkg-config')
-    return [name for name in BREW_PACKAGES if name not in installed]
+    return [name for name in (BREW_PACKAGES + emacs_builder.BREW_PACKAGES if with_emacs else BREW_PACKAGES) if name not in installed]
 
 
-def prepare_dependencies(system, dry_run=False):
+def prepare_dependencies(system, dry_run=False, with_emacs=True):
     """Install only missing system packages using the native package manager."""
-    missing = missing_packages(system)
+    missing = missing_packages(system, with_emacs)
     if missing:
         if system == 'Linux':
             prefix = [] if os.geteuid() == 0 else ['sudo']
@@ -157,7 +161,7 @@ def commands(repo, jobs, cmake_args=()):
     ]
 
 
-def deployment(repo, home, binary):
+def deployment(repo, home, binary, emacs_links=()):
     plan = []
     for source in installer.submodule_sources(repo):
         target = home / source.relative_to(repo)
@@ -173,6 +177,12 @@ def deployment(repo, home, binary):
     if installer.fingerprint(target) != expected or not os.access(target, os.X_OK):
         plan.append({'target': str(target.relative_to(home)), 'kind': 'copy', 'source': str(binary),
                      'original': installer.fingerprint(target), 'expected': expected})
+    for source, target in emacs_links:
+        installer.check_parents(home, target)
+        expected = {'type': 'link', 'target': str(source)}
+        if installer.fingerprint(target) != expected:
+            plan.append({'target': str(target.relative_to(home)), 'kind': 'link', 'source': str(source),
+                         'original': installer.fingerprint(target), 'expected': expected})
     installer.check_parents(home, home / 'emacstools/backup/install/session/manifest.json')
     return plan
 
@@ -184,6 +194,9 @@ def main(argv=None):
     parser.add_argument('--dry-run', action='store_true', help='print commands; do not build or install')
     parser.add_argument('--build-only', action='store_true', help='compile without changing installed paths')
     parser.add_argument('--skip-deps', action='store_true', help='skip apt/Homebrew package checks and installation')
+    parser.add_argument('--emacs-source', type=Path, help='external Savannah checkout (auto: ~/sourcen/emacs, ~/src/emacs, ~/emacs)')
+    parser.add_argument('--skip-emacs', action='store_true', help='build native dependencies using the existing Emacs')
+    parser.add_argument('--emacs-configure-arg', action='append', default=[], help='extra Emacs configure option; use --emacs-configure-arg=--OPTION')
     parser.add_argument('--skip-fonts', action='store_true', help='skip bundled font installation')
     parser.add_argument('--backup', action='store_true', help='approve recoverable replacement of existing destinations')
     parser.add_argument('--cmake-arg', action='append', default=[], help='extra CMake option; use --cmake-arg=-DNAME=value')
@@ -196,8 +209,13 @@ def main(argv=None):
     installer.submodule_sources(REPO)
     system = platform.system()
     if not args.skip_deps:
-        prepare_dependencies(system, args.dry_run)
+        prepare_dependencies(system, args.dry_run, not args.skip_emacs)
     env = prepare_rust(args.dry_run, system, not args.skip_deps)
+    emacs_links = []
+    if not args.skip_emacs:
+        emacs_links = emacs_builder.build(home, system, args.jobs, env, args.dry_run,
+                                          args.build_only, run, installer.InstallError,
+                                          args.emacs_configure_arg, args.emacs_source)
     cmake_args = list(args.cmake_arg)
     if system == 'Darwin' and shutil.which('brew') and not any('CMAKE_PREFIX_PATH=' in arg for arg in cmake_args):
         prefix = subprocess.run(['brew', '--prefix'], capture_output=True, text=True, check=True).stdout.strip()
@@ -210,6 +228,8 @@ def main(argv=None):
         if args.build_only:
             print('Build-only dry run; no deployment planned.')
             return
+        if emacs_links:
+            print('Would activate the new user-local Emacs and matching emacsclient through the recoverable installer.')
         print(f'Would link both source directories under {home / "emacstools"} and install booster to {home / ".local/bin"}.')
         if not args.skip_fonts:
             run(font_command(REPO, home, system) + ['--dry-run'], True)
@@ -221,7 +241,7 @@ def main(argv=None):
     binary = REPO / 'emacstools/emacs-lsp-booster/target/release/emacs-lsp-booster'
     if not vterm.is_file() or not binary.is_file():
         raise installer.InstallError('Build outputs missing; nothing installed')
-    installer.install(REPO, home, backup=args.backup, plan=deployment(REPO, home, binary))
+    installer.install(REPO, home, backup=args.backup, plan=deployment(REPO, home, binary, emacs_links))
     if not args.skip_fonts:
         run(font_command(REPO, home, system))
     print('Ensure ~/.local/bin is in PATH and Emacs exec-path. Restart Emacs to load a rebuilt native module.')

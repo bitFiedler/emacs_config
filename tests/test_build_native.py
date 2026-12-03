@@ -48,7 +48,7 @@ class SetupTests(unittest.TestCase):
         installed = ''.join(name + '\tinstalled\n' for name in build.APT_PACKAGES if name != 'cmake')
         with patch.object(build.shutil, 'which', return_value='/usr/bin/tool'), \
              patch.object(build.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, installed, '')):
-            self.assertEqual(build.missing_packages('Linux'), ['cmake'])
+            self.assertEqual(build.missing_packages('Linux', with_emacs=False), ['cmake'])
         with patch.object(build, 'missing_packages', return_value=['cmake']), \
              patch.object(build.os, 'geteuid', return_value=1000), \
              patch.object(build.shutil, 'which', return_value='/usr/bin/sudo'), \
@@ -61,7 +61,7 @@ class SetupTests(unittest.TestCase):
         installed = '\n'.join(name + ' 1.0' for name in build.BREW_PACKAGES if name not in ('cmake', 'pkg-config')) + '\npkgconf 2.0\n'
         with patch.object(build.shutil, 'which', return_value='/opt/homebrew/bin/brew'), \
              patch.object(build.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, installed, '')):
-            self.assertEqual(build.missing_packages('Darwin'), ['cmake'])
+            self.assertEqual(build.missing_packages('Darwin', with_emacs=False), ['cmake'])
 
     def test_existing_cargo_does_not_download_or_update(self):
         with patch.object(build.shutil, 'which', return_value='/tools/cargo'), \
@@ -159,7 +159,7 @@ class SetupTests(unittest.TestCase):
              patch.object(build, 'prepare_rust', return_value=dict(os.environ)), \
              patch.object(build, 'run') as run, \
              patch.object(build.installer, 'install') as install:
-            build.main(['--dry-run', '--build-only', '--home', home])
+            build.main(['--dry-run', '--skip-emacs', '--build-only', '--home', home])
             self.assertEqual(run.call_count, 3)
             install.assert_not_called()
 
@@ -169,7 +169,7 @@ class SetupTests(unittest.TestCase):
              patch.object(build, 'prepare_dependencies'), \
              patch.object(build, 'prepare_rust', return_value=dict(os.environ)), \
              patch.object(build, 'run') as run:
-            build.main(['--dry-run', '--home', home])
+            build.main(['--dry-run', '--skip-emacs', '--home', home])
             self.assertEqual(run.call_count, 4)
             self.assertIn('--dry-run', run.call_args.args[0])
             self.assertTrue(run.call_args.args[1])

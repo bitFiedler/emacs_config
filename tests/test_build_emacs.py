@@ -1,0 +1,161 @@
+"""Emacs source orchestration; no network, package install or compiler is run."""
+import importlib.util
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location('build_native_emacs_test', Path(__file__).resolve().parents[1] / 'build-native.py')
+native = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(native)
+build = native.emacs_builder
+Error = native.installer.InstallError
+
+
+class SourceTests(unittest.TestCase):
+    def test_external_checkout_discovery(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            self.assertEqual(build.source_directory(home), home / 'sourcen/emacs')
+            (home / 'src/emacs').mkdir(parents=True)
+            self.assertEqual(build.source_directory(home), home / 'src/emacs')
+            (home / 'sourcen/emacs').mkdir(parents=True)
+            self.assertEqual(build.source_directory(home), home / 'sourcen/emacs')
+            self.assertEqual(build.source_directory(home, home / 'custom'), home / 'custom')
+
+    def test_clone_branch_and_url_dry_run_never_writes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'new/emacs'
+            with patch.object(build, 'query') as query, patch.object(native, 'run') as run:
+                self.assertEqual(build.update_source(source, True, run, Error), '<latest-emacs-31-commit>')
+                query.assert_not_called()
+                self.assertEqual(run.call_args.args[0], ['git', 'clone', '--single-branch', '--branch', 'emacs-31', build.URL, str(source)])
+            self.assertFalse(source.parent.exists())
+
+    def source_fixture(self, directory):
+        source = Path(directory) / 'emacs'
+        (source / '.git').mkdir(parents=True)
+        return source
+
+    def test_update_preserves_untracked_prepare_script(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = self.source_fixture(directory)
+            script = source / 'prepare.sh'
+            script.write_text('my compiler flags')
+            def query(_, *args):
+                if args[0] == 'remote': return build.URL
+                if args[0] == 'branch': return 'emacs-31'
+                if args[0] == 'status':
+                    self.assertIn('--untracked-files=no', args)
+                    return ''
+                return 'abc123'
+            with patch.object(build, 'query', side_effect=query), \
+                 patch.object(build.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)), \
+                 patch.object(native, 'run') as run:
+                self.assertEqual(build.update_source(source, False, run, Error), 'abc123')
+                self.assertEqual(run.call_args_list[0].args[0][-3:], ['fetch', 'origin', 'emacs-31'])
+                self.assertEqual(run.call_args_list[1].args[0][-3:], ['merge', '--ff-only', 'FETCH_HEAD'])
+            self.assertEqual(script.read_text(), 'my compiler flags')
+
+    def test_foreign_dirty_wrong_branch_are_rejected(self):
+        for remote, branch, status in [('https://example.com/other.git', 'emacs-31', ''),
+                                        (build.URL, 'master', ''), (build.URL, 'emacs-31', ' M src/emacs.c')]:
+            with tempfile.TemporaryDirectory() as directory:
+                source = self.source_fixture(directory)
+                def query(_, *args):
+                    return {'remote': remote, 'branch': branch, 'status': status}[args[0]]
+                with patch.object(build, 'query', side_effect=query), patch.object(native, 'run') as run:
+                    with self.assertRaises(Error): build.update_source(source, False, run, Error)
+                    run.assert_not_called()
+
+    def test_diverged_history_not_reset(self):
+        with tempfile.TemporaryDirectory() as directory:
+            source = self.source_fixture(directory)
+            def query(_, *args):
+                return {'remote': build.URL, 'branch': 'emacs-31', 'status': ''}[args[0]]
+            with patch.object(build, 'query', side_effect=query), \
+                 patch.object(build.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1)), \
+                 patch.object(native, 'run') as run:
+                with self.assertRaises(Error): build.update_source(source, False, run, Error)
+                self.assertEqual(run.call_count, 1)  # fetch only, never merge/reset
+
+
+class BuildTests(unittest.TestCase):
+    def test_linux_profile_matches_prepare_sh(self):
+        options = build.configure_options('Linux')
+        for option in ('--disable-gc-mark-trace', '--with-pgtk', '--with-xwidgets',
+                       '--with-mailutils', '--with-tree-sitter', '--with-imagemagick',
+                       '--with-native-compilation', '--with-modules', '--with-sqlite3'):
+            self.assertIn(option, options)
+        self.assertIn('gcc-14', build.APT_PACKAGES)
+        self.assertIn('libgccjit-14-dev', build.APT_PACKAGES)
+
+    def test_build_only_uses_detached_worktree_and_no_install(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            with patch.object(build, 'update_source', return_value='abc123'), patch.object(native, 'run') as run:
+                self.assertEqual(build.build(home, 'Linux', 3, {'PATH': '/bin'}, False, True, run, Error), [])
+                commands = [call.args[0] for call in run.call_args_list]
+                self.assertIn('worktree', commands[0])
+                self.assertIn('--detach', commands[0])
+                self.assertEqual(commands[-1], ['make', '-j', '3', 'bootstrap'])
+                self.assertFalse(any(command == ['make', 'install'] for command in commands))
+                configure = run.call_args_list[2]
+                self.assertEqual(configure.kwargs['env']['CC'], 'gcc-14')
+                self.assertNotEqual(configure.kwargs['cwd'], home / 'sourcen/emacs')
+
+    def test_completed_revision_installed_once_and_user_local(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            calls = []
+            prefix = None
+            def run(command, dry_run=False, **kwargs):
+                nonlocal prefix
+                calls.append(command)
+                if any(arg.startswith('--prefix=') for arg in command):
+                    prefix = Path(next(arg.split('=', 1)[1] for arg in command if arg.startswith('--prefix=')))
+                if command == ['make', 'install']:
+                    (prefix / 'bin').mkdir(parents=True)
+                    for name in ('emacs', 'emacsclient'):
+                        (prefix / 'bin' / name).write_text('built binary')
+            with patch.object(build, 'update_source', return_value='abc123'):
+                links = build.build(home, 'Linux', 2, {}, False, False, run, Error)
+                self.assertEqual(links[0][1], home / '.local/bin/emacs')
+                self.assertEqual(json.loads((prefix / '.emacs-config-complete.json').read_text())['revision'], 'abc123')
+                calls.clear()
+                self.assertEqual(build.build(home, 'Linux', 2, {}, False, False, run, Error), links)
+                self.assertEqual(calls, [])
+
+    def test_dry_run_does_not_create_cache_or_prefix(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            with patch.object(native, 'run') as run:
+                links = build.build(home, 'Linux', 2, {}, True, False, run, Error)
+            self.assertEqual(list(home.iterdir()), [])
+            self.assertEqual(links[0][1], home / '.local/bin/emacs')
+            self.assertTrue(all(call.args[1] for call in run.call_args_list))
+
+    def test_emacs_links_use_existing_recovery_journal(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            repo = home / 'repo'; repo.mkdir()
+            binary = repo / 'booster'; binary.write_text('booster'); binary.chmod(0o755)
+            emacs = repo / 'emacs'; emacs.write_text('new Emacs')
+            target = home / '.local/bin/emacs'; target.parent.mkdir(parents=True); target.write_text('old Emacs')
+            plan = native.deployment(repo, home, binary, [(emacs, target)])
+            session = native.installer.install(repo, home, backup=True, plan=plan)
+            self.assertTrue(target.is_symlink())
+            native.installer.restore(home, session)
+            self.assertEqual(target.read_text(), 'old Emacs')
+
+    def test_macos_uses_cocoa_without_linux_flags(self):
+        options = build.configure_options('Darwin')
+        self.assertIn('--with-ns', options)
+        self.assertIn('--disable-ns-self-contained', options)
+        self.assertNotIn('--with-pgtk', options)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "4cf85704500b4246bff493d3c016a53a98319633f413f402bf3b2d090be65218",
-    "export_sha256": "4cf85704500b4246bff493d3c016a53a98319633f413f402bf3b2d090be65218"
+    "source_sha256": "06f8d05b6904f2e2605a9319433473e93c01ef3de63da5e28a9eb5e5051bb4dc",
+    "export_sha256": "06f8d05b6904f2e2605a9319433473e93c01ef3de63da5e28a9eb5e5051bb4dc"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -478,5 +478,35 @@
     "destination": "emacstools/my-pair-editing-tests.el",
     "source_sha256": "1dc30f9a06c3bb01aa5380380929f4267156ad7932541f0f8a810f8f9cd1330c",
     "export_sha256": "1dc30f9a06c3bb01aa5380380929f4267156ad7932541f0f8a810f8f9cd1330c"
+  },
+  {
+    "source": "build-emacs.py",
+    "destination": "build-emacs.py",
+    "source_sha256": "1ffc2ae7bb4cc3559cc867890b296e3b5d70aa33f7a00f1497fcf59ef7ad6920",
+    "export_sha256": "1ffc2ae7bb4cc3559cc867890b296e3b5d70aa33f7a00f1497fcf59ef7ad6920"
+  },
+  {
+    "source": "build-native.py",
+    "destination": "build-native.py",
+    "source_sha256": "5bc44250e4efbd9a50d7244bc1ea6da1dd08d5e5a88bba933cc1adc91bbc1415",
+    "export_sha256": "5bc44250e4efbd9a50d7244bc1ea6da1dd08d5e5a88bba933cc1adc91bbc1415"
+  },
+  {
+    "source": "tests/test_build_emacs.py",
+    "destination": "tests/test_build_emacs.py",
+    "source_sha256": "c87161c3f75b419d67528158cdede5d6e373ecc174d9bc974f36540353f7c042",
+    "export_sha256": "c87161c3f75b419d67528158cdede5d6e373ecc174d9bc974f36540353f7c042"
+  },
+  {
+    "source": "tests/test_build_native.py",
+    "destination": "tests/test_build_native.py",
+    "source_sha256": "dc60f2b28b05ad00111f69365e67d7751c9bfbc9c871e50674ef3442547720c7",
+    "export_sha256": "dc60f2b28b05ad00111f69365e67d7751c9bfbc9c871e50674ef3442547720c7"
+  },
+  {
+    "source": "AGENTS.md",
+    "destination": "AGENTS.md",
+    "source_sha256": "5fd2714af73bef4e0f8599d5dbec09a9e176ecbdcd6421cb80a3da74b4e3c852",
+    "export_sha256": "5fd2714af73bef4e0f8599d5dbec09a9e176ecbdcd6421cb80a3da74b4e3c852"
   }
 ]
