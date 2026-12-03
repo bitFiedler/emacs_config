@@ -81,6 +81,17 @@ The font installer has its own backups; configuration recovery does not undo tha
 
 Validation: `python3 -m unittest discover -s tests -v` exercises fresh/repeated installs, read-only dry runs, backup/skip/cancel decisions, unattended conflicts, preservation of local Custom/packages/upstream sources, original file modes, broken symlinks, directory contents and stale bytecode, rollback with newer edits, interrupted installation, parent-link rejection and invalid/corrupted recovery data, using isolated temporary homes.
 
+## Startup recovery
+
+If startup fails with undefined functions, incompatible bytecode or package-loading errors, especially after an Emacs upgrade, try a **forced rebuild from `.el` sources** using the affected executable:
+
+```sh
+~/.local/bin/emacs -Q --batch --eval \
+  '(progn (setq load-suffixes (quote (".el"))) (require (quote package)) (package-initialize) (package-recompile-all))'
+```
+
+Then restart Emacs normally. This bypasses your init and stale compiled dependencies, regenerating installed package bytecode even if timestamps look current. Package sources/settings remain intact. Inspect reported compilation errors; not every startup failure is caused by bytecode. See [startup recovery details](docs/native-build.md#startup-recovery-force-a-rebuild-from-el-sources).
+
 ## Native dependencies: submodules, Linux and macOS builds
 
 The parent repository pins [emacs-libvterm](https://github.com/akermu/emacs-libvterm) and [emacs-lsp-booster](https://github.com/bitFiedler/emacs-lsp-booster) as Git submodules. Their source stays in upstream repositories; native outputs are built separately on each device.

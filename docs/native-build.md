@@ -214,6 +214,34 @@ Sources: [Rust installation](https://rust-lang.org/install),
 [Homebrew libvterm](https://formulae.brew.sh/formula/libvterm), and the pinned
 [vterm CMake configuration](../emacstools/emacs-libvterm/CMakeLists.txt).
 
+## Startup recovery: force a rebuild from .el sources
+
+If Emacs stops during startup with undefined functions, incompatible bytecode or
+package-loading errors—especially after changing Emacs builds—try a forced
+rebuild of installed package bytecode from its `.el` sources:
+
+```sh
+~/.local/bin/emacs -Q --batch --eval \
+  '(progn
+     (setq load-suffixes (quote (".el")))
+     (require (quote package))
+     (package-initialize)
+     (package-recompile-all))'
+```
+
+Run this with the same executable that fails during normal startup (replace the
+path if needed), then restart Emacs. `-Q` skips personal configuration, and the
+source-only load setting applies only to this repair process. The rebuild is
+forced even when existing `.elc` timestamps appear current. Package source files,
+settings and user documents are preserved; generated package `.elc` files are
+replaced. This is package recompilation, not a C/Rust native-module rebuild.
+
+Read any reported compilation errors: the built-in command can continue past a
+failed package, so process exit status alone is not proof of success. This step
+addresses stale compiled packages; if startup still fails, inspect the new
+traceback for configuration errors or mixed Emacs/library paths. It does not
+recompile personal modules outside package.el's installed-package directories.
+
 ## Helm/EIEIO bytecode mismatch after changing Emacs
 
 If startup fails in `helm-source` with `void-function eieio--defgeneric-init-form`,
