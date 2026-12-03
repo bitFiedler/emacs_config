@@ -104,18 +104,7 @@ git submodule update --init --recursive
 
 Use an Emacs built with dynamic module support (`M-: module-file-suffix` must return a suffix), Python 3, Git, CMake >= 3.11, a C compiler, Make, libtool and a current Rust/Cargo toolchain. Installing the system libvterm development library avoids an additional libvterm download during CMake configuration. See the pinned [vterm build instructions](emacstools/emacs-libvterm/README.md) and [booster instructions](emacstools/emacs-lsp-booster/README.md).
 
-Debian/Ubuntu/Pop!_OS prerequisites:
-
-```sh
-sudo apt install build-essential cmake libtool-bin libvterm-dev pkg-config
-```
-
-Install a current Rust toolchain with your preferred package manager or Rustup if Cargo is not available. On macOS, install Xcode Command Line Tools and Homebrew prerequisites:
-
-```sh
-xcode-select --install  # only if the command-line tools are missing
-brew install cmake libtool libvterm pkg-config rust
-```
+`build-native.py` now installs missing apt/Homebrew prerequisites automatically. On Debian/Ubuntu/Pop!_OS it checks installed package status, then uses sudo only for missing apt packages. macOS requires existing Homebrew and Apple Command Line Tools (the script requests their installer if needed). Missing rustup is installed with apt on Linux, followed by `rustup update stable` for missing Cargo/toolchains. macOS uses the official rustup installer when needed; an existing working Cargo/rustup setup is reused. See [automatic native setup](docs/native-build.md) for package lists, Rust behavior and platform details.
 
 ### Build and install both
 
@@ -132,9 +121,9 @@ On macOS, if CMake cannot discover Homebrew libraries, pass its prefix explicitl
 python3 build-native.py --cmake-arg=-DCMAKE_PREFIX_PATH="$(brew --prefix)"
 ```
 
-The script runs CMake for vterm and `cargo build --release --locked` for the booster. Dependency downloads may require network access. It links both source directories into `~/emacstools/` and copies the executable, with its executable permissions, to `~/.local/bin/emacs-lsp-booster`. Vterm's `vterm.el` and `vterm-module.so` are loaded through the linked source directory already in this config's load path. Only these dependency destinations are installed; it does not deploy the rest of the configuration or install system packages. Build outputs stay inside the submodules' ignored `build/`, `target/` and native-module paths.
+The script runs CMake for vterm and `cargo build --release --locked` for the booster. Dependency downloads may require network access. It links both source directories into `~/emacstools/` and copies the executable, with its executable permissions, to `~/.local/bin/emacs-lsp-booster`. Vterm's `vterm.el` and `vterm-module.so` are loaded through the linked source directory already in this config's load path. Normal execution also prepares missing system prerequisites and invokes the bundled font installer: Linux uses the managed user font directory; macOS uses `~/Library/Fonts/emacs-config`. Font checksums skip unchanged files and missing/changed files are installed with existing verified backups. It does not deploy the rest of the configuration. Build outputs stay inside the submodules' ignored `build/`, `target/` and native-module paths.
 
-Use `--jobs N` to set parallelism (default: up to eight workers), `--build-only` to compile without deploying links/binary, or `--home PATH` for another existing home. `--dry-run` prints commands without building, downloading or writing. Existing destinations prompt for backup/replace, skip or cancel; `--backup` explicitly approves recoverable replacement. Repeated installation skips correct links and an unchanged booster binary. Builds happen before deployment, so cancelling deployment can still leave newly compiled outputs in the checkout. Rebuilding an already linked vterm updates that native module directly; installer rollback restores old destination paths/binaries, not build artifacts inside Git submodules.
+Use `--skip-deps` to skip apt/Homebrew setup, `--skip-fonts` to skip font deployment, `--jobs N` to set parallelism (default: up to eight workers), `--build-only` to compile without deploying links/binary or fonts, or `--home PATH` for another existing home. `--dry-run` prints commands without building, downloading or writing. Existing destinations prompt for backup/replace, skip or cancel; `--backup` explicitly approves recoverable replacement. Repeated installation skips correct links and an unchanged booster binary. Builds happen before deployment, so cancelling deployment can still leave newly compiled outputs in the checkout. Rebuilding an already linked vterm updates that native module directly; installer rollback restores old destination paths/binaries, not build artifacts inside Git submodules.
 
 Recover deployment using `python3 install.py --list-backups` and `python3 install.py --restore ID` (with the same `--home` if used). The normal journal also restores an older real vterm directory replaced by a source link. Keep `~/.local/bin` on both your shell PATH and Emacs `exec-path`, especially for graphical Emacs launched from macOS Finder. Check with `M-: (executable-find "emacs-lsp-booster")`. Restart Emacs after rebuilding a loaded native module.
 
@@ -142,7 +131,7 @@ The Rust booster executable works with the separate `jdtsmith/eglot-booster` Lis
 
 The booster submodule now contains the local Unicode fix `4e56b71` on branch `bugfix/Issue/43`. It targets [upstream issue #43](https://github.com/blahgeek/emacs-lsp-booster/issues/43) and preserves UTF-8 hover text when Eglot reads generated Lisp from a binary buffer. The commit and submission proposal disclose that OpenAI Codex developed the fix and tests. See the [patch notes and upstream submission instructions](docs/emacs-lsp-booster-unicode.md) and [mail patch](docs/patches/emacs-lsp-booster-unicode.patch). The patched release is installed at `~/.local/bin/emacs-lsp-booster`; reconnect existing Eglot sessions to use it. Until the fix is merged upstream, the booster submodule uses the owner’s fork `https://github.com/bitFiedler/emacs-lsp-booster.git`, branch `bugfix/Issue/43`. The pinned commit is published there. The local `origin` remote is the fork and `upstream` is `blahgeek/emacs-lsp-booster`. Normal submodule updates keep the exact pinned revision; the branch setting applies to explicit `git submodule update --remote`. No temporary Elisp decoder workaround is needed.
 
-Validation uses temporary homes for deployment/rollback, missing submodule rejection and executable permissions, plus command construction checks. Native compilation and macOS execution must be verified on the target device.
+Validation: all 70 Python tests pass, including temporary-home deployment/rollback and font idempotence/backups, dependency command selection, Cargo bootstrap and dry-run checks. Native compilation, package installation and macOS execution must be verified on the target device.
 
 ## Dependencies and package sources
 
