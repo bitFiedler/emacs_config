@@ -90,6 +90,8 @@ If startup fails with undefined functions, incompatible bytecode or package-load
   '(progn (setq load-suffixes (quote (".el"))) (require (quote package)) (package-initialize) (package-recompile-all))'
 ```
 
+If paths show packages from years ago (for example Helm 2018), recompilation cannot modernize their APIs: back up the package tree and upgrade Helm/core using the [old-package recovery procedure](docs/native-build.md#very-old-packages-after-an-emacs-upgrade). Missing lexical-binding cookies are warnings, separate from a fatal Helm error; do not bulk-enable lexical binding in old third-party code.
+
 Then restart Emacs normally. This bypasses your init and stale compiled dependencies, regenerating installed package bytecode even if timestamps look current. Package sources/settings remain intact. Inspect reported compilation errors; not every startup failure is caused by bytecode. See [startup recovery details](docs/native-build.md#startup-recovery-force-a-rebuild-from-el-sources).
 
 ## Native dependencies: submodules, Linux and macOS builds

@@ -269,3 +269,55 @@ one can reproduce the mismatch. If it persists, record `emacs-version`,
 `(locate-library "helm-source")` from the affected executable to check for mixed
 installations. This recovery was documented after inspecting both APIs; the
 working packages on the development device were not rewritten.
+
+## Very old packages after an Emacs upgrade
+
+If recovery still fails and paths show versions such as `helm-20180430`,
+`helm-core-20180423` or `use-package-20180314`, recompilation is not enough:
+it changes bytecode, not the package's old source/API usage. Upgrade the affected
+packages using a clean process with the current Emacs executable.
+
+First preserve the old installed package tree, from a shell:
+
+```sh
+mkdir -p ~/emacstools/backup
+tar -C ~/.emacs.d -czf ~/emacstools/backup/elpa-before-upgrade-$(date +%Y%m%d-%H%M%S).tar.gz elpa
+```
+
+Then update Helm and its core (network access required):
+
+```sh
+~/.local/bin/emacs -Q --batch --eval \
+  '(progn
+     (setq load-suffixes (quote (".el")))
+     (require (quote package))
+     (setq package-archives
+           (quote (("gnu" . "https://elpa.gnu.org/packages/")
+                   ("melpa" . "https://melpa.org/packages/"))))
+     (package-initialize)
+     (package-refresh-contents)
+     (package-upgrade (quote helm-core))
+     (package-upgrade (quote helm)))'
+```
+
+This targets the old-Helm case, so `Cannot upgrade` for an already-current package
+should be investigated rather than taken as proof of the original failure.
+Restart normally after upgrading. Other old packages may need upgrading too:
+from a clean `emacs -Q`, initialize package.el/configure the archives as above and
+run `M-x package-upgrade-all`. It asks before upgrading interactively. Keep the
+package backup until the configuration starts successfully. Existing init files,
+sessions and personal documents do not need to be removed.
+
+`Missing lexical-binding cookie` warnings mean a source file does not explicitly
+declare its Elisp dialect. Many old generated `*-autoloads.el` files lack this
+header. These warnings do not by themselves mean the file failed to load; they
+are separate from `Symbol's value as variable is void: helm--setup-source`.
+Do not bulk-add `lexical-binding: t` to old package files: that can change dynamic
+binding semantics. Upgrade packages/regenerate their autoloads through package.el
+instead. The unknown-function native-compiler messages may describe optional
+integrations or outdated APIs; they are not automatically fatal either. Diagnose
+any messages remaining after the actual startup error has been fixed. This is
+not a reason to suppress all compiler/file warnings globally.
+
+The development device's installed Helm loads successfully; its working package
+tree was not upgraded merely to reproduce another device's legacy-package state.
