@@ -213,3 +213,31 @@ Sources: [Rust installation](https://rust-lang.org/install),
 [rustup installation](https://rust-lang.github.io/rustup/installation/index.html),
 [Homebrew libvterm](https://formulae.brew.sh/formula/libvterm), and the pinned
 [vterm CMake configuration](../emacstools/emacs-libvterm/CMakeLists.txt).
+
+## Helm/EIEIO bytecode mismatch after changing Emacs
+
+If startup fails in `helm-source` with `void-function eieio--defgeneric-init-form`,
+a compiled package is calling an obsolete EIEIO helper not loaded/provided by the
+current runtime. A package `.elc` can survive a source-built Emacs upgrade or a
+switch between different Emacs 31 builds. Do not define a dummy replacement for
+this function or edit Helm's upstream files just to bypass the error.
+
+Recompile package bytecode with the newly installed Emacs in a clean process:
+
+```sh
+~/.local/bin/emacs -Q --batch --eval \
+  '(progn (setq load-suffixes (quote (".el"))) (require (quote package)) (package-initialize) (package-recompile-all))'
+```
+
+Use the actual affected executable if it differs from `~/.local/bin/emacs`.
+`-Q` skips personal init; the temporary source-only load suffix avoids importing
+stale compiled package dependencies while recompiling. `package-recompile-all`
+regenerates installed package `.elc` files from their sources, leaving settings
+and package source files intact. Inspect compilation errors (the built-in command
+can report individual failures without a nonzero process status). Then restart
+Emacs normally. Recompiling with the old executable and then launching the new
+one can reproduce the mismatch. If it persists, record `emacs-version`,
+`emacs-repository-version`, `(locate-library "eieio")` and
+`(locate-library "helm-source")` from the affected executable to check for mixed
+installations. This recovery was documented after inspecting both APIs; the
+working packages on the development device were not rewritten.

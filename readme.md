@@ -3301,3 +3301,5 @@ the minimum width; small frames shrink it. Position still flips/clamps within
 the frame. Geometry and option forwarding were tested in isolation; a live GUI
 hover was not observed. Reload both `my-shellcheck-help.el` and
 `my-eglot-eldoc.el` for these changes to take effect without restarting.
+
+After changing source-built Emacs versions, stale Helm/package bytecode can cause `void-function eieio--defgeneric-init-form`. Recompile with the affected new Emacs in a clean source-only process; see [native build troubleshooting](docs/native-build.md#helmeieio-bytecode-mismatch-after-changing-emacs).
