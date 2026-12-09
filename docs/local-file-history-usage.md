@@ -289,3 +289,7 @@ Close/reopen existing comparisons to pick up their new modes. Nineteen isolated
 history tests pass, including string/keyword faces in snapshots and hunk copies,
 source syntax overlays in unified previews, read-only views and suppressed mode
 hooks. No storage format or worker change is involved.
+
+Ineligible capture warnings include the buffer name, file path (or nil), capture
+event and exclusion reason. They are retained in `*Warnings*` and `*Messages*`;
+ordinary excluded buffers are still skipped silently by automatic recording.

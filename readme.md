@@ -3316,3 +3316,7 @@ hover was not observed. Reload both `my-shellcheck-help.el` and
 `my-eglot-eldoc.el` for these changes to take effect without restarting.
 
 After changing source-built Emacs versions, stale Helm/package bytecode can cause `void-function eieio--defgeneric-init-form`. Recompile with the affected new Emacs in a clean source-only process; see [native build troubleshooting](docs/native-build.md#helmeieio-bytecode-mismatch-after-changing-emacs).
+
+Ineligible capture warnings include the buffer name, file path (or nil), capture
+event and exclusion reason. They are retained in `*Warnings*` and `*Messages*`;
+ordinary excluded buffers are still skipped silently by automatic recording.

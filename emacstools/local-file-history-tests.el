@@ -323,4 +323,17 @@
         (when (get-buffer "*Local History Change*")
           (kill-buffer "*Local History Change*"))))))
 
+(ert-deftest lfh-ineligible-capture-identifies-buffer-file-event-and-reason ()
+  (with-temp-buffer
+    (rename-buffer "lfh-private-test")
+    (setq buffer-file-name "/tmp/private.gpg")
+    (let ((local-file-history-excluded-paths '("\\.gpg\\'")))
+      (let ((message (condition-case error
+                         (local-file-history--stage "draft" nil nil)
+                       (error (error-message-string error)))))
+        (should (string-match-p "lfh-private-test" message))
+        (should (string-match-p "/tmp/private.gpg" message))
+        (should (string-match-p "draft" message))
+        (should (string-match-p "exclusion" message))))))
+
 (ert-run-tests-batch-and-exit)

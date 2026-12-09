@@ -80,22 +80,35 @@ Temporary snapshots remain read-only and never run source major-mode hooks."
       (setq local-file-history--last-error text)
       (display-warning 'local-file-history (concat text "; see M-x local-file-history-manage")))))
 
+(defun local-file-history--ineligibility-reason ()
+  "Return the reason this buffer cannot be captured, or nil if eligible."
+  (condition-case error
+      (cond
+       ((null buffer-file-name) "buffer is not visiting a file")
+       ((file-remote-p buffer-file-name) "remote file")
+       ((and (file-exists-p buffer-file-name)
+             (not (file-regular-p buffer-file-name))) "not a regular file")
+       ((minibufferp) "minibuffer")
+       ((or (string-prefix-p " " (buffer-name))
+            (string-prefix-p "*" (buffer-name))) "internal buffer name")
+       ((bound-and-true-p epa-file-encrypt-to) "encrypted buffer")
+       ((string-prefix-p
+         (file-name-as-directory (file-truename local-file-history-directory))
+         (file-truename buffer-file-name)) "file is inside the history store")
+       ((cl-find-if (lambda (pattern) (string-match-p pattern buffer-file-name))
+                    local-file-history-excluded-paths)
+        (format "path matches exclusion %S"
+                (cl-find-if (lambda (pattern) (string-match-p pattern buffer-file-name))
+                            local-file-history-excluded-paths)))
+       ((and local-file-history-max-file-size
+             (> (buffer-size) local-file-history-max-file-size))
+        (format "buffer size %d exceeds capture limit %d"
+                (buffer-size) local-file-history-max-file-size)))
+    (error (format "eligibility check failed: %s" (error-message-string error)))))
+
 (defun local-file-history--eligible-p ()
   "Whether this is an eligible local editing buffer."
-  (condition-case nil
-      (and buffer-file-name (not (file-remote-p buffer-file-name))
-	   (or (not (file-exists-p buffer-file-name)) (file-regular-p buffer-file-name))
-	   (not (minibufferp)) (not (string-prefix-p " " (buffer-name)))
-	   (not (string-prefix-p "*" (buffer-name)))
-	   (not (bound-and-true-p epa-file-encrypt-to))
-	   (not (string-prefix-p
-		 (file-name-as-directory (file-truename local-file-history-directory))
-		 (file-truename buffer-file-name)))
-	   (not (cl-some (lambda (pattern) (string-match-p pattern buffer-file-name))
-			 local-file-history-excluded-paths))
-	   (or (null local-file-history-max-file-size)
-               (<= (buffer-size) local-file-history-max-file-size)))
-    (error nil)))
+  (null (local-file-history--ineligibility-reason)))
 
 (defun local-file-history--path () (file-truename buffer-file-name))
 (defun local-file-history--project ()
@@ -200,7 +213,9 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
 
 (defun local-file-history--stage (event label disk)
   "Freeze a complete capture; return immutable job ID. Caller owns errors."
-  (unless (local-file-history--eligible-p) (error "Buffer is not eligible for local history"))
+  (when-let* ((reason (local-file-history--ineligibility-reason)))
+    (error "Buffer is not eligible for local history: buffer=%S file=%S event=%S: %s"
+           (buffer-name) buffer-file-name event reason))
   (let* ((directory (expand-file-name "jobs/" local-file-history-directory))
          (path (local-file-history--path))
          (id (substring (secure-hash 'sha256 (format "%s%s%s%s" (emacs-pid) (float-time) (random) path)) 0 32))
