@@ -336,4 +336,23 @@
         (should (string-match-p "draft" message))
         (should (string-match-p "exclusion" message))))))
 
+(ert-deftest local-file-history-images-are-never-captured ()
+  (lfh-test-store
+   (with-temp-buffer
+     (rename-buffer "lfh-image-test" t)
+     (dolist (name '("plot.png" "PHOTO.JPG" "icon.svg" "photo.avif"))
+       (setq buffer-file-name (expand-file-name name temporary))
+       (should-not (local-file-history--eligible-p))
+       (local-file-history--enroll)
+       (should-not local-file-history--enrolled)
+       (should-error (local-file-history--stage "draft" nil nil)))
+     ;; A previously enrolled image is skipped silently after reloading too.
+     (let ((local-file-history--enrolled t))
+       (local-file-history--capture "draft" nil nil nil t)
+       (should-not local-file-history--last-error)
+       (should-not (file-exists-p local-file-history-directory)))
+     (setq buffer-file-name (expand-file-name "no-extension" temporary)
+           major-mode 'image-mode)
+     (should-not (local-file-history--eligible-p)))))
+
 (ert-run-tests-batch-and-exit)

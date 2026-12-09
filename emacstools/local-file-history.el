@@ -86,6 +86,11 @@ Temporary snapshots remain read-only and never run source major-mode hooks."
       (cond
        ((null buffer-file-name) "buffer is not visiting a file")
        ((file-remote-p buffer-file-name) "remote file")
+       ((or (derived-mode-p 'image-mode)
+            (let ((case-fold-search t))
+              (string-match-p
+               "\\.\\(?:png\\|jpe?g\\|gif\\|webp\\|svgz?\\|bmp\\|tiff?\\|ico\\|avif\\|heic\\|heif\\|jxl\\|pbm\\|pgm\\|ppm\\|pnm\\|xbm\\|xpm\\)\\'"
+               buffer-file-name))) "image files are not supported")
        ((and (file-exists-p buffer-file-name)
              (not (file-regular-p buffer-file-name))) "not a regular file")
        ((minibufferp) "minibuffer")
@@ -266,7 +271,8 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
 
 (defun local-file-history--capture (event &optional label callback disk automatic)
   "Stage then commit EVENT. CALLBACK runs only after a durable acknowledgement."
-  (condition-case error
+  (unless (and automatic (not (local-file-history--eligible-p)))
+    (condition-case error
       (let ((job (local-file-history--stage event label disk)))
         (unless disk
           (setq local-file-history--tick (buffer-chars-modified-tick)
@@ -276,7 +282,7 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
          (lambda (result failure)
            (if failure (local-file-history--fail failure)
              (when callback (funcall callback result)))) automatic))
-    (error (local-file-history--fail error))))
+    (error (local-file-history--fail error)))))
 
 (defun local-file-history--before-change (begin end)
   (when (and local-file-history-mode local-file-history--enrolled

@@ -293,3 +293,9 @@ hooks. No storage format or worker change is involved.
 Ineligible capture warnings include the buffer name, file path (or nil), capture
 event and exclusion reason. They are retained in `*Warnings*` and `*Messages*`;
 ordinary excluded buffers are still skipped silently by automatic recording.
+
+Image files are excluded from local history: common image extensions (case
+insensitive, including PNG, JPEG, GIF, SVG, WebP and TIFF) and image-mode buffers.
+Automatic captures skip them silently, including previously enrolled buffers
+after reloading. Existing image revisions are retained; this does not delete
+previous history. Explicit checkpoint attempts report that images are unsupported.
