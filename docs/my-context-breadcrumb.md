@@ -493,8 +493,8 @@ The test file runs ERT and exits Emacs itself. The latest implementation run pas
 Git history protects tracked files matching HEAD. Before changing an uncommitted/untracked or external file, make a timestamped backup and verify identical bytes. Store implementation and test backups in `~/emacstools/backup/`; store `.emacs.bak*` there as well. Store Markdown documentation backups in `~/Documents/codex/emacs/backups/`. Keep this document synchronized with behavior and personal settings. Avoid leaving a stale `.elc` beside the implementation when testing source changes; compile a temporary copy if needed.
 
 Peek now enables context breadcrumbs at the top of supported preview buffers.
-The preview result/help status moves to the mode line so it does not overwrite
-the breadcrumb header. Context updates through the existing breadcrumb mode
+The preview result/help status uses a separate tab line above the breadcrumb
+header, so both remain visible. Context updates through the existing breadcrumb mode
 as point moves; existing breadcrumb navigation shortcuts remain available.
 
 `my/xref-peek-prefer-tree-sitter` defaults to t. If a matching mode and grammar
@@ -504,3 +504,8 @@ source modes are retained; unsupported or unavailable modes keep their source
 mode. Conversion affects the indirect preview only and suppresses major-mode
 hooks, leaving the original buffer's mode and server setup unchanged. Reload
 `my-xref-peek.el`, then close/reopen an existing Peek to initialize this layout.
+
+Peek explicitly initializes Font Lock after selecting the preview mode, even
+when source major-mode hooks are suppressed. Its separate tab line contains
+result count and shortcuts; the header line contains dynamic breadcrumbs.
+Reload `my-xref-peek.el` and close/reopen Peek to apply both changes.

@@ -18,6 +18,12 @@
       (when (and mode (fboundp mode) (fboundp 'treesit-language-available-p)
                  (treesit-language-available-p language))
         (delay-mode-hooks (funcall mode)))))
+  ;; Delayed major-mode hooks also defer Font Lock activation.  Initialize
+  ;; explicitly, without running source hooks or starting language servers.
+  (font-lock-mode 1)
+  (font-lock-set-defaults)
+  (font-lock-flush)
+  (font-lock-ensure)
   (when (fboundp 'my/context-breadcrumb-mode)
     ;; Do not reuse the original buffer's saved header or parser ownership.
     (setq-local my/context-breadcrumb--saved nil)
@@ -73,12 +79,11 @@
       (my/xref-peek--setup-context)
       (setq buffer-read-only t)
       (setq my/xref-peek--active t)
-      (setq-local mode-line-process
-                  (format " Peek %d/%d — %s | d definition  r references  t type  n/p results  RET open  q close"
-                          (1+ my/xref-peek--index) (length my/xref-peek--items)
-                          (buffer-name (buffer-base-buffer))))
-      (unless (bound-and-true-p my/context-breadcrumb-mode)
-        (setq-local header-line-format mode-line-process))
+      ;; A tab line for help leaves the header line free for breadcrumbs.
+      (setq-local tab-line-format
+                  (list (format " Peek %d/%d | d definition  r references  t type  n/p results  RET open  q/C-g close  C-v/M-v scroll"
+                                (1+ my/xref-peek--index) (length my/xref-peek--items))))
+      (setq-local mode-line-process nil)
       (goto-char target))
     (select-window (display-buffer-in-side-window
                     buffer `((side . bottom) (slot . 0) (window-height . ,my/xref-peek-height))))

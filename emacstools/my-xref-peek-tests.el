@@ -85,6 +85,14 @@
             (let ((c-ts-mode-hook (list (lambda () (setq hook-ran t)))))
               (my/xref-peek--show))
             (should (eq major-mode 'c-ts-mode))
+            (should (string-match-p "r references" (car tab-line-format)))
+            (should (equal header-line-format (list my/context-breadcrumb--format)))
+            (save-excursion
+              (goto-char (point-min)) (search-forward "int")
+              (should (get-text-property (1- (point)) 'face)))
+            (save-excursion
+              (goto-char (point-min)) (search-forward "return")
+              (should (get-text-property (1- (point)) 'face)))
             (should my/context-breadcrumb-mode)
             (should (string-match-p "example" (substring-no-properties
                                                 (my/context-breadcrumb-render))))
