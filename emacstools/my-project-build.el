@@ -179,6 +179,23 @@ Returning to the bottom resumes following, even without moving point to EOF."
   "ShellCheck style findings in project build output."
   :group 'my/project-build)
 
+(defun my/project-build--gnu-diagnostic-file ()
+  "Return the GNU diagnostic filename, excluding APT progress records."
+  (unless (save-excursion
+            (goto-char (match-beginning 0))
+            (beginning-of-line)
+            (looking-at-p "[ \t]*\\(?:pmstatus\\|dlstatus\\):"))
+    (match-string-no-properties 1)))
+
+(defun my/project-build--ignore-apt-progress ()
+  "Reject APT progress without removing output or other GNU diagnostics."
+  (setq-local compilation-error-regexp-alist-alist
+              (copy-tree compilation-error-regexp-alist-alist))
+  (setf (nth 2 (assq 'gnu compilation-error-regexp-alist-alist))
+        #'my/project-build--gnu-diagnostic-file))
+
+(add-hook 'compilation-mode-hook #'my/project-build--ignore-apt-progress)
+
 (defun my/project-build--diagnostic-colors ()
   "Parse ShellCheck severities before generic compiler messages."
   (setq-local compilation-error-regexp-alist
@@ -376,6 +393,10 @@ This command does not run a build.  Restart requires an explicit action."
 ;; their modes, losing compiler diagnostics, or interrupting a running build.
 (dolist (buffer (buffer-list))
   (with-current-buffer buffer
+    (when (derived-mode-p 'compilation-mode)
+      (my/project-build--ignore-apt-progress)
+      (compilation--flush-parse (point-min) (point-max))
+      (font-lock-flush))
     (when (derived-mode-p 'my/project-build-compilation-mode)
       (my/project-build--diagnostic-colors)
       (font-lock-flush)

@@ -344,4 +344,24 @@
         (should (memq (cadr expected) faces)))
       (forward-line))))
 
+(ert-deftest my/build-apt-progress-is-not-a-diagnostic ()
+  (dolist (mode '(compilation-mode my/project-build-compilation-mode))
+    (with-temp-buffer
+      (funcall mode)
+      (let ((inhibit-read-only t))
+        (insert "  pmstatus:libdbus-1-3:0.0589:Unpacking libdbus-1-3 (amd64)\n"
+                "pmstatus:dpkg-exec:0.0000:Running dpkg\n"
+                "dlstatus:1:12.3456:Retrieving file\n"
+                "/tmp/example.c:12:3: error: broken expression\n"
+                "/tmp/example.c:13:3: warning: unused value\n"))
+      (font-lock-ensure)
+      (goto-char (point-min))
+      (dotimes (_ 3)
+        (should-not (get-text-property (point) 'compilation-message))
+        (forward-line))
+      (dolist (severity '(2 1))
+        (should (= severity (compilation--message->type
+                             (get-text-property (point) 'compilation-message))))
+        (forward-line)))))
+
 (ert-run-tests-batch-and-exit))

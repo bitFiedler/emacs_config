@@ -278,3 +278,10 @@ pass, including direct Eglot preflight and saved-choice reuse. The existing
 scroll-rendering check is skipped in batch.
 
 ShellCheck build output recognizes `error`, `warning`, `info` and `style` severities. Style findings (for example SC2236) use the configurable purple face `my/project-build-shellcheck-style` and informational navigation priority; they are not counted as compiler errors. Existing open project build buffers are refreshed when the module is reloaded.
+
+APT `pmstatus:` and `dlstatus:` progress records remain visible but are excluded
+from compilation diagnostic counts and navigation. This applies to normal
+compilation buffers and Project-Build buffers. Reloading `my-project-build.el`
+also invalidates existing compilation parsing so visible output is recounted;
+it does not restart the build. Genuine GNU compiler errors/warnings and
+ShellCheck severity handling remain enabled.

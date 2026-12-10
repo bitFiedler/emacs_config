@@ -3334,3 +3334,10 @@ byte limit and history-store path. See `*Warnings*` or `*Messages*`. Existing
 staged captures are retained; the rejected new capture has not been staged.
 The named file triggered the limit check; it need not be the file responsible
 for filling the queue. Use history management to inspect the worker and backlog.
+
+APT `pmstatus:` and `dlstatus:` progress records remain visible but are excluded
+from compilation diagnostic counts and navigation. This applies to normal
+compilation buffers and Project-Build buffers. Reloading `my-project-build.el`
+also invalidates existing compilation parsing so visible output is recounted;
+it does not restart the build. Genuine GNU compiler errors/warnings and
+ShellCheck severity handling remain enabled.
