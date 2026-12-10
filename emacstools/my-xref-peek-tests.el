@@ -65,4 +65,34 @@
         (my/xref-peek-close)
         (kill-buffer source) (kill-buffer target)))))
 
+(ert-deftest my/peek-tree-sitter-breadcrumbs-preserve-source-mode ()
+  (require 'c-ts-mode)
+  (skip-unless (treesit-language-available-p 'c))
+  (load-file (expand-file-name "my-context-breadcrumb.el"
+                              (file-name-directory (symbol-file 'my/xref-peek))))
+  (save-window-excursion
+    (let ((source (generate-new-buffer "peek-c-source")) (hook-ran nil))
+      (unwind-protect
+          (progn
+            (switch-to-buffer source)
+            (c-mode)
+            (insert "int example(void) {\n  if (1) {\n    return 2;\n  }\n}\n")
+            (setq my/xref-peek--origin (point-marker)
+                  my/xref-peek--layout (current-window-configuration)
+                  my/xref-peek--index 0
+                  my/xref-peek--items
+                  (list (xref-make "example" (xref-make-buffer-location source 36))))
+            (let ((c-ts-mode-hook (list (lambda () (setq hook-ran t)))))
+              (my/xref-peek--show))
+            (should (eq major-mode 'c-ts-mode))
+            (should my/context-breadcrumb-mode)
+            (should (string-match-p "example" (substring-no-properties
+                                                (my/context-breadcrumb-render))))
+            (should-not hook-ran)
+            (should (eq (buffer-local-value 'major-mode source) 'c-mode))
+            (my/xref-peek-close)
+            (should (buffer-live-p source)))
+        (my/xref-peek-close)
+        (kill-buffer source)))))
+
 (ert-run-tests-batch-and-exit)

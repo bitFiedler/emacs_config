@@ -48,3 +48,16 @@ Peek binds both terminal RET and graphical `<return>` ahead of source-mode
 keymaps. Switching results retains a stable preview buffer name; the previous
 preview is replaced, not accumulated. Accepting a result preserves its numeric
 source position after the indirect preview buffer is killed.
+
+Peek now enables context breadcrumbs at the top of supported preview buffers.
+The preview result/help status moves to the mode line so it does not overwrite
+the breadcrumb header. Context updates through the existing breadcrumb mode
+as point moves; existing breadcrumb navigation shortcuts remain available.
+
+`my/xref-peek-prefer-tree-sitter` defaults to t. If a matching mode and grammar
+are installed, previews of conventional C/C++, Python, shell, JavaScript, JSON
+and YAML buffers use the corresponding Tree-sitter mode. Existing Tree-sitter
+source modes are retained; unsupported or unavailable modes keep their source
+mode. Conversion affects the indirect preview only and suppresses major-mode
+hooks, leaving the original buffer's mode and server setup unchanged. Reload
+`my-xref-peek.el`, then close/reopen an existing Peek to initialize this layout.

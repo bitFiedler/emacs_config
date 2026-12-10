@@ -3,6 +3,31 @@
 (require 'xref)
 (defgroup my-xref-peek nil "Scrollable definition and reference previews." :group 'tools)
 (defcustom my/xref-peek-height 0.35 "Preview height as a fraction of the frame." :type 'number)
+(defcustom my/xref-peek-prefer-tree-sitter t
+  "Use an available Tree-sitter major mode in the preview only." :type 'boolean)
+
+(defun my/xref-peek--setup-context ()
+  "Initialize preview syntax and breadcrumbs without running source hooks."
+  (when my/xref-peek-prefer-tree-sitter
+    (let* ((entry (assq major-mode
+                        '((c-mode c-ts-mode c) (c++-mode c++-ts-mode cpp)
+                          (python-mode python-ts-mode python)
+                          (sh-mode bash-ts-mode bash) (js-mode js-ts-mode javascript)
+                          (json-mode json-ts-mode json) (yaml-mode yaml-ts-mode yaml))))
+           (mode (cadr entry)) (language (caddr entry)))
+      (when (and mode (fboundp mode) (fboundp 'treesit-language-available-p)
+                 (treesit-language-available-p language))
+        (delay-mode-hooks (funcall mode)))))
+  (when (fboundp 'my/context-breadcrumb-mode)
+    ;; Do not reuse the original buffer's saved header or parser ownership.
+    (setq-local my/context-breadcrumb--saved nil)
+    (setq-local my/context-breadcrumb--owns-parser nil)
+    (setq-local my/context-breadcrumb--parser nil)
+    (setq-local my/context-breadcrumb--cache nil)
+    (setq-local my/context-breadcrumb--face-cookies nil)
+    (setq-local my/context-breadcrumb-position 'top)
+    (my/context-breadcrumb-mode 1)))
+
 (defvar my/xref-peek--origin nil)
 (defvar my/xref-peek--layout nil)
 (defvar my/xref-peek--buffer nil)
@@ -45,12 +70,15 @@
                    (clone-indirect-buffer (generate-new-buffer-name "*Peek*") nil))))
     (setq my/xref-peek--buffer buffer)
     (with-current-buffer buffer
+      (my/xref-peek--setup-context)
       (setq buffer-read-only t)
       (setq my/xref-peek--active t)
-      (setq-local header-line-format
+      (setq-local mode-line-process
                   (format " Peek %d/%d — %s | d definition  r references  t type  n/p results  RET open  q close"
                           (1+ my/xref-peek--index) (length my/xref-peek--items)
                           (buffer-name (buffer-base-buffer))))
+      (unless (bound-and-true-p my/context-breadcrumb-mode)
+        (setq-local header-line-format mode-line-process))
       (goto-char target))
     (select-window (display-buffer-in-side-window
                     buffer `((side . bottom) (slot . 0) (window-height . ,my/xref-peek-height))))
