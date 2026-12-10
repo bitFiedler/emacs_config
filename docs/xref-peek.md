@@ -74,3 +74,7 @@ can report c++-ts-mode yet have no functional syntax highlighting. The help
 line now displays the actual preview major-mode name. A C++ regression test
 removes inherited faces and verifies fresh highlighting and preview-owned
 parser attachment while preserving the original buffer's parser.
+
+Programming-mode Peek previews enable display-line-numbers-mode. The shared
+line-number policy recognizes read-only Peek views even though indirect buffers
+have no buffer-file-name, so refreshing the policy keeps their numbers visible.

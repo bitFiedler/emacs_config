@@ -22,6 +22,8 @@ After changing this list, run `my/editing-line-numbers-refresh'."
        (not (string-match-p "\\`\\*helm" (downcase (buffer-name))))
        (not (apply #'derived-mode-p my/editing-line-numbers-excluded-modes))
        (or buffer-file-name
+           (and (bound-and-true-p my/xref-peek--active)
+                (derived-mode-p 'prog-mode))
            (and (not buffer-read-only)
                 (derived-mode-p 'prog-mode 'text-mode 'conf-mode 'fundamental-mode)))))
 

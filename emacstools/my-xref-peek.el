@@ -87,6 +87,10 @@
       (my/xref-peek--setup-context)
       (setq buffer-read-only t)
       (setq my/xref-peek--active t)
+      (when (derived-mode-p 'prog-mode)
+        (if (fboundp 'my/editing-line-numbers-apply)
+            (my/editing-line-numbers-apply)
+          (display-line-numbers-mode 1)))
       ;; A tab line for help leaves the header line free for breadcrumbs.
       (setq-local tab-line-format
                   (list (format " Peek %d/%d [%s] | d definition  r references  t type  n/p results  RET open  q/C-g close  C-v/M-v scroll"

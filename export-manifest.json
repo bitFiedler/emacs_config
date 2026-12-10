@@ -116,8 +116,8 @@
   {
     "source": "emacstools/my-editing-line-numbers.el",
     "destination": "emacstools/my-editing-line-numbers.el",
-    "source_sha256": "d1396d3aba23fd6d5d56d71e5723298837c887200cd6f002008d56356c6479d1",
-    "export_sha256": "d1396d3aba23fd6d5d56d71e5723298837c887200cd6f002008d56356c6479d1"
+    "source_sha256": "25113cd48cf9b458035dbe04e918e3f4c3ed9b46504379d9a7a1e800a9d4d520",
+    "export_sha256": "25113cd48cf9b458035dbe04e918e3f4c3ed9b46504379d9a7a1e800a9d4d520"
   },
   {
     "source": "emacstools/my-eglot-retry-limit.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "693eb8b951ea2d42d22d87732e67c83048e3724a39455ce47681442b9660ff9b",
-    "export_sha256": "693eb8b951ea2d42d22d87732e67c83048e3724a39455ce47681442b9660ff9b"
+    "source_sha256": "0beb7fc18b540478945330412ee4bcd8a5a61f3cfe898fde32e03ff5d4c48a69",
+    "export_sha256": "0beb7fc18b540478945330412ee4bcd8a5a61f3cfe898fde32e03ff5d4c48a69"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -512,7 +512,7 @@
   {
     "source": "emacstools/my-xref-peek.el",
     "destination": "emacstools/my-xref-peek.el",
-    "source_sha256": "7ed965755c88d6b16b5bc5cef58f2622e171a3b9982bb64dcf6ff80af5180fc8",
-    "export_sha256": "7ed965755c88d6b16b5bc5cef58f2622e171a3b9982bb64dcf6ff80af5180fc8"
+    "source_sha256": "35db19d08979776df4a4543350349ada57c711f8a2037d2768210f66ad5bf8c5",
+    "export_sha256": "35db19d08979776df4a4543350349ada57c711f8a2037d2768210f66ad5bf8c5"
   }
 ]

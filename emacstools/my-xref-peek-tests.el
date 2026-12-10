@@ -121,6 +121,13 @@
                   (list (xref-make "Widget" (xref-make-buffer-location source 1))))
             (my/xref-peek--show)
             (should (eq major-mode 'c++-ts-mode))
+            (should display-line-numbers-mode)
+            (should display-line-numbers)
+            (load-file (expand-file-name "my-editing-line-numbers.el"
+                                        (file-name-directory (symbol-file 'my/xref-peek))))
+            (my/editing-line-numbers-refresh)
+            (should display-line-numbers-mode)
+            (should display-line-numbers)
             (should (treesit-parser-list))
             (should (eq (treesit-parser-buffer treesit-primary-parser) (current-buffer)))
             ;; Clear inherited shared faces, then require fresh fontification.
