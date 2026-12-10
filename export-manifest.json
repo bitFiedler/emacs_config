@@ -218,8 +218,8 @@
   {
     "source": "emacstools/org_config.el",
     "destination": "emacstools/org_config.el",
-    "source_sha256": "d6dc1f04acc82648a115b93ef0fb0addb81034309bc50a89234264de1268d8b7",
-    "export_sha256": "d6dc1f04acc82648a115b93ef0fb0addb81034309bc50a89234264de1268d8b7"
+    "source_sha256": "b8c9717ec3f6de35e000626362fc8e96dac47b812cabf69a941fbb5ee182d12a",
+    "export_sha256": "b8c9717ec3f6de35e000626362fc8e96dac47b812cabf69a941fbb5ee182d12a"
   },
   {
     "source": "emacstools/python_config.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "1df9e86c0733e55b4405c5355add350d2d4a39ee9895271bcedfee576add2a56",
-    "export_sha256": "1df9e86c0733e55b4405c5355add350d2d4a39ee9895271bcedfee576add2a56"
+    "source_sha256": "5d7970ca14e1510a9e379faad82c9bf927689e34568d9ebab401ef72bbccc359",
+    "export_sha256": "5d7970ca14e1510a9e379faad82c9bf927689e34568d9ebab401ef72bbccc359"
   },
   {
     "source": "emacstools/my-notes.el",

@@ -3341,3 +3341,9 @@ compilation buffers and Project-Build buffers. Reloading `my-project-build.el`
 also invalidates existing compilation parsing so visible output is recounted;
 it does not restart the build. Genuine GNU compiler errors/warnings and
 ShellCheck severity handling remain enabled.
+
+In Org mode, electric pairing does not automatically close `<`. This lets
+`<s TAB` expand into a source block without a stray `>`; other delimiter pairs
+and other modes retain their existing policy. Reload `org_config.el` to apply
+the correction to already-open Org buffers. `C-c C-, s` is the built-in
+alternative for inserting a source block.

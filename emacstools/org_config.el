@@ -108,3 +108,19 @@
 
 ;; Optional: Enable automatic evaluation confirmations for certain languages
 ;; (setq org-confirm-babel-evaluate nil)
+
+(defun my/org-inhibit-angle-pair (character)
+  "Leave Org template introducers unpaired; other pairs keep their policy."
+  (eq character ?<))
+
+(defun my/org-setup-electric-pair ()
+  "Avoid a stray closing angle bracket after Org Tempo expansion."
+  (add-function :before-until (local 'electric-pair-inhibit-predicate)
+                #'my/org-inhibit-angle-pair))
+
+(add-hook 'org-mode-hook #'my/org-setup-electric-pair)
+;; Apply the policy to Org buffers already open when this file is reloaded.
+(dolist (buffer (buffer-list))
+  (with-current-buffer buffer
+    (when (derived-mode-p 'org-mode)
+      (my/org-setup-electric-pair))))
