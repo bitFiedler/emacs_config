@@ -355,4 +355,21 @@
            major-mode 'image-mode)
      (should-not (local-file-history--eligible-p)))))
 
+(ert-deftest local-file-history-staging-warning-identifies-rejected-capture ()
+  (lfh-test-store
+   (with-temp-buffer
+     (rename-buffer "lfh-limit-test" t)
+     (setq buffer-file-name (expand-file-name "source.txt" temporary))
+     (insert "snapshot")
+     (dolist (limits '((0 100000) (128 0)))
+       (let ((local-file-history-max-pending-jobs (car limits))
+             (local-file-history-max-staging-bytes (cadr limits)))
+         (local-file-history--capture "before-delete")
+         (dolist (text (list buffer-file-name (buffer-name) "before-delete"
+                             "queued-jobs=" "incoming-bytes=" "byte-limit="
+                             "this capture was not staged"))
+           (should (string-match-p (regexp-quote text) local-file-history--last-error)))
+         (should-not (directory-files (expand-file-name "jobs/" local-file-history-directory)
+                                      nil "\\.json\\'")))))))
+
 (ert-run-tests-batch-and-exit)

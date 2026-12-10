@@ -299,3 +299,10 @@ insensitive, including PNG, JPEG, GIF, SVG, WebP and TIFF) and image-mode buffer
 Automatic captures skip them silently, including previously enrolled buffers
 after reloading. Existing image revisions are retained; this does not delete
 previous history. Explicit checkpoint attempts report that images are unsupported.
+
+Staging-limit warnings identify the rejected file, buffer, event and disk/draft
+representation, queued job count and limit, staged bytes, incoming payload bytes,
+byte limit and history-store path. See `*Warnings*` or `*Messages*`. Existing
+staged captures are retained; the rejected new capture has not been staged.
+The named file triggered the limit check; it need not be the file responsible
+for filling the queue. Use history management to inspect the worker and backlog.

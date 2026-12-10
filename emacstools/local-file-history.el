@@ -245,10 +245,17 @@ LFH1 uses UTF-8 Unix plus ESC ESC for literal ESC and ESC Rxx; for raw bytes."
            (size (cl-loop for file in files
                           for attributes = (file-attributes file)
                           when attributes sum (file-attribute-size attributes))))
-      (when (or (>= (length (directory-files directory nil "\\.json\\'")) local-file-history-max-pending-jobs)
-                (> (+ size (if disk disk-size (length bytes)))
-                   local-file-history-max-staging-bytes))
-        (error "History staging limit reached; captures retained, check management")))
+      (let ((jobs (length (directory-files directory nil "\\.json\\'")))
+            (incoming (if disk disk-size (length bytes))))
+        (when (or (>= jobs local-file-history-max-pending-jobs)
+                  (> (+ size incoming) local-file-history-max-staging-bytes))
+          (error (concat "History staging limit reached: file=%S buffer=%S event=%S "
+                         "representation=%s; queued-jobs=%d/%d staged-bytes=%d "
+                         "incoming-bytes=%d byte-limit=%d store=%S; "
+                         "existing captures retained; this capture was not staged")
+                 path (buffer-name) event (if disk "disk" "draft")
+                 jobs local-file-history-max-pending-jobs size incoming
+                 local-file-history-max-staging-bytes local-file-history-directory))))
     (when (and local-file-history-max-file-size
                (> (if disk disk-size (length bytes))
                   local-file-history-max-file-size))
