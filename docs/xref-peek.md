@@ -66,3 +66,11 @@ Peek explicitly initializes Font Lock after selecting the preview mode, even
 when source major-mode hooks are suppressed. Its separate tab line contains
 result count and shortcuts; the header line contains dynamic breadcrumbs.
 Reload `my-xref-peek.el` and close/reopen Peek to apply both changes.
+
+When the source already uses a supported Tree-sitter mode, Peek reinitializes
+that mode in its indirect buffer: cloning copies the mode name and primary
+parser variable but not the attached parser list. Without this step, a preview
+can report c++-ts-mode yet have no functional syntax highlighting. The help
+line now displays the actual preview major-mode name. A C++ regression test
+removes inherited faces and verifies fresh highlighting and preview-owned
+parser attachment while preserving the original buffer's parser.

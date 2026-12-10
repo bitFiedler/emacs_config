@@ -103,4 +103,36 @@
         (my/xref-peek-close)
         (kill-buffer source)))))
 
+(ert-deftest my/peek-cpp-ts-source-gets-its-own-working-parser ()
+  (require 'c-ts-mode)
+  (skip-unless (treesit-language-available-p 'cpp))
+  (save-window-excursion
+    (let ((source (generate-new-buffer "peek-example.cpp")))
+      (unwind-protect
+          (progn
+            (switch-to-buffer source)
+            (c++-ts-mode)
+            (insert "class Widget { public: int value() { return 1; } };\n")
+            (font-lock-ensure)
+            (setq my/xref-peek--origin (point-marker)
+                  my/xref-peek--layout (current-window-configuration)
+                  my/xref-peek--index 0
+                  my/xref-peek--items
+                  (list (xref-make "Widget" (xref-make-buffer-location source 1))))
+            (my/xref-peek--show)
+            (should (eq major-mode 'c++-ts-mode))
+            (should (treesit-parser-list))
+            (should (eq (treesit-parser-buffer treesit-primary-parser) (current-buffer)))
+            ;; Clear inherited shared faces, then require fresh fontification.
+            (with-silent-modifications
+              (remove-text-properties (point-min) (point-max) '(face nil fontified nil)))
+            (font-lock-flush) (font-lock-ensure)
+            (should (get-text-property 1 'face))
+            (search-forward "return")
+            (should (get-text-property (1- (point)) 'face))
+            (my/xref-peek-close)
+            (should (eq major-mode 'c++-ts-mode))
+            (should (eq (treesit-parser-buffer treesit-primary-parser) source)))
+        (my/xref-peek-close) (kill-buffer source)))))
+
 (ert-run-tests-batch-and-exit)

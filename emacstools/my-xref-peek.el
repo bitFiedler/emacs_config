@@ -11,12 +11,20 @@
   (when my/xref-peek-prefer-tree-sitter
     (let* ((entry (assq major-mode
                         '((c-mode c-ts-mode c) (c++-mode c++-ts-mode cpp)
+                          (c-ts-mode c-ts-mode c) (c++-ts-mode c++-ts-mode cpp)
+                          (python-ts-mode python-ts-mode python)
+                          (bash-ts-mode bash-ts-mode bash)
+                          (js-ts-mode js-ts-mode javascript)
+                          (json-ts-mode json-ts-mode json) (yaml-ts-mode yaml-ts-mode yaml)
                           (python-mode python-ts-mode python)
                           (sh-mode bash-ts-mode bash) (js-mode js-ts-mode javascript)
                           (json-mode json-ts-mode json) (yaml-mode yaml-ts-mode yaml))))
            (mode (cadr entry)) (language (caddr entry)))
       (when (and mode (fboundp mode) (fboundp 'treesit-language-available-p)
                  (treesit-language-available-p language))
+        ;; Indirect buffers inherit a primary-parser variable but not the
+        ;; source buffer's parser list.  Reinitialize even an existing TS mode
+        ;; so fontification has a parser attached to the preview itself.
         (delay-mode-hooks (funcall mode)))))
   ;; Delayed major-mode hooks also defer Font Lock activation.  Initialize
   ;; explicitly, without running source hooks or starting language servers.
@@ -81,8 +89,8 @@
       (setq my/xref-peek--active t)
       ;; A tab line for help leaves the header line free for breadcrumbs.
       (setq-local tab-line-format
-                  (list (format " Peek %d/%d | d definition  r references  t type  n/p results  RET open  q/C-g close  C-v/M-v scroll"
-                                (1+ my/xref-peek--index) (length my/xref-peek--items))))
+                  (list (format " Peek %d/%d [%s] | d definition  r references  t type  n/p results  RET open  q/C-g close  C-v/M-v scroll"
+                                (1+ my/xref-peek--index) (length my/xref-peek--items) major-mode)))
       (setq-local mode-line-process nil)
       (goto-char target))
     (select-window (display-buffer-in-side-window
