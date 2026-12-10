@@ -1,0 +1,45 @@
+# Scrollable Peek with Eglot and Xref
+
+`C-c p` (`my/xref-peek`) previews the symbol definition in a bottom pane,
+selecting the pane so scrolling works immediately. Source position and the
+original window layout are retained until acceptance or cancellation.
+
+| Key inside Peek | Action |
+| --- | --- |
+| d | Definition of the original symbol |
+| r | References to the original symbol |
+| t | Type definition through Eglot |
+| n / p | Next / previous result, wrapping at either end |
+| C-v / M-v | Scroll down / up |
+| Mouse wheel | Normal Emacs window scrolling |
+| RET | Open the currently viewed position in the ordinary source buffer |
+| q / C-g | Close and restore the original layout and cursor |
+
+Lookups always use the starting symbol, even after scrolling the preview.
+The header shows result index/count and available commands. The preview is a
+read-only indirect buffer sharing the source text and syntax highlighting;
+it does not set the original source buffer read-only. Only one Peek session
+is open at a time. Definitions/references use the active Xref backend; type
+lookup requires Eglot and language-server support. No-result errors preserve
+an existing preview, or restore the original layout when opening a new session.
+
+`RET` preserves normal `M-,` Xref back navigation. Existing `M-.`, `M-,` and
+`M-?` bindings are unchanged. `C-c p` previously printed the buffer;
+printing remains available with `M-x ps-print-buffer-with-faces`.
+
+The height option is `my/xref-peek-height` (default 0.35 of frame height).
+The pane uses ordinary Emacs windows, including in terminal Emacs. Results
+are requested using ordinary synchronous Xref/Eglot lookup: a slow server can
+still delay opening. This first version provides n/p result navigation rather
+than an additional Helm chooser. The type lookup uses an internal Eglot helper
+and may need adjustment after an Eglot API change.
+
+Load in an active session with `M-:`:
+
+```elisp
+(load-file "~/emacstools/my-xref-peek.el")
+```
+
+Isolated tests cover scrolling, read-only isolation, source/layout restoration
+and failed initial lookup. Live Eglot, mouse-wheel and Waypipe behavior still
+need practical testing on the target device.

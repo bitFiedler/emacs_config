@@ -814,7 +814,7 @@ This follows existing frame alpha; it does not change frame opacity."
 
 ;;; ------------------------------ PRINTING -----------------------------------
 
-(global-set-key (kbd "C-c p") #'ps-print-buffer-with-faces)
+(load "~/emacstools/my-xref-peek.el" nil t)
 (global-set-key (kbd "C-c P") #'ps-print-region-with-faces)
 (global-set-key (kbd "C-c l") #'pr-toggle-landscape)
 

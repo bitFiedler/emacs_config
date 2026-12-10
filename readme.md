@@ -3354,3 +3354,12 @@ your personal configuration sets nil. This also skips external-change captures
 for already enrolled buffers while they are read-only, without warnings.
 Existing revisions and staged jobs are retained. Reload
 `local-file-history-config.el` to apply the policy in an active session.
+
+## Scrollable Peek
+
+`C-c p` opens a definition preview through Xref/Eglot in a read-only bottom
+pane. Inside it, d/r/t select definitions/references/types, n/p browse results,
+C-v/M-v and the mouse wheel scroll, RET accepts and q/C-g restores the original
+layout and point. M-. / M-, / M-? retain normal navigation. This replaces the
+old C-c p print binding; M-x ps-print-buffer-with-faces remains available.
+See [Peek guide](docs/xref-peek.md) for options and limitations.
