@@ -3158,6 +3158,7 @@ is private and device-local under `~/.emacs.d/local-file-history/`, outside Git.
 Dependencies are Python 3 with SQLite and zstd; Helm and Nerd Icons are optional.
 No `real-backup` submodule is used. Existing numbered backups, forced pre-save
 backups, autosave and persistent undo remain enabled.
+The staging queue allows 256 pending captures and 200 MiB of staged data.
 Staging size checks tolerate jobs consumed concurrently by the worker; missing
 disk sources produce a specific capture error instead of nil arithmetic.
 

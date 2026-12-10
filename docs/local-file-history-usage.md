@@ -46,7 +46,7 @@ SQLite, history queries, region comparisons and maintenance run in the separate
 | Manual checkpoint | `C-c h s`; prefix argument asks for a protected label |
 | External writes | Best-effort notification watch on enrolled files only |
 | Payload limit | 20 MiB per serialized draft/raw file |
-| Queue limits | 128 ready jobs, 100 MiB staged data; overload is reported |
+| Queue limits | 256 ready jobs, 200 MiB staged data; overload is reported |
 | Compression | zstd level 3, frame checksum, one serialized worker queue per Emacs; shared-store OS lock across instances |
 | Retention policy | 30 active editing days, 200 revisions/file, 1 GiB compressed-object soft budget |
 | Protected revisions | All labeled checkpoints and at least two newest valid revisions per path |

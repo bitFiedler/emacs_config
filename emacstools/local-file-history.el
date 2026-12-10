@@ -23,8 +23,8 @@
   "Regular expressions for sensitive paths that must not be captured." :type '(repeat regexp))
 (defcustom local-file-history-zstd-program "zstd" "zstd executable; no fallback compression." :type 'string)
 (defcustom local-file-history-compression-level 3 "zstd compression level." :type 'integer)
-(defcustom local-file-history-max-pending-jobs 128 "Maximum ready jobs queued by this UI." :type 'integer)
-(defcustom local-file-history-max-staging-bytes (* 100 1024 1024) "Maximum staged payload bytes." :type 'integer)
+(defcustom local-file-history-max-pending-jobs 256 "Maximum ready jobs queued by this UI." :type 'integer)
+(defcustom local-file-history-max-staging-bytes (* 200 1024 1024) "Maximum staged payload bytes." :type 'integer)
 (defcustom local-file-history-picker 'auto "History picker backend." :type '(choice (const auto) (const helm) (const builtin)))
 (defcustom local-file-history-use-icons t "Use Nerd Icons with text labels." :type 'boolean)
 (defcustom local-file-history-diff-function #'local-file-history-ediff

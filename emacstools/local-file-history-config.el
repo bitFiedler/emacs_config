@@ -18,8 +18,8 @@
         "/\\.\\(?:ssh\\|aws\\|gnupg\\)/" "/\\.\\(?:authinfo\\|netrc\\|npmrc\\)\\(?:\\.gpg\\)?\\'")
       local-file-history-zstd-program "zstd"
       local-file-history-compression-level 3
-      local-file-history-max-pending-jobs 128
-      local-file-history-max-staging-bytes (* 100 1024 1024)
+      local-file-history-max-pending-jobs 256
+      local-file-history-max-staging-bytes (* 200 1024 1024)
       local-file-history-picker 'auto
       local-file-history-use-icons t
       local-file-history-diff-function #'local-file-history-ediff
