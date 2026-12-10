@@ -43,3 +43,8 @@ Load in an active session with `M-:`:
 Isolated tests cover scrolling, read-only isolation, source/layout restoration
 and failed initial lookup. Live Eglot, mouse-wheel and Waypipe behavior still
 need practical testing on the target device.
+
+Peek binds both terminal RET and graphical `<return>` ahead of source-mode
+keymaps. Switching results retains a stable preview buffer name; the previous
+preview is replaced, not accumulated. Accepting a result preserves its numeric
+source position after the indirect preview buffer is killed.

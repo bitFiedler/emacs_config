@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "a08eaa0d9ca2defed9b5005c26f0d86e13653bb021de75a6b598ea35e0c4e7ee",
-    "export_sha256": "a08eaa0d9ca2defed9b5005c26f0d86e13653bb021de75a6b598ea35e0c4e7ee"
+    "source_sha256": "eafd4a24c8241b403fed5cc7446402ff710aa6f8e9f2821ed4652b590fdba0c1",
+    "export_sha256": "eafd4a24c8241b403fed5cc7446402ff710aa6f8e9f2821ed4652b590fdba0c1"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -512,7 +512,7 @@
   {
     "source": "emacstools/my-xref-peek.el",
     "destination": "emacstools/my-xref-peek.el",
-    "source_sha256": "2e04328e6f5ae1b9f27ea4011434f889f8c913b09164840447dd61f9c0f4b166",
-    "export_sha256": "2e04328e6f5ae1b9f27ea4011434f889f8c913b09164840447dd61f9c0f4b166"
+    "source_sha256": "de3e4b89163a8cfc0999cc1da00fa5d79d89e3d6f938cff5c561c592820170ef",
+    "export_sha256": "de3e4b89163a8cfc0999cc1da00fa5d79d89e3d6f938cff5c561c592820170ef"
   }
 ]

@@ -3363,3 +3363,8 @@ C-v/M-v and the mouse wheel scroll, RET accepts and q/C-g restores the original
 layout and point. M-. / M-, / M-? retain normal navigation. This replaces the
 old C-c p print binding; M-x ps-print-buffer-with-faces remains available.
 See [Peek guide](docs/xref-peek.md) for options and limitations.
+
+Peek binds both terminal RET and graphical `<return>` ahead of source-mode
+keymaps. Switching results retains a stable preview buffer name; the previous
+preview is replaced, not accumulated. Accepting a result preserves its numeric
+source position after the indirect preview buffer is killed.

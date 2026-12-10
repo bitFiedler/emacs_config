@@ -34,4 +34,35 @@
       (cl-letf (((symbol-function 'xref-find-backend) (lambda () (user-error "No backend"))))
         (should-error (my/xref-peek))
         (should-not my/xref-peek--layout)))))
+(ert-deftest my/peek-return-overrides-source-return-and-name-is-stable ()
+  (save-window-excursion
+    (let ((source (generate-new-buffer "peek-origin"))
+          (target (generate-new-buffer "peek-code")))
+      (unwind-protect
+          (progn
+            (switch-to-buffer source) (insert "symbol") (goto-char 2)
+            (with-current-buffer target
+              (insert "first\nsecond\n")
+              (use-local-map (make-sparse-keymap))
+              (local-set-key (kbd "<return>") #'newline-and-indent))
+            (setq my/xref-peek--origin (point-marker)
+                  my/xref-peek--layout (current-window-configuration)
+                  my/xref-peek--index 0
+                  my/xref-peek--items
+                  (list (xref-make "first" (xref-make-buffer-location target 1))
+                        (xref-make "second" (xref-make-buffer-location target 7))))
+            (my/xref-peek--show)
+            (let ((name (buffer-name)))
+              (my/xref-peek-next)
+              (should (equal name (buffer-name))))
+            (should (eq (key-binding (kbd "RET")) #'my/xref-peek-open))
+            (should (eq (key-binding (kbd "<return>")) #'my/xref-peek-open))
+            (call-interactively (key-binding (kbd "<return>")))
+            (should (eq (current-buffer) target))
+            (should (= (point) 7))
+            (should-not buffer-read-only)
+            (should (equal (buffer-string) "first\nsecond\n")))
+        (my/xref-peek-close)
+        (kill-buffer source) (kill-buffer target)))))
+
 (ert-run-tests-batch-and-exit)

@@ -9,6 +9,21 @@
 (defvar my/xref-peek--items nil)
 (defvar my/xref-peek--index 0)
 
+(defvar-local my/xref-peek--active nil)
+(defvar my/xref-peek--map
+  (let ((map (make-sparse-keymap)))
+    (dolist (binding '(("q" . my/xref-peek-close) ("C-g" . my/xref-peek-close)
+                       ("RET" . my/xref-peek-open) ("<return>" . my/xref-peek-open)
+                       ("d" . my/xref-peek-definition) ("r" . my/xref-peek-references)
+                       ("t" . my/xref-peek-type) ("n" . my/xref-peek-next)
+                       ("p" . my/xref-peek-previous) ("C-v" . scroll-up-command)
+                       ("M-v" . scroll-down-command)))
+      (define-key map (kbd (car binding)) (cdr binding)))
+    map))
+(defvar my/xref-peek--emulation-alist
+  `((my/xref-peek--active . ,my/xref-peek--map)))
+(add-to-list 'emulation-mode-map-alists 'my/xref-peek--emulation-alist)
+
 (defun my/xref-peek-close ()
   "Close Peek and restore the original layout and cursor."
   (interactive)
@@ -25,18 +40,13 @@
   (let* ((item (nth my/xref-peek--index my/xref-peek--items))
          (target (xref-location-marker (xref-item-location item)))
          (old my/xref-peek--buffer)
+         (name (and (buffer-live-p old) (buffer-name old)))
          (buffer (with-current-buffer (marker-buffer target)
                    (clone-indirect-buffer (generate-new-buffer-name "*Peek*") nil))))
     (setq my/xref-peek--buffer buffer)
     (with-current-buffer buffer
       (setq buffer-read-only t)
-      (use-local-map (copy-keymap (current-local-map)))
-      (dolist (binding '(("q" . my/xref-peek-close) ("C-g" . my/xref-peek-close)
-                         ("RET" . my/xref-peek-open) ("d" . my/xref-peek-definition)
-                         ("r" . my/xref-peek-references) ("t" . my/xref-peek-type)
-                         ("n" . my/xref-peek-next) ("p" . my/xref-peek-previous)
-                         ("C-v" . scroll-up-command) ("M-v" . scroll-down-command)))
-        (local-set-key (kbd (car binding)) (cdr binding)))
+      (setq my/xref-peek--active t)
       (setq-local header-line-format
                   (format " Peek %d/%d — %s | d definition  r references  t type  n/p results  RET open  q close"
                           (1+ my/xref-peek--index) (length my/xref-peek--items)
@@ -45,7 +55,8 @@
     (select-window (display-buffer-in-side-window
                     buffer `((side . bottom) (slot . 0) (window-height . ,my/xref-peek-height))))
     (goto-char target) (recenter)
-    (when (buffer-live-p old) (kill-buffer old))))
+    (when (buffer-live-p old) (kill-buffer old))
+    (when name (with-current-buffer buffer (rename-buffer name t)))))
 
 (defun my/xref-peek--query (kind)
   (unless (and (markerp my/xref-peek--origin) (marker-buffer my/xref-peek--origin))
@@ -91,10 +102,13 @@
 (defun my/xref-peek-open ()
   "Open the current preview position normally, retaining Xref back navigation."
   (interactive)
-  (let ((target (copy-marker (point)))
+  (let ((target (point))
         (base (or (buffer-base-buffer) (current-buffer))))
     (my/xref-peek-close)
     (xref-push-marker-stack)
-    (switch-to-buffer base) (goto-char target) (set-marker target nil)))
+    (switch-to-buffer base) (goto-char target)))
+(when (buffer-live-p my/xref-peek--buffer)
+  (with-current-buffer my/xref-peek--buffer
+    (setq my/xref-peek--active t)))
 (global-set-key (kbd "C-c p") #'my/xref-peek)
 (provide 'my-xref-peek)
