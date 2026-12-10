@@ -16,6 +16,11 @@
   "Maximum seconds between draft checkpoints during continuous editing." :type 'number)
 (defcustom local-file-history-before-delete-interval 2
   "Minimum seconds between snapshots before deleting text." :type 'number)
+(defcustom local-file-history-capture-read-only t
+  "Whether to capture read-only buffers and existing non-writable files.
+When nil, automatic capture skips these, including external file changes.
+Existing revisions and already staged jobs are retained."
+  :type 'boolean)
 (defcustom local-file-history-draft-checkpoints t "Record unsaved editing states." :type 'boolean)
 (defcustom local-file-history-external-monitoring 'enrolled-files
   "Watch only files enrolled through visiting/editing." :type '(choice (const enrolled-files) (const off)))
@@ -86,6 +91,11 @@ Temporary snapshots remain read-only and never run source major-mode hooks."
       (cond
        ((null buffer-file-name) "buffer is not visiting a file")
        ((file-remote-p buffer-file-name) "remote file")
+       ((and (not local-file-history-capture-read-only)
+             (or buffer-read-only
+                 (and (file-exists-p buffer-file-name)
+                      (not (file-writable-p buffer-file-name)))))
+        "read-only capture is disabled")
        ((or (derived-mode-p 'image-mode)
             (let ((case-fold-search t))
               (string-match-p

@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "5d7970ca14e1510a9e379faad82c9bf927689e34568d9ebab401ef72bbccc359",
-    "export_sha256": "5d7970ca14e1510a9e379faad82c9bf927689e34568d9ebab401ef72bbccc359"
+    "source_sha256": "c077850ad353cde3b8cd5316424ad608f268f322cef9eb4d3be89f3c875ffc7d",
+    "export_sha256": "c077850ad353cde3b8cd5316424ad608f268f322cef9eb4d3be89f3c875ffc7d"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -422,14 +422,14 @@
   {
     "source": "emacstools/local-file-history.el",
     "destination": "emacstools/local-file-history.el",
-    "source_sha256": "3fb6785260e10129fe848787fd9bf43e69a7ba20e3a637228aa8e511b8b36b4f",
-    "export_sha256": "3fb6785260e10129fe848787fd9bf43e69a7ba20e3a637228aa8e511b8b36b4f"
+    "source_sha256": "452474d8b9e27fb2b57e91d0e435d5d7b19cc91b863169b1123f2ce105e3ebd6",
+    "export_sha256": "452474d8b9e27fb2b57e91d0e435d5d7b19cc91b863169b1123f2ce105e3ebd6"
   },
   {
     "source": "emacstools/local-file-history-config.el",
     "destination": "emacstools/local-file-history-config.el",
-    "source_sha256": "c4d59b505e4d54ccce9db64e5918fb00b2bc20ec31772582c30b8ce709b7fa56",
-    "export_sha256": "c4d59b505e4d54ccce9db64e5918fb00b2bc20ec31772582c30b8ce709b7fa56"
+    "source_sha256": "d44dad643080721270c993811ba9f178ecbc0d254838ff596c000db57bc72c06",
+    "export_sha256": "d44dad643080721270c993811ba9f178ecbc0d254838ff596c000db57bc72c06"
   },
   {
     "source": "emacstools/local-file-history-worker.py",
@@ -440,8 +440,8 @@
   {
     "source": "emacstools/local-file-history-tests.el",
     "destination": "emacstools/local-file-history-tests.el",
-    "source_sha256": "c4e6621ccbbfbb4450934de81d4eb806a14ae1a5f95ccc8aa529f9c1c017168a",
-    "export_sha256": "c4e6621ccbbfbb4450934de81d4eb806a14ae1a5f95ccc8aa529f9c1c017168a"
+    "source_sha256": "ab0e80a5221744781d4d404b3f06712f8c23360fd7c7770c4e147a95d9210cbe",
+    "export_sha256": "ab0e80a5221744781d4d404b3f06712f8c23360fd7c7770c4e147a95d9210cbe"
   },
   {
     "source": "emacstools/my-shell-call-check.el",

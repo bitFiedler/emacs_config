@@ -8,6 +8,7 @@
 ;; persistent undo deliberately remain enabled during rollout.
 (setq local-file-history-directory (expand-file-name "local-file-history/" user-emacs-directory)
       local-file-history-max-file-size (* 20 1024 1024)
+      local-file-history-capture-read-only nil
       local-file-history-draft-checkpoints t
       local-file-history-idle-delay 30
       local-file-history-max-checkpoint-interval 5

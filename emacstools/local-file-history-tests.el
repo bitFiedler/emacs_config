@@ -372,4 +372,27 @@
          (should-not (directory-files (expand-file-name "jobs/" local-file-history-directory)
                                       nil "\\.json\\'")))))))
 
+(ert-deftest local-file-history-read-only-capture-is-configurable ()
+  (lfh-test-store
+   (with-temp-buffer
+     (rename-buffer "lfh-read-only-test" t)
+     (setq buffer-file-name (expand-file-name "build.log" temporary))
+     (write-region "output" nil buffer-file-name nil 'silent)
+     (let ((local-file-history-capture-read-only nil))
+       (setq buffer-read-only t)
+       (should-not (local-file-history--eligible-p))
+       ;; Also handles a buffer enrolled before read-only mode was enabled.
+       (setq local-file-history--enrolled t)
+       (local-file-history--capture "external" nil nil t t)
+       (should-not local-file-history--last-error)
+       (should-not (file-exists-p local-file-history-directory))
+       (setq buffer-read-only nil)
+       (cl-letf (((symbol-function 'file-writable-p) (lambda (_) nil)))
+         (should-not (local-file-history--eligible-p)))
+       (should (local-file-history--eligible-p)))
+     (let ((local-file-history-capture-read-only t))
+       (setq buffer-read-only t)
+       (cl-letf (((symbol-function 'file-writable-p) (lambda (_) nil)))
+         (should (local-file-history--eligible-p)))))))
+
 (ert-run-tests-batch-and-exit)

@@ -306,3 +306,10 @@ byte limit and history-store path. See `*Warnings*` or `*Messages*`. Existing
 staged captures are retained; the rejected new capture has not been staged.
 The named file triggered the limit check; it need not be the file responsible
 for filling the queue. Use history management to inspect the worker and backlog.
+
+`local-file-history-capture-read-only` controls recording read-only buffers
+and existing files Emacs cannot write. The reusable module defaults to t;
+your personal configuration sets nil. This also skips external-change captures
+for already enrolled buffers while they are read-only, without warnings.
+Existing revisions and staged jobs are retained. Reload
+`local-file-history-config.el` to apply the policy in an active session.

@@ -3347,3 +3347,10 @@ In Org mode, electric pairing does not automatically close `<`. This lets
 and other modes retain their existing policy. Reload `org_config.el` to apply
 the correction to already-open Org buffers. `C-c C-, s` is the built-in
 alternative for inserting a source block.
+
+`local-file-history-capture-read-only` controls recording read-only buffers
+and existing files Emacs cannot write. The reusable module defaults to t;
+your personal configuration sets nil. This also skips external-change captures
+for already enrolled buffers while they are read-only, without warnings.
+Existing revisions and staged jobs are retained. Reload
+`local-file-history-config.el` to apply the policy in an active session.
