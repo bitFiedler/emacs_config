@@ -2930,9 +2930,10 @@ its session directory. It records the displayed buffers, selected pane,
 per-window point, scroll positions and relative split sizes using Emacs
 `window-state-get` / `window-state-put`. `my/session-restore-window-layout`
 defaults to `t` and controls saving/restoring this state. The outer frame
-position/size and other frames remain independent. Files are opened before
-applying the layout, including older Desktop entries queued for lazy loading.
-The selected pane becomes the active buffer again.
+position/size and other frames remain independent. The split layout is assigned first, then its displayed files are opened and
+the saved pane positions are applied. Other buffers are opened one at a time
+between Emacs commands, including entries from older saved desktops. The selected
+pane becomes the active buffer again. The mode line shows restore progress and whether the queue is paused; the indicator disappears when the queue finishes. ELF executables are restored as lightweight fundamental-mode buffers without replaying saved text-editing minor modes or file hooks. Background files open without being displayed in a pane. Use `M-x my/session-pause-restore` and `M-x my/session-resume-restore` to control the queue; `C-g` during a queued restore pauses it and reports the file.
 
 Older sessions whose `desktop-saved-frameset` is nil and which lack `windows.el`
 contain no recorded split layout; their files still restore normally. Recreate

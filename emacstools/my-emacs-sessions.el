@@ -154,7 +154,13 @@ Outer frame size/position and other frames are not changed."
           (progn
             (with-temp-file temporary
               (let ((print-length nil) (print-level nil))
-                (prin1 (list :version 1 :state (window-state-get (frame-root-window) t))
+                (prin1 (list :version 1
+                           :files (delq nil (mapcar (lambda (window)
+                                                     (with-current-buffer (window-buffer window)
+                                                       (when buffer-file-name
+                                                         (cons (buffer-name) buffer-file-name))))
+                                                   (window-list)))
+                           :state (window-state-get (frame-root-window) t))
                        (current-buffer))
                 (insert "\n")))
             (rename-file temporary (expand-file-name "windows.el" dir) t))
@@ -178,9 +184,210 @@ Older sessions without windows.el retain their ordinary file restoration."
                                 (format "Files restored, but window layout could not be restored: %s"
                                         (error-message-string error-data))))))))
 
+(defvar desktop-first-buffer)
+(defvar desktop-buffer-ok-count)
+(defvar desktop-buffer-fail-count)
+
+(defvar my/session--pending nil
+  "Queued Desktop buffer arguments and their original modification time.")
+(defvar my/session--pending-timer nil)
+(defvar my/session--restore-total 0
+  "Number of buffers in the current group of queued restores.")
+
+(defun my/session--progress-text ()
+  "Return a mode-line indicator for the current restore queue."
+  (when my/session--pending
+    (let* ((remaining (length my/session--pending))
+           (total (max remaining my/session--restore-total))
+           (entry (car my/session--pending))
+           (file (or (nth 2 entry) (nth 3 entry) "buffer"))
+           (label (if my/session--pending-timer "Restore" "Restore paused")))
+      (propertize
+       (format " [%s %d/%d]" label (- total remaining) total)
+       'help-echo (format "%s\n%d of %d processed; %d remaining" file (- total remaining) total remaining)))))
+
+(defvar my/session--mode-line '(:eval (my/session--progress-text))
+  "Mode-line construct showing background session restore progress.")
+(put 'my/session--mode-line 'risky-local-variable t)
+(defun my/session--install-mode-line ()
+  "Register the progress indicator as a valid mode-line list."
+  (add-to-list 'global-mode-string 'my/session--mode-line t)
+  ;; A list beginning with a symbol is a conditional mode-line construct,
+  ;; not a sequence.  An empty string makes this an ordinary sequence.
+  (when (symbolp (car-safe global-mode-string))
+    (push "" global-mode-string)))
+(my/session--install-mode-line)
+
+
+(defun my/session--restore-file-without-display (filename _name _misc)
+  "Restore FILENAME without selecting it in a window."
+  (when filename
+    (if (or (desktop-access-file filename)
+            (if desktop-missing-file-warning
+                (y-or-n-p (format "Desktop: File \"%s\" no longer accessible. Re-create buffer? " filename))
+              (message "Desktop: File \"%s\" no longer accessible." filename)
+              nil))
+        (let* ((auto-insert nil)
+               (coding-system-for-read
+                (or coding-system-for-read
+                    (cdr (assq 'buffer-file-coding-system desktop-buffer-locals))))
+               (buffer (find-file-noselect filename :nowarn)))
+          (with-current-buffer buffer
+            (when (and (not (eq major-mode desktop-buffer-major-mode))
+                       (functionp desktop-buffer-major-mode))
+              (funcall desktop-buffer-major-mode)))
+          buffer))))
+
+(defun my/session--elf-file-p (file)
+  "Return non-nil when local FILE starts with the ELF executable signature."
+  (and (stringp file) (not (file-remote-p file))
+       (condition-case nil
+           (with-temp-buffer
+             (set-buffer-multibyte nil)
+             (insert-file-contents-literally file nil 0 4)
+             (equal (buffer-string) (unibyte-string 127 69 76 70)))
+         (file-error nil))))
+
+(defun my/session--create-queued-buffer (args)
+  "Restore Desktop ARGS, avoiding text-mode setup for ELF executables."
+  (if (my/session--elf-file-p (nth 1 args))
+      (let ((args (copy-sequence args))
+            (find-file-hook nil)
+            (after-change-major-mode-hook nil)
+            (fundamental-mode-hook nil)
+            (auto-mode-alist nil)
+            (magic-mode-alist nil)
+            (magic-fallback-mode-alist nil)
+            (enable-local-variables nil)
+            (coding-system-for-read 'no-conversion))
+        ;; Desktop normally replays every saved minor mode.  Those text modes
+        ;; are unnecessary and can be very expensive for binary buffers.
+        (setf (nth 3 args) 'fundamental-mode (nth 4 args) nil)
+        (apply #'desktop-create-buffer args))
+    (apply #'desktop-create-buffer args)))
+
+(defun my/session-pause-restore ()
+  "Pause background restoration, preserving the queue."
+  (interactive)
+  (when my/session--pending-timer
+    (cancel-timer my/session--pending-timer)
+    (setq my/session--pending-timer nil))
+  (force-mode-line-update t)
+  (message "Session restore paused; %d buffers remain" (length my/session--pending)))
+
+(defun my/session--load-pending-one ()
+  "Restore one queued buffer without displaying it."
+  (when my/session--pending
+    (let* ((entry (car my/session--pending))
+           (desktop-file-modtime (car entry))
+           (desktop-first-buffer nil)
+           (desktop-buffer-ok-count 0)
+           (desktop-buffer-fail-count 0))
+      (condition-case err
+          (save-window-excursion
+            (force-mode-line-update t)
+            (redisplay t)
+            (message "Session restoring %s (%d remaining)" (or (nth 2 entry) (nth 3 entry))
+                     (length my/session--pending))
+            (unless (and (nth 2 entry) (get-file-buffer (nth 2 entry)))
+              (cl-letf (((symbol-function 'desktop-restore-file-buffer)
+                         #'my/session--restore-file-without-display))
+                (my/session--create-queued-buffer (cdr entry))))
+            (run-hooks 'desktop-delay-hook)
+            (setq desktop-delay-hook nil)
+            (setq my/session--pending (cdr my/session--pending)))
+        (quit (my/session-pause-restore)
+              (message "Session restore paused at %s; use M-x my/session-resume-restore"
+                       (or (nth 2 entry) (nth 3 entry))))
+        (error
+         (setq my/session--pending (cdr my/session--pending))
+         (display-warning 'my-emacs-sessions
+                          (format "Could not restore %s: %s"
+                                  (or (nth 2 entry) (nth 3 entry))
+                                  (error-message-string err)))))))
+  (force-mode-line-update t)
+  (unless my/session--pending
+    (setq my/session--restore-total 0)
+    (when my/session--pending-timer
+      (cancel-timer my/session--pending-timer)
+      (setq my/session--pending-timer nil))
+    (message "Session background restoration complete")))
+
+(defun my/session--schedule-pending ()
+  "Schedule queued buffers one at a time between Emacs commands."
+  (when (and my/session--pending (not my/session--pending-timer))
+    (setq my/session--pending-timer
+          (run-at-time 0.5 0.5 #'my/session--load-pending-one))
+    (force-mode-line-update t)))
+
+(defun my/session-resume-restore ()
+  "Resume paused background session restoration."
+  (interactive)
+  (if my/session--pending
+      (progn (my/session--schedule-pending)
+             (message "Session restore resumed; %d buffers remain" (length my/session--pending)))
+    (message "No session buffers are waiting to restore")))
+
+(defun my/session--window-buffer-names (state)
+  "Return displayed buffer names in window STATE."
+  (let (names)
+    (cl-labels ((walk (node)
+                  (when (consp node)
+                    (when (and (eq (car node) 'buffer) (stringp (cadr node)))
+                      (push (cadr node) names))
+                    (walk (car node))
+                    (walk (cdr node)))))
+      (walk state))
+    (delete-dups names)))
+
+(defun my/session--saved-window-names (dir)
+  "Read displayed buffer names from DIR's saved layout, if valid."
+  (let ((file (expand-file-name "windows.el" dir)))
+    (when (and my/session-restore-window-layout (file-readable-p file))
+      (condition-case nil
+          (let ((data (with-temp-buffer
+                        (insert-file-contents file)
+                        (read (current-buffer)))))
+            (when (and (equal (plist-get data :version) 1)
+                       (consp (plist-get data :state)))
+              (my/session--window-buffer-names (plist-get data :state))))
+        (error nil)))))
+
+(defun my/session--visible-entries (dir names queue)
+  "Map visible buffer NAMES to their Desktop entries in QUEUE for DIR.
+Use saved file identities when available; infer uniquify names for older layouts."
+  (let* ((file (expand-file-name "windows.el" dir))
+         (data (condition-case nil
+                   (with-temp-buffer (insert-file-contents file) (read (current-buffer)))
+                 (error nil)))
+         (files (plist-get data :files)) result)
+    (dolist (name names)
+      (let* ((path (cdr (assoc name files)))
+             (suffix (and (string-match "\\`\\(.*\\)<\\([^<>]+\\)>\\'" name)
+                          (match-string 2 name)))
+             (base (if suffix (match-string 1 name) name))
+             (matches
+              (cl-remove-if-not
+               (lambda (args)
+                 (let ((filename (nth 1 args)))
+                   (and (stringp filename)
+                        (if path
+                            (equal (expand-file-name filename) (expand-file-name path))
+                          (and (equal (nth 2 args) base)
+                               (or (not suffix)
+                                   (string-suffix-p
+                                    (concat "/" suffix "/")
+                                    (file-name-as-directory (file-name-directory filename)))))))))
+               queue)))
+        (when (= (length matches) 1)
+          (push (cons name (car matches)) result))))
+    (nreverse result)))
+
 (defun my/save-current-session ()
   "Save the current session only if files are open."
   (interactive)
+  (when my/session--pending
+    (user-error "Session still restoring; original saved session remains available"))
   (let ((files (my/open-files)))
     (when files
       (my/session-initialize)
@@ -229,37 +436,76 @@ Python session restoration.  Do not call `elpy-enable' implicitly."
       #'my/session--restore-elpy)
 
 (defun my/restore-session (dir)
-  "Restore a snapshot of the Emacs desktop stored in DIR.
-Leave the saved desktop and its lock untouched, even when another Emacs
-owns it.  Restore eagerly so no deferred work depends on the snapshot."
+  "Restore the layout from DIR first; load other buffers when idle.
+The saved desktop and its lock are left untouched."
   (interactive "DSession directory: ")
   (unless (my/session-valid-p dir)
     (user-error "No saved Emacs desktop in %s" dir))
-
-  (let ((snapshot (make-temp-file "emacs-session-restore-" t)))
+  (let* ((snapshot (make-temp-file "emacs-session-restore-" t))
+         (visible (my/session--saved-window-names dir))
+         (modtime (my/session-modification-time dir))
+         (create (symbol-function 'desktop-create-buffer))
+         (queue nil)
+         (placeholders nil))
     (unwind-protect
         (progn
-          (copy-file (my/session-desktop-file dir)
-                     (my/session-desktop-file snapshot))
-          ;; A nil initial dirname also avoids desktop-read's already-owned
-          ;; desktop shortcut.  Only this disposable snapshot is claimed.
+          (copy-file (my/session-desktop-file dir) (my/session-desktop-file snapshot))
+          ;; Capture both older eager entries and entries saved as lazy.
           (let ((desktop-dirname nil)
                 (desktop-path (list snapshot))
                 (desktop-load-locked-desktop 'check-pid)
-                (desktop-restore-eager t)
                 (desktop-restore-frames nil)
                 (desktop-file-modtime desktop-file-modtime)
                 (desktop-file-checksum desktop-file-checksum))
-            (unless (eq t (desktop-read snapshot))
-              (user-error "Emacs session was not restored: %s"
-                          (my/session-name dir)))
-            ;; Older desktops can contain explicit lazy-load entries even
-            ;; when desktop-restore-eager is t at read time.
-            (let ((desktop-lazy-verbose nil))
-              (while desktop-buffer-args-list (desktop-lazy-create-buffer))))
+            (cl-letf (((symbol-function 'desktop-create-buffer)
+                       (lambda (&rest args) (push args queue)))
+                      ((symbol-function 'desktop-append-buffer-args)
+                       (lambda (&rest args) (push args queue))))
+              (unless (eq t (desktop-read snapshot))
+                (user-error "Emacs session was not restored: %s" (my/session-name dir)))))
+          (setq queue (nreverse queue))
+          (let ((visible-entries (my/session--visible-entries dir visible queue)))
+          ;; Placeholders let window-state-put establish the split before files load.
+          (dolist (name visible)
+            (unless (get-buffer name)
+              (push (get-buffer-create name) placeholders)))
           (my/session--restore-windows dir)
-          (message "Restored Emacs session: %s" (my/session-name dir))
+          (dolist (buffer placeholders) (kill-buffer buffer))
+          (setq placeholders nil)
+          ;; Retain all entries before opening visible buffers, so an interrupted
+          ;; restore cannot cause an incomplete session to be saved on exit.
+          (let ((entries (mapcar (lambda (args) (cons modtime args)) queue)))
+            (setq my/session--restore-total
+                  (+ (if my/session--pending
+                         (max (length my/session--pending) my/session--restore-total)
+                       0)
+                     (length entries)))
+            (setq my/session--pending (nconc my/session--pending entries))
+            (my/session--schedule-pending)
+            (let ((desktop-file-modtime modtime)
+                  (desktop-first-buffer nil)
+                  (desktop-buffer-ok-count 0)
+                  (desktop-buffer-fail-count 0))
+              (dolist (entry entries)
+                (when (rassq (cdr entry) visible-entries)
+                  (save-window-excursion
+                    (if (my/session--elf-file-p (nth 2 entry))
+                        (cl-letf (((symbol-function 'desktop-restore-file-buffer)
+                                   #'my/session--restore-file-without-display))
+                          (my/session--create-queued-buffer (cdr entry)))
+                      (apply create (cdr entry))))
+                  (setq my/session--pending (delq entry my/session--pending))))))
+          ;; Restore saved names after Desktop has opened all visible files.
+          (dolist (pair visible-entries)
+            (when-let* ((file (nth 1 (cdr pair))) (buffer (get-file-buffer file)))
+              (unless (or (equal (buffer-name buffer) (car pair)) (get-buffer (car pair)))
+                (with-current-buffer buffer (rename-buffer (car pair))))))
+          ;; Reapply points and selections after replacing the placeholders.
+          (my/session--restore-windows dir))
+          (my/session--schedule-pending)
+          (message "Restored session layout; %d buffers queued" (length my/session--pending))
           t)
+      (dolist (buffer placeholders) (when (buffer-live-p buffer) (kill-buffer buffer)))
       (delete-directory snapshot t))))
 
 (defun my/restore-last-session ()

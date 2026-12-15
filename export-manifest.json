@@ -134,14 +134,14 @@
   {
     "source": "emacstools/my-emacs-sessions-tests.el",
     "destination": "emacstools/my-emacs-sessions-tests.el",
-    "source_sha256": "47b62c89d1fa71333a6ad1025a8af0b3ce051d47aaa4423a78e5d3dd172bc49c",
-    "export_sha256": "47b62c89d1fa71333a6ad1025a8af0b3ce051d47aaa4423a78e5d3dd172bc49c"
+    "source_sha256": "e3f17ef421e4bd8e57142ab761e169d5cf170b7e0158586a137cac0be8bc07db",
+    "export_sha256": "e3f17ef421e4bd8e57142ab761e169d5cf170b7e0158586a137cac0be8bc07db"
   },
   {
     "source": "emacstools/my-emacs-sessions.el",
     "destination": "emacstools/my-emacs-sessions.el",
-    "source_sha256": "ec8e41093c8306a5bfa41c0bc93fee7f6f4891ff2d69dd028dd5ce12c1805850",
-    "export_sha256": "ec8e41093c8306a5bfa41c0bc93fee7f6f4891ff2d69dd028dd5ce12c1805850"
+    "source_sha256": "9585f8019ccbe1d881227ceb023365358e7487562c0580f24dc37ab26d6e1fec",
+    "export_sha256": "9585f8019ccbe1d881227ceb023365358e7487562c0580f24dc37ab26d6e1fec"
   },
   {
     "source": "emacstools/my-helm-files-tests.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "0beb7fc18b540478945330412ee4bcd8a5a61f3cfe898fde32e03ff5d4c48a69",
-    "export_sha256": "0beb7fc18b540478945330412ee4bcd8a5a61f3cfe898fde32e03ff5d4c48a69"
+    "source_sha256": "d33e65e31e7bb743a37a86136f66b3dd2f28d255acf60118c4c7068d871a63ac",
+    "export_sha256": "d33e65e31e7bb743a37a86136f66b3dd2f28d255acf60118c4c7068d871a63ac"
   },
   {
     "source": "emacstools/my-notes.el",
