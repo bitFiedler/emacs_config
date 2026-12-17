@@ -52,13 +52,12 @@ Nothing is downloaded when loading this module. Missing assets are installed
 when preview starts, or explicitly with `my/markdown-preview-update-assets'."
   :type 'directory)
 (defcustom my/markdown-webkit-auto-dpi-zoom t
-  "Adjust WebKit's default zoom using the editor's effective monitor DPI."
+  "Adjust WebKit's default zoom using physical monitor DPI."
   :type 'boolean)
 (defcustom my/markdown-webkit-dpi-zoom-levels '((110 . 1.1) (0 . 1.0))
-  "Minimum effective DPI and corresponding native WebKit zoom factors.
-The highest matching threshold wins.  The default adds one zoom step on
-monitors where the editor also increases its font size.  Effective DPI
-accounts for desktop/frame scaling through `my/device-font-monitor-info'."
+  "Minimum physical DPI and corresponding native WebKit zoom factors.
+The highest matching threshold wins.  WebKit needs its own zoom because it
+does not inherit Emacs' monitor-aware editing font size."
   :type '(alist :key-type number :value-type number))
 
 (defvar my/markdown--font-cache nil)
@@ -70,6 +69,35 @@ accounts for desktop/frame scaling through `my/device-font-monitor-info'."
 (defvar my/markdown--assets-info-cache nil)
 (defvar my/markdown--embedded-assets-cache nil)
 (defvar my/markdown--pending-preview nil)
+
+(defun my/markdown--cached-livedown ()
+  "Return the verified private Livedown executable, if installed."
+  (with-temp-buffer
+    (when (eq 0 (call-process
+                 (or (executable-find "python3") (user-error "Python 3 is required for Markdown assets"))
+                 nil t nil (my/markdown--assets-helper) "livedown-status"
+                 "--cache" (expand-file-name my/markdown-assets-directory)))
+      (json-parse-string (buffer-string)))))
+
+(defun my/markdown--livedown-program ()
+  "Find configured, system, or privately cached Livedown."
+  (or (executable-find my/markdown-livedown-program)
+      (and (file-executable-p my/markdown-livedown-program)
+           my/markdown-livedown-program)
+      (my/markdown--cached-livedown)))
+
+(defun my/markdown--node-program ()
+  "Find Node without requiring Livedown to be installed already."
+  (let* ((livedown (or (executable-find my/markdown-livedown-program)
+                       (and (file-executable-p my/markdown-livedown-program)
+                            my/markdown-livedown-program)))
+         (sibling (and livedown (expand-file-name "node" (file-name-directory livedown)))))
+    (or (and sibling (file-executable-p sibling) sibling)
+        (executable-find "node")
+        (cl-find-if #'file-executable-p
+                    (reverse (file-expand-wildcards
+                              (expand-file-name "~/.nvm/versions/node/*/bin/node"))))
+        (user-error "Node.js is required for Markdown preview setup"))))
 
 (defun my/markdown--assets-helper ()
   "Return the Python helper used only for cache checks or explicit setup."
@@ -98,7 +126,8 @@ accounts for desktop/frame scaling through `my/device-font-monitor-info'."
   "Install missing assets asynchronously; FORCE refreshes the pinned set."
   (when (process-live-p my/markdown--assets-process)
     (user-error "Markdown asset installation is already running; see *Markdown Assets*"))
-  (let* ((node (car (my/markdown--programs)))
+  (let* ((node (my/markdown--node-program))
+         (install-livedown (not (my/markdown--livedown-program)))
          (buffer (get-buffer-create "*Markdown Assets*"))
          (old-preview my/markdown--preview-process)
          (old-source my/markdown--preview-buffer)
@@ -110,6 +139,7 @@ accounts for desktop/frame scaling through `my/device-font-monitor-info'."
            :command (append (list (or (executable-find "python3") (user-error "Python 3 is required for Markdown assets"))
                                   (my/markdown--assets-helper) "install" "--cache"
                                   (expand-file-name my/markdown-assets-directory) "--node" node)
+                            (when install-livedown '("--ensure-livedown"))
                             (when force '("--force")))
            :sentinel
            (lambda (process _event)
@@ -119,7 +149,8 @@ accounts for desktop/frame scaling through `my/device-font-monitor-info'."
                      my/markdown--embedded-assets-cache nil)
                (let ((pending my/markdown--pending-preview))
                  (setq my/markdown--pending-preview nil)
-                 (if (and (= (process-exit-status process) 0) (my/markdown--assets-info))
+                 (if (and (= (process-exit-status process) 0) (my/markdown--assets-info)
+                          (my/markdown--livedown-program))
                      (let ((source (or (car pending)
                                        (and (eq old-preview my/markdown--preview-process) old-source)))
                            (target-frame (or (cdr pending) frame)))
@@ -128,11 +159,11 @@ accounts for desktop/frame scaling through `my/device-font-monitor-info'."
                              (with-current-buffer source (my/markdown--start-preview)))
                          (message "Offline Markdown assets are ready")))
                    (display-warning 'my-markdown-preview
-                                    "Renderer installation failed; see *Markdown Assets*. Existing cache was retained.")))))))
-    (message "Installing offline Markdown renderers; progress in *Markdown Assets*")))
+                                    "Markdown preview installation failed; see *Markdown Assets*. Existing cache was retained.")))))))
+    (message "Installing Markdown preview components; progress in *Markdown Assets*")))
 
 (defun my/markdown-preview-update-assets ()
-  "Install or refresh the supported pinned renderer packages for offline use.
+  "Install missing Livedown and refresh pinned renderer packages for offline use.
 Downloads occur only on this explicit call or when starting a preview with
 missing assets. Restart the active preview after a successful refresh."
   (interactive)
@@ -282,13 +313,9 @@ provides no native zoom getter or absolute setter for those views."
 
 (defun my/markdown--programs ()
   "Return absolute Node and Livedown executable paths."
-  (let* ((livedown (or (executable-find my/markdown-livedown-program)
-                       (and (file-executable-p my/markdown-livedown-program)
-                            my/markdown-livedown-program)))
-         (sibling (and livedown (expand-file-name "node" (file-name-directory livedown))))
-         (node (or (and sibling (file-executable-p sibling) sibling)
-                   (executable-find "node"))))
-    (unless (and livedown node) (user-error "Livedown and Node.js are required"))
+  (let* ((livedown (my/markdown--livedown-program))
+         (node (my/markdown--node-program)))
+    (unless livedown (user-error "Livedown is missing; start preview or run C-c C-c U to install it"))
     (list node livedown)))
 
 (defun my/markdown--font-style ()
@@ -405,7 +432,7 @@ Livedown must never see the empty/truncated file during a rewrite."
   (interactive)
   (when (file-remote-p default-directory) (user-error "Livedown needs a local directory"))
   (setq my/markdown--assets-info-cache nil)
-  (if (my/markdown--assets-info)
+  (if (and (my/markdown--assets-info) (my/markdown--livedown-program))
       (my/markdown--start-preview)
     (setq my/markdown--pending-preview (cons (current-buffer) (selected-frame)))
     (unless (process-live-p my/markdown--assets-process)

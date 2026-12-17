@@ -15,8 +15,87 @@ PACKAGES = {
     'mermaid': '12.3.0', '@d2lang/d2': '0.4.0', 'katex': '0.16.25',
     'highlight.js': '11.11.1', 'esbuild-wasm': '0.25.12',
 }
+LIVEDOWN_VERSION = '2.1.1'
 BUILDER = Path(__file__).with_name('my-markdown-build.cjs')
 FILES = ('runtime.js', 'math.css', 'package-lock.json', 'licenses.txt')
+
+
+def npm_command(node):
+    npm = Path(node).resolve().with_name('npm')
+    if not npm.exists():
+        located = shutil.which('npm')
+        if not located:
+            raise RuntimeError('npm is required for Markdown setup')
+        npm = Path(located)
+    env = {**os.environ, 'PATH': str(Path(node).resolve().parent) + os.pathsep + os.environ.get('PATH', '')}
+    return [node, str(npm.resolve()), 'install', '--ignore-scripts', '--no-audit',
+            '--no-fund', '--no-progress'], env
+
+
+def livedown_status(cache):
+    """Return the cached CLI path only for the pinned, complete installation."""
+    try:
+        root = cache / 'livedown'
+        info = json.loads((root / 'current.json').read_text())
+        key = info['key']
+        if info['version'] != LIVEDOWN_VERSION or len(key) != 64 or any(c not in '0123456789abcdef' for c in key):
+            return None
+        stage = root / 'store' / key
+        if digest(stage / 'package-lock.json') != info['lock_sha256']:
+            return None
+        pkg = stage / 'node_modules' / 'livedown' / 'package.json'
+        if json.loads(pkg.read_text())['version'] != LIVEDOWN_VERSION:
+            return None
+        cli = stage / 'node_modules' / 'livedown' / 'bin' / 'livedown'
+        return str(cli) if os.access(cli, os.X_OK) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def install_livedown(cache, node):
+    """Install the pinned CLI in a separate atomic cache generation."""
+    if ready := livedown_status(cache):
+        return ready
+    root = cache / 'livedown'
+    root.mkdir(parents=True, exist_ok=True)
+    with (root / 'install.lock').open('a') as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as error:
+            raise RuntimeError('Another Livedown installation is already running') from error
+        if ready := livedown_status(cache):
+            return ready
+        with tempfile.TemporaryDirectory(prefix='.install-', dir=root) as temporary:
+            stage = Path(temporary)
+            (stage / 'package.json').write_text(json.dumps({
+                'name': 'emacs-markdown-livedown', 'version': '1.0.0',
+                'private': True, 'dependencies': {'livedown': LIVEDOWN_VERSION},
+            }))
+            command, env = npm_command(node)
+            print(f'Downloading Livedown {LIVEDOWN_VERSION} (npm lifecycle scripts disabled)…', flush=True)
+            subprocess.run(command, cwd=stage, env=env, check=True)
+            pkg = stage / 'node_modules' / 'livedown' / 'package.json'
+            cli = stage / 'node_modules' / 'livedown' / 'bin' / 'livedown'
+            if json.loads(pkg.read_text())['version'] != LIVEDOWN_VERSION or not os.access(cli, os.X_OK):
+                raise RuntimeError('Livedown installation is incomplete')
+            lock_sha = digest(stage / 'package-lock.json')
+            key = hashlib.sha256((LIVEDOWN_VERSION + lock_sha).encode()).hexdigest()
+            destination = root / 'store' / key
+            destination.parent.mkdir(exist_ok=True)
+            # Keep damaged or previously used generations intact.  Publish a
+            # fresh path instead of replacing files under a running preview.
+            while destination.exists():
+                key = hashlib.sha256((key + os.urandom(8).hex()).encode()).hexdigest()
+                destination = root / 'store' / key
+            os.replace(stage, destination)
+            pointer = root / f'.current-{os.getpid()}.json'
+            pointer.write_text(json.dumps({'version': LIVEDOWN_VERSION, 'key': key,
+                                           'lock_sha256': lock_sha}, indent=2) + '\n')
+            os.replace(pointer, root / 'current.json')
+        ready = livedown_status(cache)
+        if not ready:
+            raise RuntimeError('Livedown cache verification failed')
+        return ready
 
 
 def digest(path):
@@ -48,20 +127,13 @@ def status(cache):
 
 
 def build(stage, node):
-    npm = Path(node).resolve().with_name('npm')
-    if not npm.exists():
-        located = shutil.which('npm')
-        if not located:
-            raise RuntimeError('npm is required for the initial renderer download')
-        npm = Path(located)
-    env = {**os.environ, 'PATH': str(Path(node).resolve().parent) + os.pathsep + os.environ.get('PATH', '')}
+    command, env = npm_command(node)
     (stage / 'package.json').write_text(json.dumps({
         'name': 'emacs-markdown-runtime', 'version': '1.0.0',
         'private': True, 'dependencies': PACKAGES,
     }))
     print('Downloading pinned Markdown renderers (npm lifecycle scripts disabled)…', flush=True)
-    subprocess.run([node, str(npm.resolve()), 'install', '--ignore-scripts', '--no-audit',
-                    '--no-fund', '--no-progress'], cwd=stage, env=env, check=True)
+    subprocess.run(command, cwd=stage, env=env, check=True)
     print('Building the offline runtime and embedding math fonts…', flush=True)
     subprocess.run([node, str(BUILDER), str(stage)], env=env, check=True)
 
@@ -107,17 +179,22 @@ def install(cache, node, force=False, builder=build):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['status', 'install'])
+    parser.add_argument('action', choices=['status', 'install', 'livedown-status'])
     parser.add_argument('--cache', type=Path, default=Path(os.environ.get('XDG_CACHE_HOME', Path.home() / '.cache')) / 'emacs-markdown-preview')
     parser.add_argument('--node', default=shutil.which('node'))
     parser.add_argument('--force', action='store_true')
+    parser.add_argument('--ensure-livedown', action='store_true')
     args = parser.parse_args()
     try:
-        if args.action == 'status':
+        if args.action == 'livedown-status':
+            ready = livedown_status(args.cache)
+        elif args.action == 'status':
             ready = status(args.cache)
         else:
             if not args.node:
                 raise RuntimeError('Node.js and npm are required for initial setup')
+            if args.ensure_livedown:
+                install_livedown(args.cache, args.node)
             ready = install(args.cache, args.node, args.force)
         if ready:
             print(json.dumps(ready))

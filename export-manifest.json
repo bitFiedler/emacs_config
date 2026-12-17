@@ -164,14 +164,14 @@
   {
     "source": "emacstools/my-markdown-preview-tests.el",
     "destination": "emacstools/my-markdown-preview-tests.el",
-    "source_sha256": "38b42db003c9fbf9ca72e83441c90711724ba3824850dbe907a46e1a5374f6b5",
-    "export_sha256": "38b42db003c9fbf9ca72e83441c90711724ba3824850dbe907a46e1a5374f6b5"
+    "source_sha256": "8dc1609fed2b816e9d2441401dd8b7ac65a89867d0e2c80cfdb8c48efc49c2f1",
+    "export_sha256": "8dc1609fed2b816e9d2441401dd8b7ac65a89867d0e2c80cfdb8c48efc49c2f1"
   },
   {
     "source": "emacstools/my-markdown-preview.el",
     "destination": "emacstools/my-markdown-preview.el",
-    "source_sha256": "20c2f96e3d0cc402226c2980aaca4a05b1bcae1f4c29f0e12d6507bd24d0b1e2",
-    "export_sha256": "20c2f96e3d0cc402226c2980aaca4a05b1bcae1f4c29f0e12d6507bd24d0b1e2"
+    "source_sha256": "5a4c9bfa86e2678c13a85792190922a640519ee47c75de00e017c901a06a1c9c",
+    "export_sha256": "5a4c9bfa86e2678c13a85792190922a640519ee47c75de00e017c901a06a1c9c"
   },
   {
     "source": "emacstools/my-markdown-render.cjs",
@@ -530,8 +530,8 @@
   {
     "source": "emacstools/my-markdown-assets.py",
     "destination": "emacstools/my-markdown-assets.py",
-    "source_sha256": "43a3b3ec949fd75f25907c0a245ba42f4337dc4d486db5bc6dbb806c9280cb81",
-    "export_sha256": "43a3b3ec949fd75f25907c0a245ba42f4337dc4d486db5bc6dbb806c9280cb81"
+    "source_sha256": "e839a51afa9bb3a866749ac77ecd12697bb67886b4430090d8bb21e0b43912b1",
+    "export_sha256": "e839a51afa9bb3a866749ac77ecd12697bb67886b4430090d8bb21e0b43912b1"
   },
   {
     "source": "emacstools/my-markdown-build.cjs",
@@ -548,7 +548,7 @@
   {
     "source": "tests/test_markdown_assets.py",
     "destination": "tests/test_markdown_assets.py",
-    "source_sha256": "7f843aa8441824773c1773d270a01776ca0d0cb715d8d1be32b22efda44557b0",
-    "export_sha256": "7f843aa8441824773c1773d270a01776ca0d0cb715d8d1be32b22efda44557b0"
+    "source_sha256": "a3d22c86640f7c4eb65e5f709e299dceb66b549107e20d981141d1c6ced74c38",
+    "export_sha256": "a3d22c86640f7c4eb65e5f709e299dceb66b549107e20d981141d1c6ced74c38"
   }
 ]

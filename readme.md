@@ -160,7 +160,7 @@ Emacs packages declared with `use-package :ensure` are installed through the con
 | LSP booster | Pinned `emacstools/emacs-lsp-booster` submodule; the same script builds/installs its executable. The separate Eglot Lisp adapter remains package-managed through Quelpa. |
 | ASCII table | Bundled as `emacstools/ascii-table.el`: Alex Schroeder's legacy version 1.0.0, copied unchanged from the working configuration on 14 November 2026. Original attribution and GPL-2.0-or-later notice are retained; see [license text](licenses/ascii-table-GPL-2.0.txt) and [upstream reference](https://www.emacswiki.org/emacs/AsciiTable). `install.py` links it to `~/emacstools/ascii-table.el`. The separate personal wrapper `my-ascii-table.el` supplies a combined `dec | hex | val` table for 0–255, adaptive column groups, a read-only buffer, `g` to refresh and `q` to quit. This legacy API differs from the newer MELPA package with the same name. |
 | Xah insertion commands | Clone [xahlee/xah-fly-keys](https://github.com/xahlee/xah-fly-keys) into `~/emacstools/xah-fly-keys`. Exported `xah_extension.el` contains only personal bindings and autoloads, including modern Unicode angle-command names. The modal editing mode is not enabled. Older unbound helper snippets listed in the historic reference are not bundled. |
-| Livedown | Install npm package `livedown` externally; the custom Markdown renderer uses its dependencies |
+| Livedown | Installed on first preview or `C-c C-c U` when missing; the custom Markdown renderer uses its dependencies |
 | Fonts | Bundled under `fonts/`, with the preview WOFF2 in `emacstools/assets/`; run `python3 fonts/install.py`. See the bundled-font section below. |
 | Language servers and tools | Install the configured servers (e.g. clangd/Python server), ripgrep, optional `wl-copy`/`wl-paste`, Git and build tools through the system package manager; see language, clipboard and startup sections below |
 | Tree-sitter grammars | Install the grammars referenced by the configuration using Emacs grammar installation facilities; generated parser binaries are excluded |
@@ -2415,7 +2415,7 @@ Diagrams follow the Dark/Light chooser. Mermaid uses the ELK layout with classic
 
 ### Offline installation and explicit updates
 
-On the first `M-x markdown-preview`, missing assets are downloaded and built asynchronously. Emacs stays responsive. The preview starts automatically when setup succeeds. Subsequent previews verify and reuse the cache without invoking npm or contacting the network. Nothing downloads merely because Emacs starts, the module loads, a Markdown buffer opens, or an HTML export runs.
+On the first `M-x markdown-preview`, missing Livedown and renderer assets are installed asynchronously into the private cache. Emacs stays responsive. The preview starts automatically when setup succeeds. Subsequent previews reuse an installed Livedown and the verified renderer cache without invoking npm or contacting the network. Nothing downloads merely because Emacs starts, the module loads, a Markdown buffer opens, or an HTML export runs.
 
 Install or refresh explicitly with either:
 
@@ -2424,11 +2424,11 @@ M-x my/markdown-preview-update-assets
 C-c C-c U
 ```
 
-The binding uses uppercase **U**, as requested. It is local to Markdown mode. Both forms refresh the supported pinned renderer versions, not arbitrary latest upstream releases. Package pins are maintained with this configuration; npm's lockfile records their resolved dependencies. The installer uses npm with lifecycle scripts, audit and funding requests disabled, then bundles with esbuild-wasm 0.25.12. npm/Node/Python themselves are existing prerequisites and are not installed automatically.
+The binding uses uppercase **U**, as requested. It is local to Markdown mode. Both forms install Livedown 2.1.1 if it is missing, then refresh the supported pinned renderer versions, not arbitrary latest upstream releases. Package pins are maintained with this configuration; npm's lockfile records their resolved dependencies. The installer uses npm with lifecycle scripts, audit and funding requests disabled, then bundles with esbuild-wasm 0.25.12. npm/Node/Python themselves are existing prerequisites and are not installed automatically.
 
 Progress and errors appear in `*Markdown Assets*`. A successful manual refresh restarts an active preview in a fresh browser session. With no active preview it just prepares the cache. Stopping a preview while its initial installation runs cancels the pending automatic opening; installation may finish preparing the cache.
 
-The default cache is `${XDG_CACHE_HOME:-~/.cache}/emacs-markdown-preview/`; change `my/markdown-assets-directory` to choose another location. Third-party packages/build scratch directories remain outside Git. The installer publishes a checksummed generation only after all assets are complete, then atomically updates `current.json`. Failed downloads/builds preserve the working generation. Older generations remain available to already-open previews. Concurrent installers are rejected. Only the initial download or an explicit refresh needs internet access.
+The default cache is `${XDG_CACHE_HOME:-~/.cache}/emacs-markdown-preview/`; change `my/markdown-assets-directory` to choose another location. The fallback Livedown installation has its own versioned generation under `livedown/` in this cache. Third-party packages/build scratch directories remain outside Git. The installer publishes a checksummed generation only after all assets are complete, then atomically updates `current.json`. Failed downloads/builds preserve the working generation. Older generations remain available to already-open previews. Concurrent installers are rejected. Only the initial download or an explicit refresh needs internet access.
 
 HTML exports embed the runtime, D2 worker/WASM, math CSS/fonts, library notices and existing Nerd Font/theme assets. They work directly from a local HTML file without the cache, Node, a preview server, or internet on the recipient's machine. This increases HTML size considerably (the browser runtime alone is about 12 MB before base64 encoding). An export with a missing cache asks you to start preview or run `C-c C-c U`; it never installs silently. Images, icons and resources explicitly linked by the document/diagram are not automatically downloaded or embedded; supply local copies for those when sharing offline.
 
@@ -2450,11 +2450,11 @@ Cache publication tests never use the network:
 python3 -m unittest discover -s tests -p test_markdown_assets.py -v
 ```
 
-Six tests cover read-only missing-cache checks, cache reuse, interrupted-update recovery, corruption repair, retained old generations, and concurrent installation. Fifteen Emacs tests include monitor zoom defaults, manual zoom preservation and stale-source protection, as well as no startup downloads, first-preview installation gating, no export downloads, asynchronous continuation, bindings, live updates and native/page zoom reset. A separate isolated end-to-end check also verified that a real first preview installs the assets and starts the server, and a second start never invokes the installer.
+Seven tests cover read-only missing-cache checks, cache reuse, interrupted-update recovery, corruption repair, retained old generations, concurrent installation, and the private pinned Livedown install. Eighteen Emacs tests include monitor zoom defaults, manual zoom preservation and stale-source protection, as well as no startup downloads, first-preview installation gating, no export downloads, asynchronous continuation, bindings, live updates and native/page zoom reset. A separate isolated end-to-end check also verified that a real first preview installs the assets and starts the server, and a second start never invokes the installer.
 
 ### Requirements and installed tools
 
-Required: `markdown-mode`, Node.js (20 or newer recommended), Python 3, Livedown and the bundled font/theme assets. npm is needed only for initial renderer setup and explicit updates. Embedded browsing additionally requires an Emacs build with xwidget WebKit and a graphical frame.
+Required: `markdown-mode`, Node.js (20 or newer recommended), Python 3, npm and the bundled font/theme assets. Livedown is installed automatically when missing on first preview or `C-c C-c U`; npm is used only for that setup, initial renderer setup and explicit updates. Embedded browsing additionally requires an Emacs build with xwidget WebKit and a graphical frame.
 
 At setup time the installed Livedown was version 2.1.1, located at:
 
@@ -2462,7 +2462,7 @@ At setup time the installed Livedown was version 2.1.1, located at:
 ~/.nvm/versions/node/v24.21.0/bin/livedown
 ```
 
-The executable is discovered through Emacs' executable path, then an NVM installation path if necessary. Node is located beside the Livedown executable when possible, falling back to `executable-find`. If Node is only available through a shell's NVM setup, the sibling lookup avoids relying on interactive shell startup.
+The executable is discovered through Emacs' executable path, then an NVM installation path, then the private pinned cache if necessary. Node is located beside an existing Livedown executable when possible, then through `executable-find`, then in an NVM installation. This also lets setup start when Livedown is missing and Emacs did not inherit the shell's NVM path.
 
 For preview and export, the renderer resolves the real Livedown executable path and loads `markdown-it` and its task-checkbox, emoji and GitHub-heading plugins from that installation. It supports GitHub-style tables and preserves raw HTML. Livedown is a preview server, so it is not used directly as a stdin-to-HTML converter. The old `/usr/bin/markdown` converter is no longer used by this configuration.
 
@@ -2654,7 +2654,7 @@ The Emacs process buffer is `*Markdown Livedown*`. It receives Livedown's verbos
 | Symptom | Check / action |
 |---|---|
 | Preview still invokes `markdown` | Reload this module, then invoke `markdown-preview` again |
-| Missing Livedown or Node | Check `my/markdown-livedown-program`, its sibling Node executable, and Emacs' executable path |
+| Missing Livedown or Node | Run `C-c C-c U` to install Livedown into the private cache; check Node/npm and Emacs' executable path |
 | Preview does not open in Emacs | Confirm a graphical frame, compiled `xwidget-internal` support and browser setting `auto`; inspect the process log for startup errors |
 | Want an external browser | Set browser to `external`, then restart the preview |
 | Browser opens too early | Current internal path waits for Livedown's readiness message; reload and restart |

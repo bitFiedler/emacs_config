@@ -1,9 +1,11 @@
 """Offline cache publication tests; no npm invocation or network access."""
 import fcntl
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('markdown_assets', Path(__file__).parents[1] / 'emacstools/my-markdown-assets.py')
 assets = importlib.util.module_from_spec(spec)
@@ -72,6 +74,28 @@ class MarkdownAssetsTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'already running'):
                 self.install()
         self.assertEqual(self.calls, 0)
+
+    def test_livedown_install_is_private_pinned_and_reused(self):
+        self.assertIsNone(assets.livedown_status(self.cache))
+        self.assertFalse(self.cache.exists())
+        def fake_npm(_command, cwd, env, check):
+            self.assertTrue(check)
+            self.assertEqual(env, {})
+            pkg = cwd / 'node_modules' / 'livedown'
+            (pkg / 'bin').mkdir(parents=True)
+            (pkg / 'package.json').write_text(json.dumps({'version': assets.LIVEDOWN_VERSION}))
+            cli = pkg / 'bin' / 'livedown'
+            cli.write_text('#!/usr/bin/env node\n')
+            cli.chmod(0o755)
+            (cwd / 'package-lock.json').write_text('{}')
+        with mock.patch.object(assets, 'npm_command', return_value=(['npm'], {})), \
+             mock.patch.object(assets.subprocess, 'run', side_effect=fake_npm) as run:
+            cli = assets.install_livedown(self.cache, 'node')
+            self.assertEqual(assets.livedown_status(self.cache), cli)
+            self.assertEqual(assets.install_livedown(self.cache, 'node'), cli)
+            self.assertEqual(run.call_count, 1)
+        self.assertIn('/livedown/store/', cli)
+        self.assertEqual(list((self.cache / 'livedown').glob('.install-*')), [])
 
 
 if __name__ == '__main__':
