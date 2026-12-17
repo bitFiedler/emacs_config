@@ -87,50 +87,45 @@
   var libraries = {};
   var serial = 0;
   var d2Views = new Set();
-  function script(url) {
-    return new Promise(function (resolve, reject) {
-      var element = document.createElement('script');
-      element.src = url;
-      element.onload = resolve;
-      element.onerror = function () { reject(new Error('Cannot load ' + url)); };
-      document.head.appendChild(element);
-    });
+  var renderMathInElement;
+  function runtime() {
+    if (window.EmacsMarkdownRuntime) return Promise.resolve(window.EmacsMarkdownRuntime);
+    if (!libraries.runtime) {
+      libraries.runtime = new Promise(function (resolve, reject) {
+        var assets = window.emacsMarkdownAssets;
+        if (!assets || !assets.runtime) {
+          reject(new Error('Offline renderer assets are missing. In Emacs run C-c C-c U, then restart preview.'));
+          return;
+        }
+        var element = document.createElement('script');
+        element.src = assets.runtime;
+        element.onload = function () {
+          if (window.EmacsMarkdownRuntime) resolve(window.EmacsMarkdownRuntime);
+          else reject(new Error('The offline renderer runtime is invalid. Run C-c C-c U.'));
+        };
+        element.onerror = function () { reject(new Error('Cannot load the offline renderer runtime. Run C-c C-c U.')); };
+        document.head.appendChild(element);
+      });
+    }
+    return libraries.runtime;
   }
   function library(name) {
     if (!libraries[name]) {
-      if (name === 'mermaid') {
-        libraries[name] = import('https://cdn.jsdelivr.net/npm/mermaid@12.3.0/dist/mermaid.esm.min.mjs')
-          .then(function (module) { return module.default; });
-      } else if (name === 'd2') {
-        // The official bundle embeds WASM and starts its own module worker;
-        // diagram source stays in this browser, with no rendering service.
-        libraries[name] = import('https://cdn.jsdelivr.net/npm/@d2lang/d2@0.4.0/dist/browser/index.js')
-          .then(function (module) {
-            // A data-URL module bootstrap also works for exported file://
-            // pages, where the package's default blob module worker fails.
-            var bootstrap = 'import "https://cdn.jsdelivr.net/npm/@d2lang/d2@0.4.0/dist/browser/worker.js";';
-            return new module.D2({workerURL: 'data:text/javascript;charset=utf-8,' + encodeURIComponent(bootstrap)});
-          });
-      } else if (name === 'math') {
-        var css = document.createElement('link');
-        css.rel = 'stylesheet';
-        css.href = 'https://cdn.jsdelivr.net/npm/katex@0.16.25/dist/katex.min.css';
-        document.head.appendChild(css);
-        libraries[name] = script('https://cdn.jsdelivr.net/npm/katex@0.16.25/dist/katex.min.js')
-          .then(function () {
-            return script('https://cdn.jsdelivr.net/npm/katex@0.16.25/dist/contrib/auto-render.min.js');
-          }).then(function () { return window.katex; });
-      } else {
-        // Livedown owns an older hljs with highlightBlock; keep it available
-        // for its socket update callback after loading our newer highlighter.
-        var previousHighlighter = window.hljs;
-        libraries[name] = script('https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js')
-          .then(function () {
-            var highlighter = window.hljs;
-            if (previousHighlighter) window.hljs = previousHighlighter;
-            return highlighter;
-          });
-      }
+      libraries[name] = runtime().then(function (bundle) {
+        if (name === 'mermaid') return bundle.mermaid;
+        if (name === 'd2') return bundle.createD2();
+        if (name === 'math') {
+          var css = document.createElement('link');
+          css.rel = 'stylesheet';
+          css.href = window.emacsMarkdownAssets.mathCss;
+          document.head.appendChild(css);
+          renderMathInElement = bundle.renderMathInElement;
+          return bundle.katex;
+        }
+        // The bundle has a private highlighter; Livedown's global hljs keeps
+        // its older highlightBlock API for socket updates.
+        return bundle.hljs;
+      });
     }
     return libraries[name];
   }
@@ -413,7 +408,7 @@
       if (/\$[^$]+\$/.test(document.body.textContent)) {
         try {
           await library('math');
-          window.renderMathInElement(document.body, {
+          renderMathInElement(document.body, {
             delimiters: [{left: '$$', right: '$$', display: true},
               {left: '$', right: '$', display: false}],
             ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code', 'svg', 'annotation'],

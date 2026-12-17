@@ -123,3 +123,10 @@ dialog.emacs-d2-dialog[open] { display: flex; flex-direction: column; }
   }
 }
 .emacs-markdown-render-error { color: var(--md-keyword); white-space: pre-wrap; }
+#emacs-markdown-connection {
+  position: fixed; right: 0.75rem; bottom: 0.75rem; z-index: 10000;
+  color: var(--md-fg); background: var(--md-panel); border: 1px solid var(--md-border);
+  border-radius: 5px; padding: 0.4rem 0.65rem; font: 13px system-ui, sans-serif;
+}
+#emacs-markdown-connection[hidden] { display: none; }
+@media print { #emacs-markdown-connection { display: none; } }

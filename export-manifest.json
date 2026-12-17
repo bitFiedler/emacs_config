@@ -26,14 +26,14 @@
   {
     "source": "emacstools/assets/markdown-theme.css",
     "destination": "emacstools/assets/markdown-theme.css",
-    "source_sha256": "ac6891abe8dab831e40cf34c42c6bea5691d80254a6bc27600c65f6488afdfd4",
-    "export_sha256": "ac6891abe8dab831e40cf34c42c6bea5691d80254a6bc27600c65f6488afdfd4"
+    "source_sha256": "4aade90d50edc7143e9150dc2b1826fb4d9230bb27c4152cdb0b1cb0ad88b635",
+    "export_sha256": "4aade90d50edc7143e9150dc2b1826fb4d9230bb27c4152cdb0b1cb0ad88b635"
   },
   {
     "source": "emacstools/assets/markdown-theme.js",
     "destination": "emacstools/assets/markdown-theme.js",
-    "source_sha256": "825250fbdd774107e2b0fd25a2c02123704a0cd45769f79eb465235a72796f08",
-    "export_sha256": "825250fbdd774107e2b0fd25a2c02123704a0cd45769f79eb465235a72796f08"
+    "source_sha256": "fe498f5ac2179c57f5f6d22241484436ced1283f3abaecda2ad71276961fb0ff",
+    "export_sha256": "fe498f5ac2179c57f5f6d22241484436ced1283f3abaecda2ad71276961fb0ff"
   },
   {
     "source": "emacstools/bookmarks_config.el",
@@ -164,20 +164,20 @@
   {
     "source": "emacstools/my-markdown-preview-tests.el",
     "destination": "emacstools/my-markdown-preview-tests.el",
-    "source_sha256": "d58006ad01c8445aa77256cb90b69642d6268fe5326bac01485dd2c4a260a584",
-    "export_sha256": "d58006ad01c8445aa77256cb90b69642d6268fe5326bac01485dd2c4a260a584"
+    "source_sha256": "38b42db003c9fbf9ca72e83441c90711724ba3824850dbe907a46e1a5374f6b5",
+    "export_sha256": "38b42db003c9fbf9ca72e83441c90711724ba3824850dbe907a46e1a5374f6b5"
   },
   {
     "source": "emacstools/my-markdown-preview.el",
     "destination": "emacstools/my-markdown-preview.el",
-    "source_sha256": "5650bc24e3653733359313de0c0ee5bcdb54ddb61d5c229bcf697a5d12355c67",
-    "export_sha256": "5650bc24e3653733359313de0c0ee5bcdb54ddb61d5c229bcf697a5d12355c67"
+    "source_sha256": "20c2f96e3d0cc402226c2980aaca4a05b1bcae1f4c29f0e12d6507bd24d0b1e2",
+    "export_sha256": "20c2f96e3d0cc402226c2980aaca4a05b1bcae1f4c29f0e12d6507bd24d0b1e2"
   },
   {
     "source": "emacstools/my-markdown-render.cjs",
     "destination": "emacstools/my-markdown-render.cjs",
-    "source_sha256": "187a830603591787545215426ca130cb08013703e3dda189c2a3fcce3434333c",
-    "export_sha256": "187a830603591787545215426ca130cb08013703e3dda189c2a3fcce3434333c"
+    "source_sha256": "8cc800f8a560ab631377c7240a63e1d54c534175f540e8284ab37b94cb230a73",
+    "export_sha256": "8cc800f8a560ab631377c7240a63e1d54c534175f540e8284ab37b94cb230a73"
   },
   {
     "source": "emacstools/my-pair-editing.el",
@@ -518,7 +518,37 @@
   {
     "source": "emacstools/my-markdown-render-tests.cjs",
     "destination": "emacstools/my-markdown-render-tests.cjs",
-    "source_sha256": "0a004a4473c5166249026b38311812ab4a1ba6b3db5a66a72bd4e812752fdb78",
-    "export_sha256": "0a004a4473c5166249026b38311812ab4a1ba6b3db5a66a72bd4e812752fdb78"
+    "source_sha256": "23e943f2e40d8b4b8a4c1582da18db7db67bbcfe6ec3f32131f5422b20a0b14f",
+    "export_sha256": "23e943f2e40d8b4b8a4c1582da18db7db67bbcfe6ec3f32131f5422b20a0b14f"
+  },
+  {
+    "source": "emacstools/assets/markdown-preview-client.js",
+    "destination": "emacstools/assets/markdown-preview-client.js",
+    "source_sha256": "0c65a812a6754b7add72e3939e6c411c2374e71b83004b15f778cbda7ca2b356",
+    "export_sha256": "0c65a812a6754b7add72e3939e6c411c2374e71b83004b15f778cbda7ca2b356"
+  },
+  {
+    "source": "emacstools/my-markdown-assets.py",
+    "destination": "emacstools/my-markdown-assets.py",
+    "source_sha256": "43a3b3ec949fd75f25907c0a245ba42f4337dc4d486db5bc6dbb806c9280cb81",
+    "export_sha256": "43a3b3ec949fd75f25907c0a245ba42f4337dc4d486db5bc6dbb806c9280cb81"
+  },
+  {
+    "source": "emacstools/my-markdown-build.cjs",
+    "destination": "emacstools/my-markdown-build.cjs",
+    "source_sha256": "1fe596ccf6ab9e96bbe07b8be011746a41ffdc03618c58644e67216f5c3bed82",
+    "export_sha256": "1fe596ccf6ab9e96bbe07b8be011746a41ffdc03618c58644e67216f5c3bed82"
+  },
+  {
+    "source": "emacstools/my-markdown-server.cjs",
+    "destination": "emacstools/my-markdown-server.cjs",
+    "source_sha256": "fe9b68bd55fd79153dd844989419252b534df6a4f0e44d16e6c30194dbc15df5",
+    "export_sha256": "fe9b68bd55fd79153dd844989419252b534df6a4f0e44d16e6c30194dbc15df5"
+  },
+  {
+    "source": "tests/test_markdown_assets.py",
+    "destination": "tests/test_markdown_assets.py",
+    "source_sha256": "7f843aa8441824773c1773d270a01776ca0d0cb715d8d1be32b22efda44557b0",
+    "export_sha256": "7f843aa8441824773c1773d270a01776ca0d0cb715d8d1be32b22efda44557b0"
   }
 ]

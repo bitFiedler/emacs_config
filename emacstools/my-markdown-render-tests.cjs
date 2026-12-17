@@ -3,10 +3,37 @@
 const {chromium, webkit} = require('playwright');
 const {readFileSync, realpathSync, mkdtempSync, writeFileSync, renameSync, rmSync} = require('node:fs');
 const {spawnSync, spawn} = require('node:child_process');
-const {tmpdir} = require('node:os');
+const {tmpdir, homedir} = require('node:os');
 const path = require('node:path');
 const assert = require('node:assert/strict');
-const asset = name => readFileSync(path.join(__dirname, 'assets', name), 'utf8');
+const rawAsset = name => readFileSync(path.join(__dirname, 'assets', name), 'utf8');
+let cacheInfo, embedded;
+if (process.argv[3] !== '--wheel-only') {
+  const cache = process.env.MARKDOWN_ASSETS_DIRECTORY || path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), '.cache'), 'emacs-markdown-preview');
+  const status = spawnSync('python3', [path.join(__dirname, 'my-markdown-assets.py'), 'status', '--cache', cache], {encoding: 'utf8'});
+  assert.equal(status.status, 0, 'Install the offline renderer cache before browser tests');
+  cacheInfo = JSON.parse(status.stdout);
+  embedded = {
+    runtime: 'data:text/javascript;base64,' + readFileSync(path.join(cacheInfo.directory, 'runtime.js')).toString('base64'),
+    mathCss: 'data:text/css;base64,' + readFileSync(path.join(cacheInfo.directory, 'math.css')).toString('base64')
+  };
+}
+const asset = (name, preview = false) => {
+  if (name !== 'markdown-theme.js' || !cacheInfo) return rawAsset(name);
+  const base = '/__emacs_markdown_assets/' + cacheInfo.key + '/';
+  const settings = preview ? {runtime: base + 'runtime.js', mathCss: base + 'math.css'} : embedded;
+  return 'window.emacsMarkdownAssets = ' + JSON.stringify(settings) + ';\n' + rawAsset(name);
+};
+async function offlinePage(browser, options = {}) {
+  const page = await browser.newPage(options);
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if ((url.protocol === 'http:' || url.protocol === 'https:') &&
+        !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) return route.abort();
+    return route.continue();
+  });
+  return page;
+}
 const render = source => {
   const result = spawnSync(process.execPath,
     [path.join(__dirname, 'my-markdown-render.cjs'), realpathSync(process.argv[2])],
@@ -71,7 +98,7 @@ async function checkSubgraphSpacing(page) {
   assert.ok(gaps.every(gap => gap >= 8), 'Subgraph titles must clear first nodes: ' + gaps);
 }
 async function checkPageWheel(browser) {
-  const page = await browser.newPage({viewport: {width: 900, height: 700}});
+  const page = await offlinePage(browser, {viewport: {width: 900, height: 700}});
   try {
     await page.setContent('<!doctype html><html><body style="height:3000px">' +
       '<div id="scroller" style="position:fixed;top:40px;left:40px;width:200px;height:120px;overflow:auto">' +
@@ -129,7 +156,7 @@ async function checkPageWheel(browser) {
       console.log('Passed: Ctrl+wheel zoom, normal wheel scrolling, nested viewport, reset, repeated script loads.');
       return;
     }
-    const page = await browser.newPage();
+    const page = await offlinePage(browser, );
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const html = '<!doctype html><html data-emacs-markdown-theme="dark"><head><style>' +
@@ -165,12 +192,13 @@ async function checkPageWheel(browser) {
     await page.waitForTimeout(500);
     assert.equal(await page.locator('.emacs-markdown-diagram').count(), 2);
     assert.deepEqual(errors, []);
-    const offline = await browser.newPage();
+    const offline = await offlinePage(browser, );
     await offline.route('https://**/*', route => route.abort());
     await offline.setContent(html);
     await offline.waitForSelector('.emacs-markdown-render-error');
-    assert.equal(await offline.locator('code.language-mermaid').first().isVisible(), true);
-    const layout = await browser.newPage();
+    await offline.waitForSelector('.emacs-markdown-diagram svg');
+    assert.equal(await offline.locator('code.language-mermaid').first().isVisible(), false);
+    const layout = await offlinePage(browser, );
     await layout.setContent('<!doctype html><html><head><style>' + asset('markdown-theme.css') +
       '</style></head><body>' + render('```mermaid\n' + subgraphs + '\n```') +
       '<script>' + asset('markdown-theme.js') + '</script></body></html>');
@@ -186,7 +214,7 @@ async function checkPageWheel(browser) {
         await checkSubgraphSpacing(layout);
       }
     }
-    const statePage = await browser.newPage();
+    const statePage = await offlinePage(browser, );
     await statePage.setContent('<!doctype html><html><head><style>' + asset('markdown-theme.css') +
       '</style></head><body>' + render('```mermaid\n' + states + '\n```') +
       '<script>' + asset('markdown-theme.js') + '</script></body></html>');
@@ -203,7 +231,7 @@ async function checkPageWheel(browser) {
         await checkStateLabels(statePage);
       }
     }
-    const d2Page = await browser.newPage();
+    const d2Page = await offlinePage(browser, );
     const d2Markdown = '```d2\nclient -> server: request\n```\n\n```d2\na ->\n```\n\n```d2\nqueue -> worker\n```';
     const d2Html = '<!doctype html><html><head><style>' + asset('markdown-theme.css') +
       '</style></head><body><article>' + render(d2Markdown) + '</article><script>' +
@@ -222,6 +250,11 @@ async function checkPageWheel(browser) {
       assert.equal(await d2Page.locator('code.language-d2').first().isVisible(), false);
     }
     await checkD2();
+    if (process.argv[3] === '--offline-smoke') {
+      console.log('Passed: offline Mermaid, D2, math and highlighting, including a local HTML export.');
+      rmSync(exportDirectory, {recursive: true, force: true});
+      return;
+    }
     const darkPicture = await d2Page.locator('.emacs-markdown-d2 img').first().getAttribute('src');
     assert.ok(decodeURIComponent(darkPicture).includes('client'));
     const fontRule = size => new RegExp('font-size[:=]\\s*[\'"]?' + size + '(?:px|[\'";])');
@@ -236,7 +269,7 @@ async function checkPageWheel(browser) {
     await checkD2();
     assert.ok(decodeURIComponent(await d2Page.locator('.emacs-markdown-d2 img').first().getAttribute('src'))
       .includes('updated_server'));
-    const folded = await browser.newPage();
+    const folded = await offlinePage(browser, );
     const blueSource = 'first: "Stage one with a deliberately long label to check horizontal scrolling" {style.fill: "#DBEAFE"; style.stroke: "#2563EB"; style.font-color: "#172033"; style.font-size: 24}';
     const amberSource = 'second: Stage two {style.fill: "#FEF3C7"; style.stroke: "#D97706"; style.font-color: "#172033"}\n' +
       'second -> third -> fourth -> fifth -> sixth -> seventh -> eighth -> ninth -> tenth';
@@ -375,31 +408,38 @@ async function checkPageWheel(browser) {
     await checkUnfoldedPictures();
     await offline.setContent(d2Html);
     await offline.waitForSelector('.emacs-markdown-render-error');
-    assert.equal(await offline.locator('code.language-d2').first().isVisible(), true);
+    await offline.waitForSelector('.emacs-markdown-d2 img');
+    assert.equal(await offline.locator('code.language-d2').first().isVisible(), false);
     rmSync(exportDirectory, {recursive: true, force: true});
     // Exercise Livedown's real socket callback and legacy highlightBlock API.
     const directory = mkdtempSync(path.join(tmpdir(), 'markdown-browser-'));
     const preview = path.join(directory, 'preview.md');
     const source = '<style>\n' + asset('markdown-theme.css') + '\n</style>\n<script>\n' +
-      asset('markdown-theme.js') + '\n</script>\n\n' + markdown + '\n\n```mermaid\n' + subgraphs +
+      asset('markdown-theme.js', true) + '\n</script>\n\n' + markdown + '\n\n```mermaid\n' + subgraphs +
       '\n```\n\n```d2\nclient -> server\n```';
     writeFileSync(preview, source);
     const portServer = require('node:net').createServer();
     await new Promise(resolve => portServer.listen(0, '127.0.0.1', resolve));
     const port = portServer.address().port;
     await new Promise(resolve => portServer.close(resolve));
-    const server = spawn(process.execPath,
-      [realpathSync(process.argv[2]), 'start', preview, '--port', String(port), '--verbose'],
-      {env: {...process.env, CHOKIDAR_USEPOLLING: '1', CHOKIDAR_INTERVAL: '100'}});
-    try {
-      await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(new Error('Livedown did not start')), 10000);
+    function launchServer() {
+      return spawn(process.execPath,
+        [path.join(__dirname, 'my-markdown-server.cjs'), 'start', preview, '--port', String(port), '--livedown', realpathSync(process.argv[2]), '--assets', cacheInfo.store, '--verbose'],
+        {env: {...process.env, CHOKIDAR_USEPOLLING: '1', CHOKIDAR_INTERVAL: '100'}});
+    }
+    function ready(server) {
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('Preview did not start')), 10000);
         server.stdout.on('data', chunk => {
           if (String(chunk).includes('markdowning started')) { clearTimeout(timeout); resolve(); }
         });
         server.once('error', reject);
       });
-      const live = await browser.newPage();
+    }
+    let server = launchServer();
+    try {
+      await ready(server);
+      const live = await offlinePage(browser, );
       const liveErrors = [];
       live.on('pageerror', error => liveErrors.push(error.message));
       await live.goto('http://localhost:' + port);
@@ -412,13 +452,25 @@ async function checkPageWheel(browser) {
       renameSync(preview + '.new', preview);
       await live.locator('.emacs-markdown-diagram').filter({hasText: 'Updated'}).waitFor({timeout: 30000});
       assert.deepEqual(liveErrors, []);
+      await live.evaluate(() => { window.oldPreviewPage = true; });
+      const stopped = new Promise(resolve => server.once('exit', resolve));
+      server.kill();
+      await stopped;
+      await live.getByRole('status').filter({hasText: 'reconnecting'}).waitFor();
+      writeFileSync(preview, source + '\n\nRestarted preview\n');
+      server = launchServer();
+      await ready(server);
+      await live.getByText('Restarted preview', {exact: true}).waitFor({timeout: 30000});
+      await live.waitForFunction(() => window.oldPreviewPage === undefined && Boolean(window.emacsMarkdownServerToken));
+      await live.waitForSelector('.emacs-markdown-diagram svg', {timeout: 60000});
+      assert.deepEqual(liveErrors, []);
     } finally {
       server.kill();
       rmSync(directory, {recursive: true, force: true});
     }
     if (process.argv[3]) {
       const source = readFileSync(process.argv[3], 'utf8');
-      const documentPage = await browser.newPage();
+      const documentPage = await offlinePage(browser, );
       await documentPage.setContent('<!doctype html><html><head><style>' + asset('markdown-theme.css') +
         '</style></head><body>' + render(source) + '<script>' + asset('markdown-theme.js') + '</script></body></html>');
       const count = await documentPage.locator('code.language-mermaid').count();
@@ -445,6 +497,6 @@ async function checkPageWheel(browser) {
       console.log('Document Mermaid diagrams rendered: ' + (count - errors) + '/' + count +
         '; readable source fallbacks: ' + errors);
     }
-    console.log('Passed: Mermaid, D2, math, highlighting, invalid source, theme change, live replacement, singleton, offline fallback.');
+    console.log('Passed: Mermaid, D2, math, highlighting, invalid source, theme change, live replacement, singleton, offline rendering with remote requests blocked.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
