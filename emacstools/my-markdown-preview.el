@@ -9,6 +9,10 @@
 (defvar markdown-xhtml-body-preamble)
 (defvar xwidget-webkit-mode-map)
 (declare-function xwidget-webkit-browse-url "xwidget" (url &optional new-session))
+(declare-function xwidget-webkit-current-session "xwidget" ())
+(declare-function xwidget-webkit-uri "xwidget.c" (xwidget))
+(declare-function xwidget-webkit-zoom "xwidget.c" (xwidget factor))
+(declare-function xwidget-webkit-execute-script "xwidget.c" (xwidget script &optional callback))
 
 (defgroup my-markdown-preview nil
   "Livedown previews and Markdown HTML exports."
@@ -42,6 +46,45 @@ the external browser.  External always uses Livedown's browser launcher."
 (defvar my/markdown--preview-buffer nil)
 (defvar my/markdown--preview-file nil)
 (defvar my/markdown--preview-timer nil)
+(defvar my/markdown--webkit-zoom-changes
+  (make-hash-table :test #'eq :weakness 'key)
+  "Known native zoom offsets from 100%, keyed by WebKit widget.
+Views created before tracking began deliberately have no entry.")
+
+(defun my/markdown--webkit-new-zoom-session (&rest _)
+  "Record the default zoom of a newly created WebKit view."
+  (puthash (xwidget-webkit-current-session) 0.0 my/markdown--webkit-zoom-changes))
+
+(defun my/markdown--webkit-track-zoom (original widget factor)
+  "Call ORIGINAL on WIDGET with FACTOR and track known native zoom changes."
+  (let ((offset (gethash widget my/markdown--webkit-zoom-changes)))
+    (if (and (numberp offset) (floatp factor))
+        ;; WebKit rejects nonpositive zoom; keep our accounting consistent
+        ;; when the user repeatedly presses minus at the lower limit.
+        (let* ((target (max 0.1 (+ 1.0 offset factor)))
+               (change (- target 1.0 offset))
+               (result (funcall original widget change)))
+          (puthash widget (- target 1.0) my/markdown--webkit-zoom-changes)
+          result)
+      (funcall original widget factor))))
+
+(defun my/markdown-webkit-reset-zoom ()
+  "Reset the current WebKit view to 100% native zoom.
+For views predating zoom tracking, open the URL in a fresh view; Emacs
+provides no native zoom getter or absolute setter for those views."
+  (interactive)
+  (let* ((widget (xwidget-webkit-current-session))
+         (offset (gethash widget my/markdown--webkit-zoom-changes)))
+    (if (numberp offset)
+        (progn
+          (xwidget-webkit-zoom widget (- offset))
+          (xwidget-webkit-execute-script
+           widget "if (window.emacsMarkdownPageZoom) { window.emacsMarkdownPageZoom.reset(); }")
+          (message "WebKit zoom: 100%%"))
+      (let ((url (xwidget-webkit-uri widget)))
+        (unless url (user-error "This WebKit view has no URL"))
+        (xwidget-webkit-browse-url url t)
+        (message "Opened a fresh WebKit view at 100%% zoom")))))
 
 (defun my/markdown--xwidget-available-p (&optional frame)
   "Whether FRAME can display an embedded WebKit preview."
@@ -248,6 +291,14 @@ Relative images resolve beside the source through a temporary sibling file."
   (advice-add 'markdown-standalone :around #'my/markdown--standalone-with-font))
 
 (with-eval-after-load 'xwidget
+  (advice-add 'xwidget-webkit-new-session :after #'my/markdown--webkit-new-zoom-session)
+  (advice-add 'xwidget-webkit-zoom :around #'my/markdown--webkit-track-zoom)
+  (define-key xwidget-webkit-mode-map "0" #'my/markdown-webkit-reset-zoom)
+  ;; GUI wheel events and the older mouse-button event names.
+  (dolist (key '([C-wheel-up] [C-mouse-4]))
+    (define-key xwidget-webkit-mode-map key #'xwidget-webkit-zoom-in))
+  (dolist (key '([C-wheel-down] [C-mouse-5]))
+    (define-key xwidget-webkit-mode-map key #'xwidget-webkit-zoom-out))
   ;; Bind directly instead of depending on the global scrolling command
   ;; remaps.  GTK can report shifted space as either a character or symbol.
   (dolist (key (list (kbd "M-v") (kbd "S-SPC") [S-space] [prior]))

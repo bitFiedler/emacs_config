@@ -2324,6 +2324,10 @@ Git history protects tracked files matching HEAD. Before changing an uncommitted
 
 ## Detailed Markdown preview guide
 
+In xwidget WebKit, `+`/`-` and `C-<wheel-up>`/`C-<wheel-down>` zoom, and the personal `0` binding resets to 100%. The preview page handles Ctrl+wheel when GTK/WebKit consumes it before the Emacs keymap; ordinary wheel input still scrolls, and `0` clears both native and page-side zoom. In normal Emacs editing buffers, `C-x C-0` resets text scaling. Views opened before zoom tracking began are reset by opening their URL in a fresh view; later resets preserve the current page.
+
+Markdown preview and HTML export support D2 (`d2` fences rendered locally using the D2.js 0.4.0 WebAssembly worker; no D2 CLI needed; graphics stay visible outside folded source sections, with a matching dark palette and adapted light fills/labels; small labels double, larger labels gain 1px, and graphics fit the width with unrestricted inline height, stable Fit/100%/−/+/Expand controls and drag-to-pan; printing ignores screen zoom and includes each complete graph), Mermaid diagrams, KaTeX math (`math`/`latex`/`tex` fences and dollar delimiters), and syntax highlighting for common fenced languages. Browser libraries load on demand from pinned CDN URLs; these extensions require JavaScript and network access. Diagrams use Mermaid 12.3.0 with ELK layout and classic shapes, follow the selected theme, reserve space for wrapped subgraph headings, and retain rendering across live updates. State-diagram regression checks cover transition-label overlaps and self-loop examples. See [examples, dependencies and browser checks](docs/my-markdown-preview.md#diagrams-math-and-highlighted-code).
+
 Integrated from [my-markdown-preview.md](docs/my-markdown-preview.md), reviewed with the current implementation. The standalone guide remains available for focused use. Historical validation counts below describe those feature checks, not a new full startup or graphical test run performed for this documentation task.
 
 Documentation checked against the local implementation on 2026-11-11.
@@ -2533,7 +2537,8 @@ Select the xwidget window before using its keys. The integration adds direct bin
 | Reload | `r` |
 | Open a URL | `g` |
 | Search within the page | `C-s` / `C-r` |
-| Zoom in / out | `+` / `-` |
+| Zoom in / out | `+` / `-`, `C-<wheel-up>` / `C-<wheel-down>` |
+| Reset zoom to 100% | `0` |
 
 Page-up bindings explicitly call `xwidget-webkit-scroll-down`; page-down bindings call `xwidget-webkit-scroll-up`. These names follow Emacs scrolling terminology: moving the content down reveals an earlier part of the page.
 

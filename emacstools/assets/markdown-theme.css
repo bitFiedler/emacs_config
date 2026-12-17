@@ -75,3 +75,51 @@ tr:nth-child(2n), .markdown-body table tr:nth-child(2n) { background: var(--md-p
 @media print {
   #emacs-markdown-theme-chooser { display: none; }
 }
+/* Rendered fences retain their original code as a readable failure fallback. */
+pre[hidden] { display: none !important; }
+.emacs-markdown-diagram, .emacs-markdown-math {
+  overflow-x: auto;
+  margin: 1rem 0;
+  padding: 1rem;
+  text-align: center;
+}
+.emacs-markdown-diagram svg, .emacs-markdown-diagram img { max-width: 100%; height: auto; }
+.emacs-markdown-d2 { max-width: 100%; min-width: 0; padding: 0.5rem 0; overflow: visible; text-align: left; }
+.emacs-markdown-d2 img { display: block; max-width: none; height: auto; margin: 0 auto; user-select: none; }
+.emacs-d2-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; padding: 0.35rem 0; }
+.emacs-d2-tools button {
+  font: 13px system-ui, sans-serif; color: var(--md-fg); background: var(--md-panel);
+  border: 1px solid var(--md-border); border-radius: 4px; padding: 0.25rem 0.55rem; cursor: pointer;
+}
+.emacs-d2-tools button:hover { border-color: var(--md-link); }
+.emacs-d2-percent { color: var(--md-muted); font: 12px system-ui, sans-serif; min-width: 3em; }
+.emacs-d2-viewport {
+  width: 100%; max-width: 100%; min-width: 0; max-height: none; overflow: auto; scrollbar-gutter: stable;
+  border: 1px solid var(--md-border); border-radius: 6px; box-sizing: border-box;
+}
+.emacs-d2-canvas { width: 100%; min-width: 0; }
+.emacs-d2-can-pan { cursor: grab; }
+.emacs-d2-dragging { cursor: grabbing; }
+dialog.emacs-d2-dialog {
+  width: 96vw; max-width: none; height: 94vh; max-height: none; padding: 0.75rem;
+  box-sizing: border-box; border: 1px solid var(--md-border); border-radius: 8px;
+  background: var(--md-bg); color: var(--md-fg);
+}
+dialog.emacs-d2-dialog[open] { display: flex; flex-direction: column; }
+.emacs-d2-dialog::backdrop { background: rgb(0 0 0 / 70%); }
+.emacs-d2-dialog .emacs-d2-viewport { flex: 1; min-height: 0; max-height: none; }
+@media print {
+  html { zoom: 1 !important; }
+  body { padding: 0 !important; }
+  details.emacs-d2-source { display: none !important; }
+  .emacs-d2-tools { display: none; }
+  dialog.emacs-d2-dialog { display: none !important; }
+  .emacs-d2-viewport { height: auto !important; max-height: none; overflow: visible; border: 0; scrollbar-gutter: auto; }
+  .emacs-d2-canvas { width: 100%; min-width: 0; }
+  .emacs-markdown-d2 { break-inside: avoid; page-break-inside: avoid; }
+  .emacs-markdown-d2 img {
+    width: 100% !important; max-width: 100%; height: auto !important;
+    max-height: 240mm; object-fit: contain; object-position: top left;
+  }
+}
+.emacs-markdown-render-error { color: var(--md-keyword); white-space: pre-wrap; }

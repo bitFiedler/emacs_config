@@ -1,6 +1,6 @@
 # Emacs Markdown Preview and HTML Export
 
-Documentation checked against the local implementation on 2026-11-11.
+Documentation updated for extended rendering on 2026-12-17.
 
 ## What the feature does
 
@@ -31,6 +31,64 @@ The initialization entry is:
 ```
 
 The older `~/emacstools/livedown.el` is not required by this integration. The new code calls the Livedown executable directly, without constructing a shell command.
+
+## Diagrams, math and highlighted code
+
+Live preview and standalone HTML exports now render these common extensions:
+
+| Source | Result |
+|---|---|
+| Fenced `d2` | Declarative diagrams rendered locally with D2.js/WebAssembly |
+| Fenced `mermaid` | Flowcharts, sequence/class/state diagrams, ER diagrams, Gantt charts and other Mermaid diagrams |
+| Fenced `math`, `latex` or `tex` | Display equations rendered with KaTeX |
+| `$x^2$` / `$$x^2$$` in prose | Inline / display math |
+| Fenced `python`, `bash`, `javascript`, `json`, `cpp`, etc. | Syntax highlighting for languages in highlight.js's common browser bundle (`sh`/`bash`/`shell` use Bash) |
+
+For example:
+
+````markdown
+```mermaid
+flowchart LR
+    A[Edit Markdown] --> B[Live preview]
+    B --> C[Export HTML]
+```
+
+```d2
+direction: right
+client -> server -> database
+database.shape: cylinder
+```
+
+```math
+E = mc^2
+```
+
+```python
+print("Hello")
+```
+````
+
+D2 graphics are always shown directly in the document. If a D2 fence is inside `<details>`, its graphic appears immediately after the folded section, while the original editable source remains available inside. Multiple graphics retain source order, and rendering errors are also shown outside the fold. Ordinary non-D2 folded sections retain their behavior. The Markdown file is not changed.
+
+For readable D2 text, small labels of 13px or less are doubled (the default connection label goes from 13px to 26px); larger node/container labels increase by 1px (e.g. 16px to 17px, 24px to 25px). The renderer compiles again with these font sizes so boxes and edge routes are measured correctly. D2 images keep their native SVG resolution and open in a viewer fitted to the available width. The view resizes automatically with the window. Use **100%** for the enlarged native label sizes, **− / +** to zoom, **Fit** to return to the overview, and drag or scroll to pan. **Expand** opens a large overlay that fits the diagram width and scrolls vertically; close it with **Close** or Escape. Each diagram has independent zoom, preserved across theme changes. The inline view has no height limit: the document scrolls naturally. Fit always uses the fixed SVG dimensions and available width, so repeated Fit clicks keep the same size, and subsequent +/− actions start from that fitted size. Ctrl+wheel retains its existing page-zoom behavior in xwidget WebKit. These adjustments apply in both themes and exports, without editing the Markdown source or accumulating on repeated updates.
+
+Printing and browser Save as PDF hide the diagram controls and details sections containing only editable D2 source, ignore on-screen zoom, remove all viewport scrolling/clipping, and fit each full diagram to the printable area. The D2 canvas and image widths are reset for print rather than inherited from a zoomed screen view. Diagrams remain vector SVG graphics in the page; the print stylesheet keeps each graph together with a maximum printed height of 240mm. Very tall or dense diagrams may therefore print with smaller labels; larger paper or a separate diagram print is useful when readability at a specific size is required. Chromium A4 PDF output is regression-checked; printer margins and browser print settings can change pagination.
+
+The D2 dark template matches the preview background (`#0d1117`) and uses readable gray labels with muted blue, cyan, violet, amber, green and red categories. Theme overrides style default shapes; a rendering-only adaptation also converts explicit light hex fills, strokes and dark label colors into dark equivalents. Light mode uses the original authored colors. Transparent fills, gradients and other non-hex custom values retain their D2 meaning.
+
+Use a `math` fence for complex TeX: it preserves backslashes and underscores before Markdown parsing. Dollar-delimited prose math passes through Markdown first. Code/diagrams are excluded from prose-math scanning. Unknown fence languages remain ordinary code. Existing tables, task checkboxes, emoji and raw HTML (including `<details>` sections) continue to work. PlantUML, Graphviz and executable notebook blocks are not included.
+
+The shared browser script loads **D2.js 0.4.0**, **Mermaid 12.3.0**, **KaTeX 0.16.25** and **highlight.js 11.11.1** on demand from jsDelivr/cdnjs. Advanced rendering requires JavaScript and network access to those CDNs, including in exported HTML; the Nerd Font and theme remain embedded. No diagram source is sent to a rendering service: the browser renders it locally. D2 runs in a WebAssembly module worker and requires neither a local D2 executable nor Node packages beyond the existing preview setup. D2 uses ELK layout and follows the selected theme. Blocks are self-contained: imports from other local D2 files are not resolved. Generated D2 SVGs are displayed as isolated data-URL images, so their styles and IDs cannot affect other diagrams. D2 rendering needs a browser supporting WebAssembly and module workers; its first use downloads the larger engine bundle. A library load or block-rendering failure leaves the source visible; fenced-block failures also show an error. Mermaid uses strict security mode and KaTeX uses `trust: false`.
+
+Diagrams follow the Dark/Light chooser. Mermaid uses the ELK layout with classic shapes to avoid the overlapping transition labels and distorted self-loops seen in the older state-diagram renderer. Flowcharts reserve extra space above nodes for wrapped subgraph headings, so two-line titles remain fully visible. A DOM observer processes replaced Livedown content, with one observer/library cache per page. Restart the preview and refresh its page after updating the assets; re-export old HTML. Embedded WebKit still needs a sufficiently recent browser engine with JavaScript module support; use the external-browser option if necessary.
+
+Browser regression checks (Playwright with Chromium installed):
+
+```sh
+node emacstools/my-markdown-render-tests.cjs /absolute/path/to/livedown [optional-document.md]
+```
+
+The checks cover Mermaid SVG, D2 SVG images (including directly opened HTML exports, always-visible graphics beside folded editable sources, multiple-graphic ordering, dark palette adaptation, authored light-color restoration, exact label-size changes, responsive and repeatable width-only Fit, zoom after Fit at high magnification, unrestricted inline height, native-size zoom, drag-to-pan, expanded-view close behavior and print-to-PDF without scroll clipping, invalid-source fallback, theme changes and article replacement), equations/highlighting, invalid Mermaid with readable source, continued rendering after a bad block, theme changes, live article replacement, repeated script execution, actual Livedown socket updates, wrapped subgraph-title clearance and pairwise state-transition label clearance in both themes at narrow/wide widths, and blocked-CDN fallback. Real Ctrl+wheel input is checked in Chromium and WebKit, including normal scrolling, nested viewport handling, reset and duplicate-listener prevention. For a wheel-only check, pass `--wheel-only` as the optional third argument; set `MARKDOWN_TEST_BROWSER=webkit` to select WebKit (and `MARKDOWN_TEST_BROWSER_EXECUTABLE` for a custom test launcher). An optional document argument checks its Mermaid diagrams and JSON/shell fences. They do not establish rendering in the active Emacs WebKit instance.
 
 ## Requirements and installed tools
 
@@ -207,7 +265,10 @@ Select the xwidget window before using its keys. The integration adds direct bin
 | Reload | `r` |
 | Open a URL | `g` |
 | Search within the page | `C-s` / `C-r` |
-| Zoom in / out | `+` / `-` |
+| Zoom in / out | `+` / `-`, `C-<wheel-up>` / `C-<wheel-down>` |
+| Reset zoom to 100% | `0` |
+
+Ctrl+wheel zooms the WebKit page, including the legacy Ctrl+mouse-4/5 event forms. GTK/WebKit can consume wheel events before the Emacs keymap; the page therefore also handles Ctrl+wheel directly, cancels the scrolling action, and applies page zoom. Unmodified wheel events keep ordinary scrolling, including inside diagram viewports. The personal `0` binding clears both native WebKit zoom and this in-page fallback. In ordinary Emacs editing buffers, use `C-x C-0` to reset text scaling. Stock Emacs only binds `+` and `-`. Zoom changes are tracked independently for each newly opened WebKit view, with a 10% lower limit. For a view opened before this integration was loaded, its prior zoom is unknown; the first reset opens the same URL in a fresh view at 100%, retaining the old buffer. Subsequent resets in tracked views preserve the current page and navigation history. Reload the module to install the keys and reset integration. Kill the old preview xwidget buffer and start `markdown-preview` again to load the page-side wheel handler. External browsers can use Ctrl+0 to clear both their native zoom and the fallback. Printing ignores the in-page zoom.
 
 Page-up bindings explicitly call `xwidget-webkit-scroll-down`; page-down bindings call `xwidget-webkit-scroll-up`. These names follow Emacs scrolling terminology: moving the content down reveals an earlier part of the page.
 
@@ -243,7 +304,7 @@ Run the regression suite:
 emacs -Q --batch -l /home/mp/emacstools/my-markdown-preview-tests.el
 ```
 
-The test file runs ERT and exits Emacs. The latest run passed seven tests covering table/icon/font HTML, unsaved preview content and save hooks, font caching, atomic publication, keeping the previous preview after a failed update, automatic browser selection, readiness detection and fallback after a WebKit opening error. Browser dispatch tests use mocked opening functions; they do not establish actual embedded WebKit rendering quality.
+The test file runs ERT and exits Emacs. The latest run passed nine tests, including per-view zoom reset and the fallback for existing views, as well as table/icon/font HTML, unsaved preview content and save hooks, font caching, atomic publication, keeping the previous preview after a failed update, automatic browser selection, readiness detection and fallback after a WebKit opening error. Browser dispatch tests use mocked opening functions; they do not establish actual embedded WebKit rendering quality.
 
 Additional checks performed during implementation:
 
@@ -252,4 +313,4 @@ Additional checks performed during implementation:
 - Presence of all breadcrumb icon code points in the embedded WOFF2 font.
 - Explicit xwidget keymap bindings for Meta-v, both Shift-Space forms and PageUp.
 
-Before modifying an existing implementation, test or asset file, save a timestamped backup in `~/emacstools/backup/` and verify matching bytes. `.emacs` backups go there too. Back up this document in `~/Documents/codex/emacs/backups/`. Avoid leaving stale `.elc` files beside edited source; use temporary copies for compilation checks.
+Follow the repository backup policy: clean tracked files are recoverable from Git; back up uncommitted changes and existing files outside Git before replacing them. Code backups belong in `~/emacstools/backup/`, documentation backups in `~/Documents/codex/emacs/backups/`. Avoid leaving stale `.elc` files beside edited source; use temporary copies for compilation checks.

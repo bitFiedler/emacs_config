@@ -26,14 +26,14 @@
   {
     "source": "emacstools/assets/markdown-theme.css",
     "destination": "emacstools/assets/markdown-theme.css",
-    "source_sha256": "0d82e58bcac3c91ad789f687e9b366918286eb81cf4fa5ccffcb551a1995bf8c",
-    "export_sha256": "0d82e58bcac3c91ad789f687e9b366918286eb81cf4fa5ccffcb551a1995bf8c"
+    "source_sha256": "ac6891abe8dab831e40cf34c42c6bea5691d80254a6bc27600c65f6488afdfd4",
+    "export_sha256": "ac6891abe8dab831e40cf34c42c6bea5691d80254a6bc27600c65f6488afdfd4"
   },
   {
     "source": "emacstools/assets/markdown-theme.js",
     "destination": "emacstools/assets/markdown-theme.js",
-    "source_sha256": "fc98945e829e20911ec1f47ab9cb802965410ed88370b69b9d0a08a57ffa830c",
-    "export_sha256": "fc98945e829e20911ec1f47ab9cb802965410ed88370b69b9d0a08a57ffa830c"
+    "source_sha256": "825250fbdd774107e2b0fd25a2c02123704a0cd45769f79eb465235a72796f08",
+    "export_sha256": "825250fbdd774107e2b0fd25a2c02123704a0cd45769f79eb465235a72796f08"
   },
   {
     "source": "emacstools/bookmarks_config.el",
@@ -164,14 +164,14 @@
   {
     "source": "emacstools/my-markdown-preview-tests.el",
     "destination": "emacstools/my-markdown-preview-tests.el",
-    "source_sha256": "c4f201b88b57d31e576d754aa9ba8b6ad27c189715d356f430276dac617f290b",
-    "export_sha256": "c4f201b88b57d31e576d754aa9ba8b6ad27c189715d356f430276dac617f290b"
+    "source_sha256": "d58006ad01c8445aa77256cb90b69642d6268fe5326bac01485dd2c4a260a584",
+    "export_sha256": "d58006ad01c8445aa77256cb90b69642d6268fe5326bac01485dd2c4a260a584"
   },
   {
     "source": "emacstools/my-markdown-preview.el",
     "destination": "emacstools/my-markdown-preview.el",
-    "source_sha256": "305623404bb20bb69113d64a4d35602a574416d72bf54cdc6d9b7d788a5e2db7",
-    "export_sha256": "305623404bb20bb69113d64a4d35602a574416d72bf54cdc6d9b7d788a5e2db7"
+    "source_sha256": "5650bc24e3653733359313de0c0ee5bcdb54ddb61d5c229bcf697a5d12355c67",
+    "export_sha256": "5650bc24e3653733359313de0c0ee5bcdb54ddb61d5c229bcf697a5d12355c67"
   },
   {
     "source": "emacstools/my-markdown-render.cjs",
@@ -514,5 +514,11 @@
     "destination": "emacstools/my-xref-peek.el",
     "source_sha256": "35db19d08979776df4a4543350349ada57c711f8a2037d2768210f66ad5bf8c5",
     "export_sha256": "35db19d08979776df4a4543350349ada57c711f8a2037d2768210f66ad5bf8c5"
+  },
+  {
+    "source": "emacstools/my-markdown-render-tests.cjs",
+    "destination": "emacstools/my-markdown-render-tests.cjs",
+    "source_sha256": "0a004a4473c5166249026b38311812ab4a1ba6b3db5a66a72bd4e812752fdb78",
+    "export_sha256": "0a004a4473c5166249026b38311812ab4a1ba6b3db5a66a72bd4e812752fdb78"
   }
 ]
