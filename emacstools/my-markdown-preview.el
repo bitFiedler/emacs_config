@@ -60,6 +60,11 @@ The highest matching threshold wins.  WebKit needs its own zoom because it
 does not inherit Emacs' monitor-aware editing font size."
   :type '(alist :key-type number :value-type number))
 
+(defcustom my/markdown-webkit-laptop-zoom 0.9
+  "Default native WebKit zoom on the N900D9658 laptop and its Dell 24-inch displays.
+Nil uses the regular monitor DPI thresholds."
+  :type '(choice (const :tag "Use DPI thresholds" nil) number))
+
 (defvar my/markdown--font-cache nil)
 (defvar my/markdown--preview-process nil)
 (defvar my/markdown--preview-buffer nil)
@@ -132,7 +137,9 @@ does not inherit Emacs' monitor-aware editing font size."
          (old-preview my/markdown--preview-process)
          (old-source my/markdown--preview-buffer)
          (frame (selected-frame)))
-    (with-current-buffer buffer (let ((inhibit-read-only t)) (erase-buffer)))
+    (with-current-buffer buffer
+      (let ((inhibit-read-only t)) (erase-buffer))
+      (setq-local header-line-format "Installing Markdown preview components…"))
     (setq my/markdown--assets-process
           (make-process
            :name "markdown-assets" :buffer buffer :connection-type 'pipe :noquery t
@@ -147,17 +154,30 @@ does not inherit Emacs' monitor-aware editing font size."
                         (memq (process-status process) '(exit signal)))
                (setq my/markdown--assets-process nil my/markdown--assets-info-cache nil
                      my/markdown--embedded-assets-cache nil)
-               (let ((pending my/markdown--pending-preview))
+               (let* ((pending my/markdown--pending-preview)
+                      (ready (and (eq (process-status process) 'exit)
+                                  (zerop (process-exit-status process))
+                                  (my/markdown--assets-info)
+                                  (my/markdown--livedown-program)))
+                      (summary (if ready
+                                   "Done (100%) — Markdown preview is ready."
+                                 "Markdown preview installation failed. See the log above.")))
                  (setq my/markdown--pending-preview nil)
-                 (if (and (= (process-exit-status process) 0) (my/markdown--assets-info)
-                          (my/markdown--livedown-program))
+                 (when (buffer-live-p buffer)
+                   (with-current-buffer buffer
+                     (setq header-line-format summary)
+                     (let ((inhibit-read-only t))
+                       (save-excursion
+                         (goto-char (point-max))
+                         (insert "\n" summary "\n")))))
+                 (if ready
                      (let ((source (or (car pending)
                                        (and (eq old-preview my/markdown--preview-process) old-source)))
                            (target-frame (or (cdr pending) frame)))
-                       (if (and (buffer-live-p source) (frame-live-p target-frame))
-                           (with-selected-frame target-frame
-                             (with-current-buffer source (my/markdown--start-preview)))
-                         (message "Offline Markdown assets are ready")))
+                       (message "%s" summary)
+                       (when (and (buffer-live-p source) (frame-live-p target-frame))
+                         (with-selected-frame target-frame
+                           (with-current-buffer source (my/markdown--start-preview)))))
                    (display-warning 'my-markdown-preview
                                     "Markdown preview installation failed; see *Markdown Assets*. Existing cache was retained.")))))))
     (message "Installing Markdown preview components; progress in *Markdown Assets*")))
@@ -208,16 +228,22 @@ Views created before tracking began deliberately have no entry.")
          ;; WebKit does not inherit the editor font's compositor-aware scaling.
          ;; Use the panel's physical DPI so desktop scaling does not cancel the
          ;; extra zoom that a high-density embedded page still needs.
-         (dpi (and my/markdown-webkit-auto-dpi-zoom (display-graphic-p frame)
-                   (fboundp 'my/device-font-monitor-info)
-                   (plist-get (my/device-font-monitor-info frame) :dpi)))
+         (info (and my/markdown-webkit-auto-dpi-zoom (display-graphic-p frame)
+                    (fboundp 'my/device-font-monitor-info)
+                    (my/device-font-monitor-info frame)))
+         (dpi (plist-get info :dpi))
          (threshold nil) (zoom 1.0))
     (when dpi
       (dolist (entry my/markdown-webkit-dpi-zoom-levels)
         (when (and (<= (car entry) dpi) (> (cdr entry) 0)
                    (or (null threshold) (> (car entry) threshold)))
           (setq threshold (car entry) zoom (float (cdr entry))))))
-    zoom))
+    (if (and (numberp my/markdown-webkit-laptop-zoom)
+             (> my/markdown-webkit-laptop-zoom 0)
+             (fboundp 'my/device-font-wsl-display-p)
+             (my/device-font-wsl-display-p info))
+        (float my/markdown-webkit-laptop-zoom)
+      zoom)))
 
 (defun my/markdown--webkit-apply-dpi (widget frame)
   "Update WIDGET's default for FRAME while preserving manual zoom changes."

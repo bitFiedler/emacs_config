@@ -104,14 +104,14 @@
   {
     "source": "emacstools/my-device-font-tests.el",
     "destination": "emacstools/my-device-font-tests.el",
-    "source_sha256": "687e9876ba1702829334ee16d26c06e9818799de1661abc126522fe3ad006676",
-    "export_sha256": "687e9876ba1702829334ee16d26c06e9818799de1661abc126522fe3ad006676"
+    "source_sha256": "d6bb8ca81c9611f0e7555147b41e2252c505fb2b1dd6def285b48490a5f15f02",
+    "export_sha256": "d6bb8ca81c9611f0e7555147b41e2252c505fb2b1dd6def285b48490a5f15f02"
   },
   {
     "source": "emacstools/my-device-font.el",
     "destination": "emacstools/my-device-font.el",
-    "source_sha256": "f575e51e5ab908810079ba9bb863e4d654a0228234e66f10f3f904c3aaac732b",
-    "export_sha256": "f575e51e5ab908810079ba9bb863e4d654a0228234e66f10f3f904c3aaac732b"
+    "source_sha256": "17da7546dd3a2d920c7d86f78a8c081c9abb2e794ec8fd61f1ff3c61a085e883",
+    "export_sha256": "17da7546dd3a2d920c7d86f78a8c081c9abb2e794ec8fd61f1ff3c61a085e883"
   },
   {
     "source": "emacstools/my-editing-line-numbers.el",
@@ -164,14 +164,14 @@
   {
     "source": "emacstools/my-markdown-preview-tests.el",
     "destination": "emacstools/my-markdown-preview-tests.el",
-    "source_sha256": "8dc1609fed2b816e9d2441401dd8b7ac65a89867d0e2c80cfdb8c48efc49c2f1",
-    "export_sha256": "8dc1609fed2b816e9d2441401dd8b7ac65a89867d0e2c80cfdb8c48efc49c2f1"
+    "source_sha256": "a28716d83cbde7ae0d75d8b616745e5efb4a0b6a24372fde97f0281728af2c98",
+    "export_sha256": "a28716d83cbde7ae0d75d8b616745e5efb4a0b6a24372fde97f0281728af2c98"
   },
   {
     "source": "emacstools/my-markdown-preview.el",
     "destination": "emacstools/my-markdown-preview.el",
-    "source_sha256": "96440c879c86811e02ccd0052a9cdadd65b648ec4faaa922e416a1a411de06bf",
-    "export_sha256": "96440c879c86811e02ccd0052a9cdadd65b648ec4faaa922e416a1a411de06bf"
+    "source_sha256": "53f525e085977f51c34c07be7fe991733cbf260a72547f05d9cd93977f05a3b5",
+    "export_sha256": "53f525e085977f51c34c07be7fe991733cbf260a72547f05d9cd93977f05a3b5"
   },
   {
     "source": "emacstools/my-markdown-render.cjs",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "4aa0d3c640ca31a26ff24b4b76477d83918a02dcaa692988ec4bf4157f0c9c2f",
-    "export_sha256": "4aa0d3c640ca31a26ff24b4b76477d83918a02dcaa692988ec4bf4157f0c9c2f"
+    "source_sha256": "94029194807043e0b15e8c4c14c592b6f1ae1ae3e4ab8dfffa1d32e56675c487",
+    "export_sha256": "94029194807043e0b15e8c4c14c592b6f1ae1ae3e4ab8dfffa1d32e56675c487"
   },
   {
     "source": "emacstools/my-notes.el",

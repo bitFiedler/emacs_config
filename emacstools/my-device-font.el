@@ -41,6 +41,12 @@ Hostname fallback sizes are independent of this limit."
   :type 'number
   :group 'my/device-font)
 
+(defcustom my/device-font-laptop-font-size 10
+  "Font size in points on the N900D9658 laptop and its Dell 24-inch displays.
+Nil uses the regular monitor DPI thresholds."
+  :type '(choice (const :tag "Use DPI thresholds" nil) number)
+  :group 'my/device-font)
+
 (defcustom my/device-font-monitor-interval 2
   "Seconds between monitor checks; nil disables automatic move detection.
 Run `my/apply-device-font' after changing this interval."
@@ -48,6 +54,49 @@ Run `my/apply-device-font' after changing this interval."
   :group 'my/device-font)
 
 (defvar my/device-font--timer nil)
+(defvar my/device-font--wslg-monitor-cache nil)
+
+(defun my/device-font--read-wslg-monitors (file size)
+  "Read the latest Weston monitor layout from the end of FILE of byte SIZE."
+  (with-temp-buffer
+    (insert-file-contents-literally file nil (max 0 (- size 131072)) size)
+    (let ((number "\\(-?[0-9]+\\)") layout)
+      (while (re-search-forward
+              (format "rdpMonitor\\[\\([0-9]+\\)\\]: weston x:%s, y:%s, width:%s, height:%s"
+                      number number number number)
+              nil t)
+        (let ((index (match-string 1))
+              (geometry (mapcar (lambda (n) (string-to-number (match-string n)))
+                                '(2 3 4 5))))
+          (when (equal index "0") (setq layout nil))
+          (forward-line 1)
+          (when (looking-at
+                 (format ".*rdpMonitor\\[%s\\]: physicalWidth:\\([0-9]+\\), physicalHeight:\\([0-9]+\\)"
+                         index))
+            (let ((mm (list (string-to-number (match-string 1))
+                            (string-to-number (match-string 2)))))
+              (push (cons geometry mm) layout)))))
+      layout)))
+
+(defun my/device-font--wslg-size (geometry)
+  "Return the size for an exact match to GEOMETRY in the WSLg monitor layout."
+  (let ((file "/mnt/wslg/weston.log"))
+    (condition-case nil
+        (when-let* ((attrs (file-attributes file))
+                    (size (file-attribute-size attrs)))
+          (let ((signature (list (file-attribute-inode-number attrs)
+                                 (file-attribute-modification-time attrs) size)))
+            (unless (equal signature (car my/device-font--wslg-monitor-cache))
+              (setq my/device-font--wslg-monitor-cache
+                    (cons signature (my/device-font--read-wslg-monitors file size))))
+            ;; Mirrored outputs may share geometry but have different sizes.
+            (let (matches)
+              (dolist (monitor (cdr my/device-font--wslg-monitor-cache))
+                (when (equal geometry (car monitor))
+                  (push (cdr monitor) matches)))
+              (setq matches (delete-dups matches))
+              (when (= (length matches) 1) (car matches)))))
+      (file-error nil))))
 
 (defun my/device-font-monitor-info (&optional frame)
   "Return monitor geometry, physical DPI, scale and effective DPI for FRAME.
@@ -59,20 +108,32 @@ Return nil for terminals or unavailable/implausible monitor dimensions."
              (mm (alist-get 'mm-size attrs))
              (width (nth 2 geometry))
              (mm-width (car mm))
-             (scale (frame-scale-factor frame)))
+             (scale (frame-scale-factor frame))
+             (wslg-mm (and (not (and (numberp mm-width) (> mm-width 0)))
+                           (numberp scale) (= scale 1)
+                           (eq (window-system frame) 'pgtk)
+                           (equal (alist-get 'name attrs) "rdp")
+                           (my/device-font--wslg-size geometry))))
+        (when wslg-mm (setq mm wslg-mm mm-width (car mm)))
         (when (and (numberp width) (> width 0)
                    (numberp mm-width) (> mm-width 0)
                    (numberp scale) (> scale 0))
           (let ((dpi (/ (* 25.4 width) mm-width)))
             (when (<= 50 dpi 500)
-              (list :geometry geometry :mm-size mm :dpi dpi :scale scale
-                    :effective-dpi (/ dpi scale)))))))))
+              (append (list :geometry geometry :mm-size mm :dpi dpi :scale scale
+                            :effective-dpi (/ dpi scale))
+                      (when wslg-mm '(:size-source wslg))))))))))
 
 (defun my/device-font-size (&optional hostname)
   "Return the font size for HOSTNAME, defaulting to `system-name'."
   (let ((host (car (split-string (or hostname (system-name)) "\\." t))))
     (or (cdr (assoc-string host my/device-font-sizes t))
         my/device-font-default-size)))
+
+(defun my/device-font-wsl-display-p (monitor-info)
+  "Return non-nil for the N900D9658 laptop panel or a Dell 24-inch display."
+  (and (member (plist-get monitor-info :mm-size) '((309 174) (527 296)))
+       (equal (downcase (car (split-string (system-name) "\\." t))) "n900d9658")))
 
 (defun my/device-font-frame-size (&optional frame)
   "Return the monitor-selected font size for FRAME, or the device fallback."
@@ -86,8 +147,11 @@ Return nil for terminals or unavailable/implausible monitor dimensions."
         (when (and (<= (car entry) dpi)
                    (or (null threshold) (> (car entry) threshold)))
           (setq threshold (car entry) size (cdr entry)))))
-    (if size (min size my/device-font-monitor-max-size)
-      (my/device-font-size))))
+    (cond
+     ((and my/device-font-laptop-font-size (my/device-font-wsl-display-p info))
+      my/device-font-laptop-font-size)
+     (size (min size my/device-font-monitor-max-size))
+     (t (my/device-font-size)))))
 
 (defun my/device-font (&optional frame)
   "Return the graphical font specification for FRAME's monitor or device."
@@ -108,7 +172,7 @@ Return nil for terminals or unavailable/implausible monitor dimensions."
   (list (and my/device-font-use-monitor-dpi
              (my/device-font-monitor-info frame))
         my/device-font-use-monitor-dpi my/device-font-family
-        my/device-font-monitor-max-size
+        my/device-font-monitor-max-size my/device-font-laptop-font-size
         (copy-tree my/device-font-dpi-sizes)
         (copy-tree my/device-font-sizes) my/device-font-default-size))
 

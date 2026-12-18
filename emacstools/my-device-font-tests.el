@@ -55,6 +55,38 @@
       (setq mm 1)
       (should-not (my/device-font-monitor-info)))))
 
+(ert-deftest my/device-font-wslg-uses-current-layout-for-missing-size ()
+  (let ((log (make-temp-file "device-font-wslg-"))
+        (mm '(0 0))
+        (geometry '(904 1094 1920 1080)))
+    (unwind-protect
+        (progn
+          (with-temp-file log
+            (insert "rdpMonitor[0]: weston x:0, y:0, width:1920, height:1080\n"
+                    "rdpMonitor[0]: physicalWidth:310, physicalHeight:175, orientation:0\n"
+                    "rdpMonitor[0]: weston x:0, y:14, width:1920, height:1080\n"
+                    "rdpMonitor[0]: physicalWidth:527, physicalHeight:296, orientation:0\n"
+                    "rdpMonitor[1]: weston x:904, y:1094, width:1920, height:1080\n"
+                    "rdpMonitor[1]: physicalWidth:309, physicalHeight:174, orientation:0\n"))
+          (let ((layout (my/device-font--read-wslg-monitors
+                         log (file-attribute-size (file-attributes log)))))
+            (should-not (assoc '(0 0 1920 1080) layout))
+            (cl-letf (((symbol-function 'display-graphic-p) (lambda (&rest _) t))
+                      ((symbol-function 'window-system) (lambda (&rest _) 'pgtk))
+                      ((symbol-function 'frame-scale-factor) (lambda (&rest _) 1.0))
+                      ((symbol-function 'frame-monitor-attributes)
+                       (lambda (&rest _) `((name . "rdp") (geometry . ,geometry) (mm-size . ,mm))))
+                      ((symbol-function 'my/device-font--wslg-size)
+                       (lambda (region) (cdr (assoc region layout)))))
+              (let ((info (my/device-font-monitor-info)))
+                (should (eq (plist-get info :size-source) 'wslg))
+                (should (< 157 (plist-get info :dpi) 159)))
+              (setq geometry '(0 14 1920 1080) mm '(527 296))
+              (should-not (plist-get (my/device-font-monitor-info) :size-source))
+              (setq geometry '(100 100 1920 1080) mm '(0 0))
+              (should-not (my/device-font-monitor-info)))))
+      (delete-file log))))
+
 (ert-deftest my/device-font-thresholds-and-disable ()
   (let ((my/device-font-dpi-sizes '((0 . 10) (140 . 15) (110 . 12)))
         (dpi 140))
@@ -68,6 +100,22 @@
       (should (= (my/device-font-frame-size) 10))
       (let ((my/device-font-use-monitor-dpi nil))
         (should (= (my/device-font-frame-size) 9))))))
+
+(ert-deftest my/device-font-wsl-displays-use-smaller-font ()
+  (let ((host "N900D9658.example.org")
+        (monitor '(:mm-size (309 174) :effective-dpi 158))
+        (my/device-font-laptop-font-size 10))
+    (cl-letf (((symbol-function 'system-name) (lambda () host))
+              ((symbol-function 'my/device-font-monitor-info) (lambda (&rest _) monitor)))
+      (should (= (my/device-font-frame-size) 10))
+      (let ((my/device-font-laptop-font-size nil))
+        (should (= (my/device-font-frame-size) 13)))
+      (setq monitor '(:mm-size (527 296) :effective-dpi 93))
+      (should (= (my/device-font-frame-size) 10))
+      (setq monitor '(:mm-size (598 336) :effective-dpi 93))
+      (should (= (my/device-font-frame-size) 11))
+      (setq host "mp-linux" monitor '(:mm-size (309 174) :effective-dpi 158))
+      (should (= (my/device-font-frame-size) 13)))))
 
 (ert-deftest my/device-font-move-only-updates-changed-frame ()
   (let ((dpi 92) (parameters (make-hash-table :test #'equal)) fonts)
