@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 
 PACKAGES = {
     'mermaid': '12.3.0', '@d2lang/d2': '0.4.0', 'katex': '0.16.25',
@@ -18,6 +19,7 @@ PACKAGES = {
 LIVEDOWN_VERSION = '2.1.1'
 BUILDER = Path(__file__).with_name('my-markdown-build.cjs')
 FILES = ('runtime.js', 'math.css', 'package-lock.json', 'licenses.txt')
+NPM_TIMEOUT_SECONDS = 300
 
 
 def npm_command(node):
@@ -29,7 +31,36 @@ def npm_command(node):
         npm = Path(located)
     env = {**os.environ, 'PATH': str(Path(node).resolve().parent) + os.pathsep + os.environ.get('PATH', '')}
     return [node, str(npm.resolve()), 'install', '--ignore-scripts', '--no-audit',
-            '--no-fund', '--no-progress'], env
+            '--no-fund', '--no-progress', '--prefer-offline', '--loglevel=info',
+            '--fetch-retries=1', '--fetch-retry-mintimeout=1000',
+            '--fetch-retry-maxtimeout=3000', '--fetch-timeout=30000'], env
+
+
+def run_npm(stage, node, purpose):
+    """Show npm activity and a heartbeat while bounding a stalled download."""
+    command, env = npm_command(node)
+    print(f'{purpose}: Node {node}; npm {command[1]}', flush=True)
+    print('npm request and package logs follow; cached packages are preferred.', flush=True)
+    finished = threading.Event()
+
+    def heartbeat():
+        elapsed = 0
+        while not finished.wait(10):
+            elapsed += 10
+            print(f'{purpose}: npm is still running ({elapsed}s elapsed)…', flush=True)
+
+    watcher = threading.Thread(target=heartbeat, daemon=True)
+    watcher.start()
+    try:
+        subprocess.run(command, cwd=stage, env=env, check=True,
+                       timeout=NPM_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(
+            f'{purpose}: npm exceeded {NPM_TIMEOUT_SECONDS}s; check the registry, '
+            'DNS, proxy, and the npm lines above') from error
+    finally:
+        finished.set()
+        watcher.join()
 
 
 def livedown_status(cache):
@@ -71,9 +102,8 @@ def install_livedown(cache, node):
                 'name': 'emacs-markdown-livedown', 'version': '1.0.0',
                 'private': True, 'dependencies': {'livedown': LIVEDOWN_VERSION},
             }))
-            command, env = npm_command(node)
             print(f'Downloading Livedown {LIVEDOWN_VERSION} (npm lifecycle scripts disabled)…', flush=True)
-            subprocess.run(command, cwd=stage, env=env, check=True)
+            run_npm(stage, node, 'Livedown download')
             pkg = stage / 'node_modules' / 'livedown' / 'package.json'
             cli = stage / 'node_modules' / 'livedown' / 'bin' / 'livedown'
             if json.loads(pkg.read_text())['version'] != LIVEDOWN_VERSION or not os.access(cli, os.X_OK):
@@ -127,13 +157,13 @@ def status(cache):
 
 
 def build(stage, node):
-    command, env = npm_command(node)
+    _, env = npm_command(node)
     (stage / 'package.json').write_text(json.dumps({
         'name': 'emacs-markdown-runtime', 'version': '1.0.0',
         'private': True, 'dependencies': PACKAGES,
     }))
     print('Downloading pinned Markdown renderers (npm lifecycle scripts disabled)…', flush=True)
-    subprocess.run(command, cwd=stage, env=env, check=True)
+    run_npm(stage, node, 'Renderer download')
     print('Building the offline runtime and embedding math fonts…', flush=True)
     subprocess.run([node, str(BUILDER), str(stage)], env=env, check=True)
 

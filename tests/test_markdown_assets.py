@@ -3,6 +3,7 @@ import fcntl
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -78,9 +79,10 @@ class MarkdownAssetsTests(unittest.TestCase):
     def test_livedown_install_is_private_pinned_and_reused(self):
         self.assertIsNone(assets.livedown_status(self.cache))
         self.assertFalse(self.cache.exists())
-        def fake_npm(_command, cwd, env, check):
+        def fake_npm(_command, cwd, env, check, timeout):
             self.assertTrue(check)
             self.assertEqual(env, {})
+            self.assertEqual(timeout, assets.NPM_TIMEOUT_SECONDS)
             pkg = cwd / 'node_modules' / 'livedown'
             (pkg / 'bin').mkdir(parents=True)
             (pkg / 'package.json').write_text(json.dumps({'version': assets.LIVEDOWN_VERSION}))
@@ -88,7 +90,7 @@ class MarkdownAssetsTests(unittest.TestCase):
             cli.write_text('#!/usr/bin/env node\n')
             cli.chmod(0o755)
             (cwd / 'package-lock.json').write_text('{}')
-        with mock.patch.object(assets, 'npm_command', return_value=(['npm'], {})), \
+        with mock.patch.object(assets, 'npm_command', return_value=(['node', 'npm'], {})), \
              mock.patch.object(assets.subprocess, 'run', side_effect=fake_npm) as run:
             cli = assets.install_livedown(self.cache, 'node')
             self.assertEqual(assets.livedown_status(self.cache), cli)
@@ -96,6 +98,13 @@ class MarkdownAssetsTests(unittest.TestCase):
             self.assertEqual(run.call_count, 1)
         self.assertIn('/livedown/store/', cli)
         self.assertEqual(list((self.cache / 'livedown').glob('.install-*')), [])
+
+    def test_npm_download_timeout_is_actionable(self):
+        with mock.patch.object(assets, 'npm_command', return_value=(['node', 'npm'], {})), \
+             mock.patch.object(assets.subprocess, 'run',
+                               side_effect=subprocess.TimeoutExpired(['npm'], 300)):
+            with self.assertRaisesRegex(RuntimeError, 'registry, DNS, proxy'):
+                assets.run_npm(self.cache, 'node', 'Renderer download')
 
 
 if __name__ == '__main__':

@@ -167,7 +167,8 @@ does not inherit Emacs' monitor-aware editing font size."
 Downloads occur only on this explicit call or when starting a preview with
 missing assets. Restart the active preview after a successful refresh."
   (interactive)
-  (my/markdown--start-assets-install t))
+  (my/markdown--start-assets-install t)
+  (display-buffer "*Markdown Assets*"))
 
 (defun my/markdown--runtime-settings (&optional preview)
   "Return local runtime URLs for PREVIEW, or embedded URLs for HTML export."
