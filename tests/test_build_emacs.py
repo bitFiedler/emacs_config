@@ -200,6 +200,36 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(links[0][1], home / '.local/bin/emacs')
             self.assertTrue(all(call.args[1] for call in run.call_args_list))
 
+    def test_system_build_uses_final_prefix_and_stages_installation(self):
+        with tempfile.TemporaryDirectory() as directory:
+            home = Path(directory)
+            stage = home / 'emacs-stage'
+            revision = 'a' * 40
+            prefix = None
+
+            def run(command, dry_run=False, **kwargs):
+                nonlocal prefix
+                for arg in command:
+                    if arg.startswith('--prefix='):
+                        prefix = Path(arg.split('=', 1)[1])
+                    if arg.startswith('DESTDIR='):
+                        output = Path(arg.split('=', 1)[1]) / prefix.relative_to('/')
+                        (output / 'bin').mkdir(parents=True)
+                        for name in ('emacs', 'emacsclient'):
+                            executable = output / 'bin' / name
+                            executable.write_text('built binary')
+                            executable.chmod(0o755)
+
+            with patch.object(build, 'update_source', return_value=revision):
+                self.assertEqual(build.build(
+                    home, 'Linux', 2, {}, False, False, run, Error,
+                    install_base=native.installer.SYSTEM_EMACS_BASE, stage=stage), [])
+            staged, destination, metadata = native.installer.staged_emacs_prefix(stage)
+            self.assertEqual(destination, prefix)
+            self.assertEqual(metadata['revision'], revision)
+            self.assertTrue((staged / 'bin/emacs').is_file())
+            self.assertFalse((home / '.local').exists())
+
     def test_emacs_links_use_existing_recovery_journal(self):
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

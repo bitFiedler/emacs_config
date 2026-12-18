@@ -3,6 +3,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -191,6 +192,56 @@ class InstallerTests(unittest.TestCase):
         with self.assertRaises(installer.InstallError):
             installer.restore(self.home, identifier)
         self.assertTrue((self.home / '.emacs').is_symlink())
+
+    def test_all_users_installs_emacs_and_preserves_user_configuration(self):
+        system = self.root / 'system'
+        system.mkdir()
+        original_init = self.write('.emacs.d/init.el', 'user preferences')
+        skeleton = system / 'etc/skel/.emacs'
+        skeleton.parent.mkdir(parents=True)
+        skeleton.write_text('site preferences')
+        destination = installer.SYSTEM_EMACS_BASE / ('a' * 40 + '-' + 'b' * 12)
+        stage = self.root / 'stage'
+        prefix = stage / destination.relative_to('/')
+        (prefix / 'bin').mkdir(parents=True)
+        for name in ('emacs-31.2', 'emacsclient'):
+            path = prefix / 'bin' / name
+            path.write_text('built binary')
+            path.chmod(0o755)
+        (prefix / 'bin/emacs').symlink_to('emacs-31.2')
+        (prefix / '.emacs-config-complete.json').write_text(json.dumps({
+            'revision': 'a' * 40, 'profile': 'b' * 12, 'prefix': str(destination)}))
+        bindir = system / 'usr/local/bin'
+        bindir.mkdir(parents=True)
+        old = bindir / 'emacs'
+        old.write_text('previous binary')
+        target = system / destination.relative_to('/')
+        with mock.patch.object(installer, 'verify_system_emacs') as verify:
+            installer.install_all_users(self.repo, system, stage, False, True)
+            self.assertFalse(target.exists())
+            verify.assert_not_called()
+            verify.side_effect = subprocess.CalledProcessError(1, 'emacs')
+            with self.assertRaises(subprocess.CalledProcessError):
+                installer.install_all_users(self.repo, system, stage, True, False)
+            self.assertFalse(target.exists())
+            self.assertEqual(old.read_text(), 'previous binary')
+            verify.side_effect = None
+            installer.install_all_users(self.repo, system, stage, True, False)
+            installer.install_all_users(self.repo, system, stage, False, False)
+            verify.assert_called_with(target)
+        self.assertEqual(old.readlink(), destination / 'bin/emacs')
+        self.assertEqual((bindir / 'emacsclient').readlink(), destination / 'bin/emacsclient')
+        self.assertEqual((target / 'bin/emacs').read_text(), 'built binary')
+        self.assertEqual((target / 'bin/emacs').stat().st_mode & 0o777, 0o755)
+        self.assertEqual(original_init.read_text(), 'user preferences')
+        self.assertEqual(skeleton.read_text(), 'site preferences')
+        self.assertFalse((self.home / '.emacs').exists())
+        self.assertFalse(installer.sessions(self.home))
+        self.assertEqual(len(installer.sessions(system, installer.SYSTEM_JOURNAL)), 1)
+        installer.restore(system, 'latest', journal=installer.SYSTEM_JOURNAL)
+        self.assertEqual(old.read_text(), 'previous binary')
+        self.assertFalse((bindir / 'emacsclient').is_symlink())
+        self.assertTrue(target.is_dir())
 
 
 if __name__ == '__main__':

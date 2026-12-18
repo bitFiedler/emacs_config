@@ -193,6 +193,8 @@ def main(argv=None):
     parser.add_argument('--jobs', type=int, default=min(os.cpu_count() or 2, 8))
     parser.add_argument('--dry-run', action='store_true', help='print commands; do not build or install')
     parser.add_argument('--build-only', action='store_true', help='compile without changing installed paths')
+    parser.add_argument('--stage-system-emacs', type=Path, metavar='PATH',
+                        help='stage a Linux Emacs build for install.py --all-users')
     parser.add_argument('--skip-deps', action='store_true', help='skip apt/Homebrew package checks and installation')
     parser.add_argument('--emacs-source', type=Path, help='external Savannah checkout (auto: ~/sourcen/emacs, ~/src/emacs, ~/emacs)')
     parser.add_argument('--skip-emacs', action='store_true', help='build native dependencies using the existing Emacs')
@@ -206,8 +208,18 @@ def main(argv=None):
     home = args.home.expanduser().resolve()
     if not home.is_dir() or args.jobs < 1:
         parser.error('--home must exist and --jobs must be positive')
-    installer.submodule_sources(REPO)
     system = platform.system()
+    if args.stage_system_emacs:
+        if system != 'Linux' or args.skip_emacs or args.build_only:
+            parser.error('--stage-system-emacs requires Linux and an Emacs build')
+        if not args.skip_deps:
+            prepare_dependencies(system, args.dry_run)
+        emacs_builder.build(home, system, args.jobs, os.environ, args.dry_run, False, run,
+                            installer.InstallError, args.emacs_configure_arg, args.emacs_source,
+                            install_base=installer.SYSTEM_EMACS_BASE,
+                            stage=args.stage_system_emacs.expanduser().absolute())
+        return
+    installer.submodule_sources(REPO)
     if not args.skip_deps:
         prepare_dependencies(system, args.dry_run, not args.skip_emacs)
     env = prepare_rust(args.dry_run, system, not args.skip_deps)

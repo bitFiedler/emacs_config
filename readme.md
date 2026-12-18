@@ -71,6 +71,18 @@ python3 install.py --restore BACKUP_ID
 
 `--home /path/to/home` selects an existing target home directory for installation, listing and recovery; it is useful for testing or another account. All target parents must be real directories. A manifest for a different home, unsafe relative paths, or a changed/missing original file backup is rejected. The checkout must remain available for the installed links to work. Restart Emacs after installation or recovery.
 
+### Install Emacs for all users on Linux or WSL
+
+Build Emacs as your regular user and stage it with its final system prefix. Then use `install.py` to install the staged build and activate `/usr/local/bin/emacs` and `/usr/local/bin/emacsclient`. The installer checks that the new build starts before switching the commands. Each user can run the regular `python3 install.py` from their own checkout to install this configuration.
+
+```sh
+python3 build-native.py --stage-system-emacs ~/emacs-system-stage
+python3 install.py --all-users --emacs-stage ~/emacs-system-stage --dry-run
+sudo python3 install.py --all-users --emacs-stage ~/emacs-system-stage
+```
+
+The all-users mode handles only Emacs and its bundled files. Home directories, `/etc/skel`, fonts, vterm, and LSP booster are outside this installation. Use a new staging directory for a new build. The versioned installation lives under `/usr/local/opt/emacs-31/`. Use `sudo python3 install.py --all-users --list-backups` and `sudo python3 install.py --all-users --restore ID` to roll back the system commands. Versioned prefixes are retained for recovery.
+
 Install bundled fonts separately when needed:
 
 ```sh

@@ -138,10 +138,9 @@ def verify_installation(executable, env, run, error):
         raise error(f'Emacs startup check failed for {executable}: {failure}') from failure
 
 
-def build(home, system, jobs, env, dry_run, build_only, run, error, extra=(), source_path=None):
-    """Build to a revision/profile-specific user prefix; return activation links.
-    No system Emacs, existing user source tree, or active executable is overwritten.
-    """
+def build(home, system, jobs, env, dry_run, build_only, run, error, extra=(), source_path=None,
+          *, install_base=None, stage=None):
+    """Build a user installation or stage an installation with its final system prefix."""
     cache = home / '.cache/emacs-config/emacs-31'
     source = source_directory(home, source_path)
     revision = update_source(source, dry_run, run, error)
@@ -162,13 +161,19 @@ def build(home, system, jobs, env, dry_run, build_only, run, error, extra=(), so
     profile = hashlib.sha256(json.dumps([options, {key: env.get(key) for key in
                              ('CC', 'CFLAGS', 'CPPFLAGS', 'LDFLAGS', 'PKG_CONFIG_PATH')}], sort_keys=True).encode()).hexdigest()[:12]
     identity = revision + '-' + profile
-    directory = cache / 'build' / identity
-    prefix = home / '.local/opt/emacs-31' / identity
-    marker = prefix / '.emacs-config-complete.json'
-    executable = prefix / 'bin/emacs'
-    client = prefix / 'bin/emacsclient'
-    links = [(executable, home / '.local/bin/emacs'), (client, home / '.local/bin/emacsclient')]
-    if not dry_run and marker.is_file():
+    directory = cache / 'build' / (identity if stage is None else identity + '-system')
+    prefix = (install_base or home / '.local/opt/emacs-31') / identity
+    links = [(prefix / 'bin' / name, home / '.local/bin' / name) for name in ('emacs', 'emacsclient')]
+    if stage is not None:
+        staged_prefix = stage / prefix.relative_to('/')
+        if not dry_run and (stage.exists() or stage.is_symlink()):
+            raise error(f'Choose a new Emacs staging directory: {stage}')
+    else:
+        staged_prefix = prefix
+    marker = staged_prefix / '.emacs-config-complete.json'
+    executable = staged_prefix / 'bin/emacs'
+    client = staged_prefix / 'bin/emacsclient'
+    if stage is None and not dry_run and marker.is_file():
         metadata = json.loads(marker.read_text())
         if metadata != {'revision': revision, 'profile': profile} or not executable.is_file() or not client.is_file():
             raise error('Incomplete or inconsistent managed Emacs installation: ' + str(prefix))
@@ -193,6 +198,24 @@ def build(home, system, jobs, env, dry_run, build_only, run, error, extra=(), so
     run([str(worktree / 'configure'), '--prefix=' + str(prefix), *options], dry_run, cwd=directory, env=env)
     run(['make', '-j', str(jobs), 'bootstrap'], dry_run, cwd=directory, env=env)
     if build_only:
+        return []
+    if stage is not None:
+        if dry_run:
+            run(['make', 'install', 'DESTDIR=' + str(stage)], True, cwd=directory, env=env)
+            return []
+        stage.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='.emacs-stage-', dir=stage.parent) as temp:
+            staging = Path(temp) / 'payload'
+            run(['make', 'install', 'DESTDIR=' + str(staging)], cwd=directory, env=env)
+            installed = staging / prefix.relative_to('/')
+            if not all((installed / 'bin' / name).is_file() for name in ('emacs', 'emacsclient')):
+                raise error('Staged installation did not produce both emacs and emacsclient.')
+            (installed / marker.name).write_text(json.dumps({'revision': revision, 'profile': profile,
+                                                            'prefix': str(prefix)}) + '\n')
+            if stage.exists() or stage.is_symlink():
+                raise error(f'Emacs staging directory appeared during build: {stage}')
+            staging.rename(stage)
+        print(f'Staged Emacs at {stage}', flush=True)
         return []
     run(['make', 'install'], dry_run, cwd=directory, env=env)
     if not dry_run:
