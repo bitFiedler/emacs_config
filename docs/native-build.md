@@ -79,10 +79,11 @@ python3 build-native.py --emacs-configure-arg=--without-imagemagick
 `--prefix` is managed and cannot be overridden. Installation uses
 `~/.local/opt/emacs-31/<commit>-<profile>/`, preserving old installed revisions.
 The profile includes configure flags and compiler environment. A batch `-Q` check
-verifies major version 31, modules, SQLite, tree-sitter and native compilation
-before recording a completed installation. An already completed revision/profile
-is reused. No cache cleanup is automatic; retain prefixes referenced by current
-or rollback links. Do not run simultaneous builds sharing this checkout/cache.
+verifies startup, major version 31, modules, SQLite, tree-sitter and native
+compilation before recording a completed installation and before reusing one
+for activation. A failed startup check stops deployment and reports the
+executable path. Retain prefixes referenced by current or rollback links.
+Do not run simultaneous builds sharing this checkout/cache.
 
 `~/.local/bin/emacs` and `emacsclient` are activated together through the existing
 backup/skip/cancel installer journal after the native dependencies build. If

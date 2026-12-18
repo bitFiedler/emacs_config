@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "d33e65e31e7bb743a37a86136f66b3dd2f28d255acf60118c4c7068d871a63ac",
-    "export_sha256": "d33e65e31e7bb743a37a86136f66b3dd2f28d255acf60118c4c7068d871a63ac"
+    "source_sha256": "7a39b0af22384f592d0c3a631f0fd9dd36aec3da3b7c6b00a7998b513eba1418",
+    "export_sha256": "7a39b0af22384f592d0c3a631f0fd9dd36aec3da3b7c6b00a7998b513eba1418"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -482,8 +482,8 @@
   {
     "source": "build-emacs.py",
     "destination": "build-emacs.py",
-    "source_sha256": "bb2d460d4cc575da1721ee5ed4d852ac0a59c1970bd50a1c5a956f6eca9e6f1f",
-    "export_sha256": "bb2d460d4cc575da1721ee5ed4d852ac0a59c1970bd50a1c5a956f6eca9e6f1f"
+    "source_sha256": "f76dd82e7386900b063cfcc5e5f001b7e65fbb56abbcede9a1463701d06bc2eb",
+    "export_sha256": "f76dd82e7386900b063cfcc5e5f001b7e65fbb56abbcede9a1463701d06bc2eb"
   },
   {
     "source": "build-native.py",
@@ -494,8 +494,8 @@
   {
     "source": "tests/test_build_emacs.py",
     "destination": "tests/test_build_emacs.py",
-    "source_sha256": "24d4acbb84697f0561d3dc47d83f96da4b6e97b32e9012a1e72744eda7c74475",
-    "export_sha256": "24d4acbb84697f0561d3dc47d83f96da4b6e97b32e9012a1e72744eda7c74475"
+    "source_sha256": "f96c75f45f88f3cc2db4e6dea0810cd53852370e947e62672d5f179249759963",
+    "export_sha256": "f96c75f45f88f3cc2db4e6dea0810cd53852370e947e62672d5f179249759963"
   },
   {
     "source": "tests/test_build_native.py",

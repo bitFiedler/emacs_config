@@ -125,6 +125,19 @@ def configure_options(system):
     return ['--with-ns', '--disable-ns-self-contained', *common]
 
 
+def verify_installation(executable, env, run, error):
+    """Verify startup without loading the user's configuration."""
+    expression = (
+        '(unless (and (= emacs-major-version 31) module-file-suffix '
+        '(sqlite-available-p) (treesit-available-p) (native-comp-available-p)) '
+        '(kill-emacs 1))'
+    )
+    try:
+        run([str(executable), '-Q', '--batch', '--eval', expression], env=env)
+    except (subprocess.CalledProcessError, OSError) as failure:
+        raise error(f'Emacs startup check failed for {executable}: {failure}') from failure
+
+
 def build(home, system, jobs, env, dry_run, build_only, run, error, extra=(), source_path=None):
     """Build to a revision/profile-specific user prefix; return activation links.
     No system Emacs, existing user source tree, or active executable is overwritten.
@@ -159,6 +172,8 @@ def build(home, system, jobs, env, dry_run, build_only, run, error, extra=(), so
         metadata = json.loads(marker.read_text())
         if metadata != {'revision': revision, 'profile': profile} or not executable.is_file() or not client.is_file():
             raise error('Incomplete or inconsistent managed Emacs installation: ' + str(prefix))
+        if not build_only:
+            verify_installation(executable, env, run, error)
         print('Emacs revision/profile already installed: ' + revision, flush=True)
         return links
     print('Emacs source checkout: ' + str(source), flush=True)
@@ -183,9 +198,7 @@ def build(home, system, jobs, env, dry_run, build_only, run, error, extra=(), so
     if not dry_run:
         if not executable.is_file() or not client.is_file():
             raise error('Emacs installation did not produce both emacs and emacsclient.')
-        # Batch -Q verifies the executable without loading the user's configuration.
-        expression = '(unless (and (= emacs-major-version 31) module-file-suffix (sqlite-available-p) (treesit-available-p) (native-comp-available-p)) (kill-emacs 1))'
-        run([str(executable), '-Q', '--batch', '--eval', expression], env=env)
+        verify_installation(executable, env, run, error)
         temporary = marker.with_suffix('.tmp')
         temporary.write_text(json.dumps({'revision': revision, 'profile': profile}) + '\n')
         temporary.replace(marker)

@@ -175,10 +175,21 @@ class BuildTests(unittest.TestCase):
             with patch.object(build, 'update_source', return_value='abc123'):
                 links = build.build(home, 'Linux', 2, {}, False, False, run, Error)
                 self.assertEqual(links[0][1], home / '.local/bin/emacs')
-                self.assertEqual(json.loads((prefix / '.emacs-config-complete.json').read_text())['revision'], 'abc123')
+                marker = prefix / '.emacs-config-complete.json'
+                metadata = marker.read_text()
+                self.assertEqual(json.loads(metadata)['revision'], 'abc123')
+                startup = calls[-1]
+                self.assertEqual(startup[:4], [str(links[0][0]), '-Q', '--batch', '--eval'])
                 calls.clear()
                 self.assertEqual(build.build(home, 'Linux', 2, {}, False, False, run, Error), links)
-                self.assertEqual(calls, [])
+                self.assertEqual(calls, [startup])
+
+                failure = subprocess.CalledProcessError(1, startup)
+                with patch.object(native, 'run', side_effect=failure) as failed_run:
+                    with self.assertRaisesRegex(Error, 'Emacs startup check failed'):
+                        build.build(home, 'Linux', 2, {}, False, False, failed_run, Error)
+                    failed_run.assert_called_once_with(startup, env={'CC': 'gcc-14'})
+                self.assertEqual(marker.read_text(), metadata)
 
     def test_dry_run_does_not_create_cache_or_prefix(self):
         with tempfile.TemporaryDirectory() as directory:
