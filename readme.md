@@ -386,6 +386,7 @@ Installed Quelpa packages are skipped by ordinary `:quelpa` startup declarations
 | `my-yaml-ts-font-lock.el` | Loaded by main init; prevents whole YAML scalar/script blocks turning string-colored |
 | `my-wayland-clipboard.el` | Loaded conditionally for graphical Wayland with `wl-paste`; fresh clipboard reads |
 | `my-clipboard-export.el` | Wraps the configured clipboard writer; replaces undecodable raw bytes only in external clipboard text |
+| `my-eglot-node.el` | Finds or installs Pyright and Bash Language Server on demand |
 | `my-eglot-retry-limit.el` | Loaded when Eglot config runs; bounded server retries and exited-event cleanup |
 | `my-eglot-modeline.el` | Dedicated Doom Nerd Font rocket (standard mode-line fallback); normal, orange warning and red error status |
 | `local-file-history-config.el` | Personal activation, checkpoint policy, retention and C-c h shortcuts |
@@ -1018,8 +1019,12 @@ The Eglot declaration runs `eglot-ensure` from C/C++ classic and TS, Python clas
 | Modes | Configured server invocation |
 |---|---|
 | C/C++ classic/TS | `clangd-20 -j=16 --background-index --clang-tidy=false --header-insertion=never` |
-| Python classic/TS | `npx pyright-langserver --stdio` |
-| Sh/Bash TS | `npx bash-language-server start` |
+| Python classic/TS | `pyright-langserver --stdio` |
+| Sh/Bash TS | `bash-language-server start` |
+
+On the first local Eglot connection for each language, `my-eglot-node.el` looks for an installed server, then checks `~/.emacs.d/eglot-node/<package>/`. If missing, Emacs runs npm in that private directory to install `pyright` or `bash-language-server` asynchronously. Buffers share an installation and retry on the next command in each waiting buffer. No project files or global packages are changed. Remote buffers retain the remote `npx` command.
+
+Emacs checks PATH and falls back to Node.js under `~/.nvm/versions/node/`. If Node.js is missing, or npm is needed and missing, install the indicated tools, make them visible to Emacs and run `M-x eglot`. For installation failures or the three-minute timeout, check `*Eglot npm*` and retry with `M-x eglot`.
 
 ### Multiline Eglot documentation in the echo area
 
@@ -1730,8 +1735,8 @@ The large breadcrumb/Markdown internals and local vendor-library internals are n
 (setq eglot-sync-connect nil)
 (setq eglot-extend-to-xref t)
 (add-to-list 'eglot-server-programs '((c-mode c++-mode c-ts-mode c++-ts-mode) "clangd-20" "-j=16" "--background-index" "--clang-tidy=false" "--header-insertion=never"))
-(add-to-list 'eglot-server-programs `((python-mode python-ts-mode) "npx" "pyright-langserver" "--stdio"))
-(add-to-list 'eglot-server-programs '((sh-mode bash-ts-mode) "npx" "bash-language-server" "start"))
+(load (expand-file-name "emacstools/my-eglot-node.el"
+                        (file-name-directory (file-truename user-init-file))) nil t)
 (setq eglot-autoshutdown t)
 (setq eglot-events-buffer-config (list :size 0 :format 'full))
 ```

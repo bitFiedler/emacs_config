@@ -1739,22 +1739,6 @@ Stop at the next timestamped record even if the closing quote is missing."
   ;; (setq eglot-events-buffer-size 0)
   )
 
-;; bash eglot support
-;;
-;; install npm
-;; sudo apt install -y nodejs npm
-;;
-;; set proxy:
-;; sudo npm config set proxy $http_proxy
-;; sudo npm config set https-proxy $https_proxy
-;; npm config set proxy $http_proxy
-;; npm config set https-proxy $https_proxy
-;;
-;; could not be installd as root for all users!
-;; npm install bash-language-server
-;;
-;; start
-;; npx bash-language-server --version
 (use-package eglot
   :ensure nil
   :commands eglot
@@ -1807,21 +1791,8 @@ Stop at the next timestamped record even if the closing quote is missing."
   ;;  ;;"--query-driver=/opt/orbiter-tiny/5.0.7/sysroots/cortexa7t2hf-neon-vfpv4-poky-linux-musleabi/usr/include,/opt/orbiter-tiny/5.0.7/sysroots/x86_64-pokysdk-linux/usr/bin/x86_64-pokysdk-linux-*"
   ;;  )))
 
-  ;; python
-  ;; sudo apt-get install -y python3-pylsp
-  ;; (add-to-list 'eglot-server-programs
-  ;;              `((python-mode python-ts-mode) . ("pylsp")))
-
-  ;; use pyright, faster and better type checking
-  ;; npm install pyright
-  (add-to-list 'eglot-server-programs
-               `((python-mode python-ts-mode) . ("npx" "pyright-langserver" "--stdio")))
-
-  ;; bash
-  ;; npm install bash-language-server
-  (add-to-list 'eglot-server-programs
-               '((sh-mode bash-ts-mode) . ("npx" "bash-language-server" "start")))
-
+  (load (expand-file-name "emacstools/my-eglot-node.el"
+                          (file-name-directory (file-truename user-init-file))) nil t)
 
   (setq eglot-autoshutdown t)
   (setq eglot-events-buffer-config (list :size 0 :format 'full))

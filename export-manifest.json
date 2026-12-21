@@ -2,8 +2,8 @@
   {
     "source": ".emacs",
     "destination": ".emacs",
-    "source_sha256": "ba3b3338bfa2e8a7b401802540749ae46f25afdd9aab6ef0212729886a98a3e6",
-    "export_sha256": "ba3b3338bfa2e8a7b401802540749ae46f25afdd9aab6ef0212729886a98a3e6"
+    "source_sha256": "640ad6265e05c0c761bb94c32eddb509a1da631852fc549b98f13bf9371f41df",
+    "export_sha256": "640ad6265e05c0c761bb94c32eddb509a1da631852fc549b98f13bf9371f41df"
   },
   {
     "source": ".emacs.d/custom.el",
@@ -320,8 +320,8 @@
   {
     "source": "readme.md",
     "destination": "readme.md",
-    "source_sha256": "94029194807043e0b15e8c4c14c592b6f1ae1ae3e4ab8dfffa1d32e56675c487",
-    "export_sha256": "94029194807043e0b15e8c4c14c592b6f1ae1ae3e4ab8dfffa1d32e56675c487"
+    "source_sha256": "0a438b25c827bd6bd79c4e64875a685dc57fd83f51c1f78ee174e5fb4cae6aae",
+    "export_sha256": "0a438b25c827bd6bd79c4e64875a685dc57fd83f51c1f78ee174e5fb4cae6aae"
   },
   {
     "source": "emacstools/my-notes.el",
@@ -506,8 +506,8 @@
   {
     "source": "AGENTS.md",
     "destination": "AGENTS.md",
-    "source_sha256": "5fd2714af73bef4e0f8599d5dbec09a9e176ecbdcd6421cb80a3da74b4e3c852",
-    "export_sha256": "5fd2714af73bef4e0f8599d5dbec09a9e176ecbdcd6421cb80a3da74b4e3c852"
+    "source_sha256": "a02dc702f22584649b30f7c2ab639b81c745d4447ebf876a8b0bd5efbd5a855c",
+    "export_sha256": "a02dc702f22584649b30f7c2ab639b81c745d4447ebf876a8b0bd5efbd5a855c"
   },
   {
     "source": "emacstools/my-xref-peek.el",
@@ -550,5 +550,17 @@
     "destination": "tests/test_markdown_assets.py",
     "source_sha256": "bbe58e31b7c274d5ca1dbf43618dc7bbe9d93701ef12b333a4c5926db8fab37c",
     "export_sha256": "bbe58e31b7c274d5ca1dbf43618dc7bbe9d93701ef12b333a4c5926db8fab37c"
+  },
+  {
+    "source": "emacstools/my-eglot-node.el",
+    "destination": "emacstools/my-eglot-node.el",
+    "source_sha256": "36c561f7b992093ab47b03f8891f6b398cd265310264b37d83ec75f6a2bfaa24",
+    "export_sha256": "36c561f7b992093ab47b03f8891f6b398cd265310264b37d83ec75f6a2bfaa24"
+  },
+  {
+    "source": "emacstools/my-eglot-node-tests.el",
+    "destination": "emacstools/my-eglot-node-tests.el",
+    "source_sha256": "12edf3178d4682f27c123dad5859decda2c0c76f5600c61119a4761a504e13cf",
+    "export_sha256": "12edf3178d4682f27c123dad5859decda2c0c76f5600c61119a4761a504e13cf"
   }
 ]
