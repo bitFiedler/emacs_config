@@ -1435,7 +1435,9 @@ This registry comes from reading local Lisp forms without loading the complete i
 
 | Command or mode | Purpose |
 |---|---|
-| `my/markdown-preview-stop` | Stop the owned Livedown process and remove its disposable Markdown copy. |
+| `my/markdown-preview-stop` | Stop the current or chosen preview session. |
+| `my/markdown-preview-switch` | Choose and show a running preview. |
+| `my/markdown-preview-stop-all` | Stop every preview owned by this Emacs process. |
 | `my/markdown-livedown-preview` | Preview the current Markdown buffer using Livedown, with embedded icons. |
 
 #### `emacstools/my-eglot-retry-limit.el`
@@ -2447,7 +2449,7 @@ C-c C-c U
 
 The binding uses uppercase **U**, as requested. It is local to Markdown mode. Both forms install Livedown 2.1.1 if it is missing, then refresh the supported pinned renderer versions, not arbitrary latest upstream releases. Package pins are maintained with this configuration; npm's lockfile records their resolved dependencies. The installer uses npm with lifecycle scripts, audit and funding requests disabled, then bundles with esbuild-wasm 0.25.12. npm/Node/Python themselves are existing prerequisites and are not installed automatically.
 
-`C-c C-c U` opens `*Markdown Assets*`. It shows npm package and request logs, the selected Node/npm paths, and an elapsed-time message every 10 seconds while npm runs. The buffer shows `Done (100%)` once the offline assets and Livedown are ready, or a failure message with the log above it. npm prefers cached packages and uses shorter registry fetch retries. An install that runs longer than five minutes stops with a registry/DNS/proxy hint. A successful manual refresh restarts an active preview in a fresh browser session. With no active preview it prepares the cache. Stopping a preview while its initial installation runs cancels the pending automatic opening, while the cache installation can finish.
+`C-c C-c U` opens `*Markdown Assets*`. It shows npm package and request logs, the selected Node/npm paths, and an elapsed-time message every 10 seconds while npm runs. The buffer shows `Done (100%)` once the offline assets and Livedown are ready, or a failure message with the log above it. npm prefers cached packages and uses shorter registry fetch retries. An install that runs longer than five minutes stops with a registry/DNS/proxy hint. A successful manual refresh restarts all active preview servers on their assigned ports; connected pages reconnect and refresh. With no active preview it prepares the cache. Stopping a preview while its initial installation runs cancels the pending automatic opening, while the cache installation can finish.
 
 The default cache is `${XDG_CACHE_HOME:-~/.cache}/emacs-markdown-preview/`; change `my/markdown-assets-directory` to choose another location. The fallback Livedown installation has its own versioned generation under `livedown/` in this cache. Third-party packages/build scratch directories remain outside Git. The installer publishes a checksummed generation only after all assets are complete, then atomically updates `current.json`. Failed downloads/builds preserve the working generation. Older generations remain available to already-open previews. Concurrent installers are rejected. Only the initial download or an explicit refresh needs internet access.
 
@@ -2471,7 +2473,7 @@ Cache publication tests never use the network:
 python3 -m unittest discover -s tests -p test_markdown_assets.py -v
 ```
 
-Eight tests cover read-only missing-cache checks, cache reuse, interrupted-update recovery, corruption repair, retained old generations, concurrent installation, and the private pinned Livedown install. Eighteen Emacs tests include monitor zoom defaults, manual zoom preservation and stale-source protection, as well as no startup downloads, first-preview installation gating, no export downloads, asynchronous continuation, bindings, live updates and native/page zoom reset. A separate isolated end-to-end check also verified that a real first preview installs the assets and starts the server, and a second start never invokes the installer.
+Eight tests cover read-only missing-cache checks, cache reuse, interrupted-update recovery, corruption repair, retained old generations, concurrent installation, and the private pinned Livedown install. Twenty-two Emacs tests include independent file sessions, buffer reattachment, monitor zoom defaults, manual zoom preservation and stale-source protection, as well as no startup downloads, first-preview installation gating, no export downloads, asynchronous continuation, bindings, live updates and native/page zoom reset. Separate isolated checks verified first-use asset installation and two real concurrent preview servers with distinct ports, per-file restart, buffer reattachment and independent shutdown.
 
 ### Requirements and installed tools
 
@@ -2497,19 +2499,11 @@ M-x markdown-preview
 
 `M-x my/markdown-livedown-preview` starts the same preview directly. The normal `markdown-preview` function is overridden by this integration; its usual keybindings continue to invoke that command.
 
-By default the preview URL is:
+Each file gets an independent preview session and a free loopback port. The assigned URL appears in the process log when its server is ready. `C-c C-c p` (or `M-x markdown-preview`) on the same file reuses its session and focuses its existing WebKit view when available. Symlinks to the same canonical file share one session.
 
-```text
-http://localhost:1337
-```
+Closing a source buffer detaches its edit hooks but leaves the preview running with its last rendered content. Reopen that file and run preview again to reattach and update it. Disk edits made while no buffer is attached do not update the snapshot until reattachment. Unsaved buffers use a temporary identity and cannot be reattached after closing unless saved first.
 
-Stop it with:
-
-```text
-M-x my/markdown-preview-stop
-```
-
-There is one active preview process and source buffer per Emacs instance. Starting another preview stops the previous one. Killing the source buffer or exiting Emacs also stops the owned process and removes its temporary Markdown copy. Stopping does not force-close browser or xwidget buffers; their displayed page may remain until you close or reuse them.
+Use `M-x my/markdown-preview-switch` to choose any running preview, `M-x my/markdown-preview-stop` to stop the current file/view (or choose one), and `M-x my/markdown-preview-stop-all` to stop every preview. Explicit stop removes that session’s temporary Markdown copy; exiting Emacs stops all owned servers. Browser buffers can remain open after a stop.
 
 Reload implementation changes with `M-:`:
 
@@ -2517,7 +2511,7 @@ Reload implementation changes with `M-:`:
 (load-file "~/emacstools/my-markdown-preview.el")
 ```
 
-Then run `markdown-preview` again from the source Markdown buffer to restart the server and attach the current hooks/settings. Refresh an already-open external browser if it retains an old page. Existing exported HTML must be exported again to receive updated fonts, styles, controls or scripts.
+Then run `markdown-preview` again from a source buffer if needed. Loading this version over the former single-preview implementation closes its old untracked server; existing sessions created by this version remain managed. Refresh an already-open external browser if it retains an old page. Existing exported HTML must be exported again to receive updated fonts, styles, controls or scripts.
 
 ### Browser selection
 
@@ -2557,7 +2551,7 @@ Use `M-x customize-group RET my-markdown-preview RET`, or evaluate settings in E
 | Variable | Default | Meaning |
 |---|---|---|
 | `my/markdown-livedown-program` | Discovered executable, NVM fallback, or `livedown` | Livedown program; also locates its export dependencies |
-| `my/markdown-livedown-port` | `1337` | Preview port |
+| `my/markdown-livedown-port` | `0` | Preferred first port; zero chooses a free port, and further sessions always choose free ports |
 | `my/markdown-livedown-open-browser` | `t` | Automatically open an embedded/external browser; nil starts only the server |
 | `my/markdown-preview-browser` | `auto` | `auto` prefers available graphical xwidget WebKit; `external` always uses the external launcher |
 | `my/markdown-nerd-font-file` | `~/emacstools/assets/nerd-symbols.woff2` | WOFF2 file embedded in generated content |
@@ -2570,7 +2564,7 @@ Example:
 ```elisp
 (setq my/markdown-preview-browser 'auto
       my/markdown-livedown-open-browser t
-      my/markdown-livedown-port 1337)
+      my/markdown-livedown-port 0)
 ```
 
 Setting automatic opening to nil allows manual navigation to the URL. There is no separate “force internal even when unsupported” option.
@@ -2670,7 +2664,7 @@ The direct bindings are installed after `xwidget` loads and also apply to existi
 
 ### Logs and troubleshooting
 
-The Emacs process buffer is `*Markdown Livedown*`. It receives Livedown's verbose output and startup/runtime errors. The minibuffer reports the URL, stopped processes and embedded-browser fallback errors. The owned process is named `markdown-livedown` and does not ask for confirmation when Emacs exits.
+Each session has a process buffer named `*Markdown Livedown:ID*` for server output and errors. Its process is named `markdown-livedown-ID`. The minibuffer reports starts, reuse, stopped processes and embedded-browser fallback errors. Owned servers do not ask for confirmation when Emacs exits.
 
 | Symptom | Check / action |
 |---|---|

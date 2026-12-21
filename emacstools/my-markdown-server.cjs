@@ -15,7 +15,7 @@ const app = express();
 const server = http.createServer(app);
 const io = fromLivedown('socket.io')(server);
 const md = require('./my-markdown-render.cjs').createRenderer(livedown);
-const port = Number(option('--port')) || 1337;
+const port = Number(option('--port'));
 const token = randomUUID();
 app.get('/', (_, res) => res.sendFile(path.join(root, 'index.html')));
 app.get('/client.js', (_, res) => res.sendFile(path.join(__dirname, 'assets/markdown-preview-client.js')));
@@ -38,7 +38,7 @@ watcher.on('change', () => {
 app.delete('/', (_, res) => { res.end(); server.close(() => process.exit()); io.close(); });
 server.on('error', error => { console.error(error.message); process.exit(1); });
 server.listen(port, '127.0.0.1', () => {
-  const url = 'http://localhost:' + port;
+  const url = 'http://localhost:' + server.address().port;
   console.log('[livedown] markdowning started on ' + url);
   if (args.includes('--open')) fromLivedown('opn')(url).catch(error => console.error(error.message));
 });

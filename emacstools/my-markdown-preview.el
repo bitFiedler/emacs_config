@@ -29,8 +29,8 @@
       "livedown")
   "Livedown executable, also used to find its Markdown renderer."
   :type 'string)
-(defcustom my/markdown-livedown-port 1337
-  "Port for the single active Livedown preview."
+(defcustom my/markdown-livedown-port 0
+  "Preferred first preview port; zero asks the OS for a free port."
   :type 'integer)
 (defcustom my/markdown-livedown-open-browser t
   "Open a browser when starting Livedown."
@@ -66,14 +66,15 @@ Nil uses the regular monitor DPI thresholds."
   :type '(choice (const :tag "Use DPI thresholds" nil) number))
 
 (defvar my/markdown--font-cache nil)
-(defvar my/markdown--preview-process nil)
-(defvar my/markdown--preview-buffer nil)
-(defvar my/markdown--preview-file nil)
-(defvar my/markdown--preview-timer nil)
+(cl-defstruct (my/markdown-session (:constructor my/markdown--make-session))
+  key id source file process timer port url browser-buffer)
+(defvar my/markdown--sessions (make-hash-table :test #'equal)
+  "Live preview sessions keyed by canonical file name or unsaved buffer.")
+(defvar-local my/markdown--buffer-session nil)
 (defvar my/markdown--assets-process nil)
 (defvar my/markdown--assets-info-cache nil)
 (defvar my/markdown--embedded-assets-cache nil)
-(defvar my/markdown--pending-preview nil)
+(defvar my/markdown--pending-previews nil)
 
 (defun my/markdown--cached-livedown ()
   "Return the verified private Livedown executable, if installed."
@@ -134,9 +135,7 @@ Nil uses the regular monitor DPI thresholds."
   (let* ((node (my/markdown--node-program))
          (install-livedown (not (my/markdown--livedown-program)))
          (buffer (get-buffer-create "*Markdown Assets*"))
-         (old-preview my/markdown--preview-process)
-         (old-source my/markdown--preview-buffer)
-         (frame (selected-frame)))
+         (old-sessions (my/markdown--session-list)))
     (with-current-buffer buffer
       (let ((inhibit-read-only t)) (erase-buffer))
       (setq-local header-line-format "Installing Markdown preview components…"))
@@ -154,7 +153,7 @@ Nil uses the regular monitor DPI thresholds."
                         (memq (process-status process) '(exit signal)))
                (setq my/markdown--assets-process nil my/markdown--assets-info-cache nil
                      my/markdown--embedded-assets-cache nil)
-               (let* ((pending my/markdown--pending-preview)
+               (let* ((pending my/markdown--pending-previews)
                       (ready (and (eq (process-status process) 'exit)
                                   (zerop (process-exit-status process))
                                   (my/markdown--assets-info)
@@ -162,7 +161,7 @@ Nil uses the regular monitor DPI thresholds."
                       (summary (if ready
                                    "Done (100%) — Markdown preview is ready."
                                  "Markdown preview installation failed. See the log above.")))
-                 (setq my/markdown--pending-preview nil)
+                 (setq my/markdown--pending-previews nil)
                  (when (buffer-live-p buffer)
                    (with-current-buffer buffer
                      (setq header-line-format summary)
@@ -171,13 +170,17 @@ Nil uses the regular monitor DPI thresholds."
                          (goto-char (point-max))
                          (insert "\n" summary "\n")))))
                  (if ready
-                     (let ((source (or (car pending)
-                                       (and (eq old-preview my/markdown--preview-process) old-source)))
-                           (target-frame (or (cdr pending) frame)))
+                     (progn
                        (message "%s" summary)
-                       (when (and (buffer-live-p source) (frame-live-p target-frame))
-                         (with-selected-frame target-frame
-                           (with-current-buffer source (my/markdown--start-preview)))))
+                       (dolist (session old-sessions)
+                         (when (eq session (gethash (my/markdown-session-key session)
+                                                    my/markdown--sessions))
+                           (my/markdown--restart-session session)))
+                       (dolist (request pending)
+                         (when (and (buffer-live-p (car request)) (frame-live-p (cdr request)))
+                           (with-selected-frame (cdr request)
+                             (with-current-buffer (car request)
+                               (my/markdown--start-preview))))))
                    (display-warning 'my-markdown-preview
                                     "Markdown preview installation failed; see *Markdown Assets*. Existing cache was retained.")))))))
     (message "Installing Markdown preview components; progress in *Markdown Assets*")))
@@ -311,32 +314,41 @@ provides no native zoom getter or absolute setter for those views."
        (require 'xwidget nil t)
        (fboundp 'xwidget-webkit-browse-url)))
 
-(defun my/markdown--open-internal-preview (process frame url)
-  "Open URL only after PROCESS is ready and still owns this preview."
-  (when (and (eq process my/markdown--preview-process)
+(defun my/markdown--open-internal-preview (session process frame url)
+  "Open URL only if PROCESS still belongs to SESSION."
+  (when (and (eq process (my/markdown-session-process session))
              (process-live-p process) (frame-live-p frame))
     (with-selected-frame frame
       (condition-case err
-          (xwidget-webkit-browse-url url t)
+          (let ((opened (xwidget-webkit-browse-url url t)))
+            (let ((view (if (derived-mode-p 'xwidget-webkit-mode)
+                            (current-buffer) (and (bufferp opened) opened))))
+              (when view
+                (setf (my/markdown-session-browser-buffer session) view))))
         (error
          (require 'browse-url)
          (message "Embedded Markdown browser failed (%s); opening externally"
                   (error-message-string err))
          (browse-url-default-browser url))))))
 
-(defun my/markdown--livedown-filter (process chunk frame url internal)
-  "Log CHUNK and launch the internal browser once Livedown is listening."
+(defun my/markdown--livedown-filter (session process chunk frame internal)
+  "Log CHUNK and record the URL assigned to SESSION by its server."
   (when (buffer-live-p (process-buffer process))
     (with-current-buffer (process-buffer process)
       (let ((inhibit-read-only t))
         (save-excursion (goto-char (point-max)) (insert chunk)))))
-  (when (and internal (not (process-get process 'markdown-browser-scheduled)))
+  (when (and (eq process (my/markdown-session-process session))
+             (not (my/markdown-session-url session)))
     (let ((output (concat (process-get process 'markdown-ready-output) chunk)))
       (process-put process 'markdown-ready-output (substring output (max 0 (- (length output) 2048))))
-      (when (string-match-p "markdowning started on http://localhost:" output)
-        (process-put process 'markdown-browser-scheduled t)
-        ;; Do not switch the source buffer from inside a process filter.
-        (run-at-time 0 nil #'my/markdown--open-internal-preview process frame url)))))
+      (when (string-match "markdowning started on \\(http://localhost:\\([0-9]+\\)\\)" output)
+        (let ((url (match-string 1 output)))
+          (setf (my/markdown-session-url session) url
+                (my/markdown-session-port session) (string-to-number (match-string 2 output)))
+          (when internal
+            ;; Do not switch the source buffer from inside a process filter.
+            (run-at-time 0 nil #'my/markdown--open-internal-preview
+                         session process frame url)))))))
 
 (defun my/markdown--programs ()
   "Return absolute Node and Livedown executable paths."
@@ -413,55 +425,158 @@ provides no native zoom getter or absolute setter for those views."
     (insert-file-contents (expand-file-name "assets/markdown-theme-controls.html" my/markdown--directory))
     (buffer-string)))
 
-(defun my/markdown--write-preview ()
-  "Atomically update the preview copy without modifying the source buffer.
-Livedown must never see the empty/truncated file during a rewrite."
-  (when (timerp my/markdown--preview-timer) (cancel-timer my/markdown--preview-timer))
-  (setq my/markdown--preview-timer nil)
-  (when (and (buffer-live-p my/markdown--preview-buffer) my/markdown--preview-file)
-    (let ((content (with-current-buffer my/markdown--preview-buffer
-                     (save-restriction (widen) (buffer-substring-no-properties (point-min) (point-max)))))
-          (coding-system-for-write 'utf-8-unix)
-          (staging (make-temp-file
-                    (expand-file-name ".emacs-livedown-write-"
-                                      (file-name-directory my/markdown--preview-file)))))
-      (unwind-protect
-          (progn
-            (with-temp-file staging
-              (insert (my/markdown--theme-controls) "\n" (my/markdown--appearance t) "\n" content))
-            (rename-file staging my/markdown--preview-file t))
-        (when (file-exists-p staging) (delete-file staging))))))
+(defun my/markdown--session-list ()
+  "Return a stable list of current preview sessions."
+  (let (sessions)
+    (maphash (lambda (_key session) (push session sessions)) my/markdown--sessions)
+    sessions))
 
-(defun my/markdown--schedule-preview (&rest _)
-  (when (timerp my/markdown--preview-timer) (cancel-timer my/markdown--preview-timer))
-  (setq my/markdown--preview-timer (run-with-idle-timer 0.4 nil #'my/markdown--write-preview)))
+(defun my/markdown--session-url-matches-p (session url)
+  "Whether URL belongs to SESSION, allowing the reconnect query token."
+  (let ((base (my/markdown-session-url session)))
+    (and base url
+         (or (equal url base) (string-prefix-p (concat base "?") url)
+             (string-prefix-p (concat base "/") url)))))
 
-(defun my/markdown-preview-stop ()
-  "Stop the owned Livedown process and remove its disposable Markdown copy."
-  (interactive)
-  (setq my/markdown--pending-preview nil)
-  (when (timerp my/markdown--preview-timer) (cancel-timer my/markdown--preview-timer))
-  (setq my/markdown--preview-timer nil)
-  (let ((process my/markdown--preview-process))
-    (setq my/markdown--preview-process nil)
-    (when (process-live-p process) (delete-process process)))
-  (when (buffer-live-p my/markdown--preview-buffer)
-    (with-current-buffer my/markdown--preview-buffer
+(defun my/markdown--session-key ()
+  "Use the canonical file path, or this buffer for unsaved Markdown."
+  (if buffer-file-name (file-truename buffer-file-name) (current-buffer)))
+
+(defun my/markdown--session-at-point ()
+  "Find the preview associated with the current source or WebKit buffer."
+  (or my/markdown--buffer-session
+      (and buffer-file-name (gethash (my/markdown--session-key) my/markdown--sessions))
+      (when (and (derived-mode-p 'xwidget-webkit-mode)
+                 (fboundp 'xwidget-webkit-current-session))
+        (let ((url (ignore-errors (xwidget-webkit-uri (xwidget-webkit-current-session)))))
+          (cl-find-if (lambda (session) (my/markdown--session-url-matches-p session url))
+                      (my/markdown--session-list))))))
+
+(defun my/markdown--detach-session ()
+  "Detach this source buffer without stopping its preview server."
+  (when my/markdown--buffer-session
+    (let ((session my/markdown--buffer-session))
       (remove-hook 'after-change-functions #'my/markdown--schedule-preview t)
       (remove-hook 'after-save-hook #'my/markdown--write-preview t)
-      (remove-hook 'kill-buffer-hook #'my/markdown-preview-stop t)))
-  (when (and my/markdown--preview-file (file-exists-p my/markdown--preview-file))
-    (delete-file my/markdown--preview-file))
-  (setq my/markdown--preview-file nil my/markdown--preview-buffer nil))
+      (remove-hook 'kill-buffer-hook #'my/markdown--detach-session t)
+      (setq my/markdown--buffer-session nil)
+      (when (eq (my/markdown-session-source session) (current-buffer))
+        (setf (my/markdown-session-source session) nil)
+        (when (timerp (my/markdown-session-timer session))
+          (cancel-timer (my/markdown-session-timer session)))
+        (setf (my/markdown-session-timer session) nil)))))
+
+(defun my/markdown--attach-session (session)
+  "Make the current buffer the live source for SESSION."
+  (let ((old (my/markdown-session-source session)))
+    (when (and (buffer-live-p old) (not (eq old (current-buffer))))
+      (with-current-buffer old (my/markdown--detach-session))))
+  (when (and my/markdown--buffer-session
+             (not (eq my/markdown--buffer-session session)))
+    (my/markdown--detach-session))
+  (setq-local my/markdown--buffer-session session)
+  (setf (my/markdown-session-source session) (current-buffer))
+  (add-hook 'after-change-functions #'my/markdown--schedule-preview nil t)
+  (add-hook 'after-save-hook #'my/markdown--write-preview nil t)
+  (add-hook 'kill-buffer-hook #'my/markdown--detach-session nil t))
+
+(defun my/markdown--write-session (session)
+  "Atomically publish SESSION's current source text to its preview copy."
+  (when (timerp (my/markdown-session-timer session))
+    (cancel-timer (my/markdown-session-timer session)))
+  (setf (my/markdown-session-timer session) nil)
+  (let ((source (my/markdown-session-source session))
+        (file (my/markdown-session-file session)))
+    (when (and (buffer-live-p source) file)
+      (let ((content (with-current-buffer source
+                       (save-restriction (widen)
+                         (buffer-substring-no-properties (point-min) (point-max)))))
+            (coding-system-for-write 'utf-8-unix)
+            (staging (make-temp-file
+                      (expand-file-name ".emacs-livedown-write-" (file-name-directory file)))))
+        (unwind-protect
+            (progn
+              (with-temp-file staging
+                (insert (my/markdown--theme-controls) "\n" (my/markdown--appearance t) "\n" content))
+              (rename-file staging file t))
+          (when (file-exists-p staging) (delete-file staging)))))))
+
+(defun my/markdown--write-preview ()
+  "Update the preview attached to the current source buffer."
+  (when my/markdown--buffer-session
+    (my/markdown--write-session my/markdown--buffer-session)))
+
+(defun my/markdown--schedule-preview (&rest _)
+  (when my/markdown--buffer-session
+    (let ((session my/markdown--buffer-session))
+      (when (timerp (my/markdown-session-timer session))
+        (cancel-timer (my/markdown-session-timer session)))
+      (setf (my/markdown-session-timer session)
+            (run-with-idle-timer 0.4 nil #'my/markdown--write-session session)))))
+
+(defun my/markdown--stop-session (session)
+  "Stop only SESSION and remove its disposable preview copy."
+  (when (eq (gethash (my/markdown-session-key session) my/markdown--sessions) session)
+    (remhash (my/markdown-session-key session) my/markdown--sessions))
+  (when (timerp (my/markdown-session-timer session))
+    (cancel-timer (my/markdown-session-timer session)))
+  (setf (my/markdown-session-timer session) nil)
+  (let ((process (my/markdown-session-process session)))
+    (setf (my/markdown-session-process session) nil)
+    (when (process-live-p process) (delete-process process)))
+  (when (buffer-live-p (my/markdown-session-source session))
+    (with-current-buffer (my/markdown-session-source session)
+      (my/markdown--detach-session)))
+  (when (and (my/markdown-session-file session)
+             (file-exists-p (my/markdown-session-file session)))
+    (delete-file (my/markdown-session-file session))))
+
+(defun my/markdown--read-session (prompt)
+  "Read one live preview using PROMPT."
+  (let ((choices (mapcar
+                  (lambda (item)
+                    (cons (if (stringp (my/markdown-session-key item))
+                              (my/markdown-session-key item)
+                            (format "Unsaved: %s" (my/markdown-session-id item)))
+                          item))
+                  (my/markdown--session-list))))
+    (unless choices (user-error "No Markdown previews are running"))
+    (cdr (assoc (completing-read prompt choices nil t) choices))))
+
+(defun my/markdown-preview-stop (&optional session)
+  "Stop the preview for this file, WebKit view, or chosen session."
+  (interactive)
+  (setq my/markdown--pending-previews
+        (cl-remove (current-buffer) my/markdown--pending-previews :key #'car))
+  (let* ((sessions (my/markdown--session-list))
+         (target (or session (my/markdown--session-at-point)
+                     (and (= (length sessions) 1) (car sessions))
+                     (when (called-interactively-p 'interactive)
+                       (my/markdown--read-session "Stop preview: ")))))
+    (when target (my/markdown--stop-session target))))
+
+(defun my/markdown-preview-switch ()
+  "Choose and show any running Markdown preview."
+  (interactive)
+  (my/markdown--show-session (my/markdown--read-session "Show preview: ")
+                             (selected-frame) t))
+
+(defun my/markdown-preview-stop-all ()
+  "Stop every Markdown preview owned by this Emacs process."
+  (interactive)
+  (setq my/markdown--pending-previews nil)
+  (dolist (session (my/markdown--session-list))
+    (my/markdown--stop-session session)))
 
 (defun my/markdown-livedown-preview (&optional _output-buffer-name)
-  "Preview this buffer, installing missing offline assets only on first use."
+  "Preview this Markdown buffer, reusing its file's live session."
   (interactive)
   (when (file-remote-p default-directory) (user-error "Livedown needs a local directory"))
   (setq my/markdown--assets-info-cache nil)
   (if (and (my/markdown--assets-info) (my/markdown--livedown-program))
       (my/markdown--start-preview)
-    (setq my/markdown--pending-preview (cons (current-buffer) (selected-frame)))
+    (cl-pushnew (cons (current-buffer) (selected-frame)) my/markdown--pending-previews
+                :test (lambda (a b) (eq (car a) (car b))))
     (unless (process-live-p my/markdown--assets-process)
       (my/markdown--start-assets-install))))
 
@@ -474,56 +589,127 @@ Livedown must never see the empty/truncated file during a rewrite."
       (revert-buffer t t t)
       (message "Reloaded the updated Markdown file before preview"))))
 
+(defun my/markdown--launch-server (session frame &optional open-browser)
+  "Launch SESSION's server, preserving its port when restarting."
+  (pcase-let* ((`(,node ,livedown) (my/markdown--programs))
+               (internal (and open-browser my/markdown-livedown-open-browser
+                              (eq my/markdown-preview-browser 'auto)
+                              (my/markdown--xwidget-available-p frame)))
+               (port (or (my/markdown-session-port session)
+                         (if (= (hash-table-count my/markdown--sessions) 1)
+                             my/markdown-livedown-port 0))))
+    (setf (my/markdown-session-url session) nil)
+    (setf (my/markdown-session-process session)
+          (let ((process-environment (copy-sequence process-environment)))
+            (setenv "CHOKIDAR_USEPOLLING" "1")
+            (setenv "CHOKIDAR_INTERVAL" "100")
+            (make-process
+             :name (format "markdown-livedown-%s" (my/markdown-session-id session))
+             :buffer (get-buffer-create (format "*Markdown Livedown:%s*"
+                                                (my/markdown-session-id session)))
+             :command (append (list node (expand-file-name "my-markdown-server.cjs" my/markdown--directory)
+                                    "start" (my/markdown-session-file session)
+                                    "--port" (number-to-string port)
+                                    "--livedown" livedown "--assets"
+                                    (alist-get 'store (my/markdown--assets-info)) "--verbose")
+                              (when (and open-browser my/markdown-livedown-open-browser
+                                         (not internal)) '("--open")))
+             :noquery t
+             :filter (lambda (process chunk)
+                       (my/markdown--livedown-filter session process chunk frame internal))
+             :sentinel (lambda (process event)
+                         (when (and (eq process (my/markdown-session-process session))
+                                    (not (process-live-p process)))
+                           (my/markdown--stop-session session)
+                           (message "Livedown stopped: %s; see its process buffer"
+                                    (string-trim event)))))))))
+
+(defun my/markdown--show-session (session frame &optional force)
+  "Focus SESSION's existing view, or open its current URL."
+  (let ((url (my/markdown-session-url session)))
+    (when (and url (or force my/markdown-livedown-open-browser))
+      (with-selected-frame frame
+        (if (and (eq my/markdown-preview-browser 'auto)
+                 (my/markdown--xwidget-available-p frame))
+            (if (and (buffer-live-p (my/markdown-session-browser-buffer session))
+                     (with-current-buffer (my/markdown-session-browser-buffer session)
+                       (my/markdown--session-url-matches-p
+                        session (ignore-errors
+                                  (xwidget-webkit-uri (xwidget-webkit-current-session))))))
+                (pop-to-buffer (my/markdown-session-browser-buffer session))
+              (my/markdown--open-internal-preview
+               session (my/markdown-session-process session) frame url))
+          (require 'browse-url)
+          (browse-url-default-browser url))))))
+
+(defun my/markdown--restart-session (session)
+  "Restart SESSION on its assigned port after an asset update."
+  (let ((process (my/markdown-session-process session)))
+    (setf (my/markdown-session-process session) nil)
+    (when (process-live-p process) (delete-process process)))
+  (my/markdown--launch-server session (selected-frame)))
+
 (defun my/markdown--start-preview ()
-  "Preview the current Markdown buffer using Livedown, with embedded icons.
-Updates follow edits after a short idle delay; the source is not saved.
-Relative images resolve beside the source through a temporary sibling file."
+  "Create or reuse the current file's independent Markdown preview."
   (interactive)
   (when (file-remote-p default-directory) (user-error "Livedown needs a local directory"))
   (my/markdown--refresh-source-if-stale)
-  (pcase-let* ((`(,node ,livedown) (my/markdown--programs))
-               (frame (selected-frame))
-               (url (format "http://localhost:%d" my/markdown-livedown-port))
-               (internal (and my/markdown-livedown-open-browser
-                              (eq my/markdown-preview-browser 'auto)
-                              (my/markdown--xwidget-available-p frame))))
-    (my/markdown--font-style)
-    (my/markdown-preview-stop)
-    (setq my/markdown--preview-file
-          (make-temp-file (expand-file-name ".emacs-livedown-" default-directory) nil ".md")
-          my/markdown--preview-buffer (current-buffer))
-    (condition-case err
+  (my/markdown--programs)
+  (my/markdown--font-style)
+  (let* ((key (my/markdown--session-key))
+         (previous my/markdown--buffer-session)
+         (session (gethash key my/markdown--sessions))
+         (frame (selected-frame)))
+    (when (and previous (not session) (eq (my/markdown-session-key previous) (current-buffer)))
+      ;; An unsaved buffer acquired a filename: keep its server and ID.
+      (remhash (my/markdown-session-key previous) my/markdown--sessions)
+      (setf (my/markdown-session-key previous) key)
+      (puthash key previous my/markdown--sessions)
+      (setq session previous))
+    (when (and session (not (process-live-p (my/markdown-session-process session))))
+      (my/markdown--stop-session session)
+      (setq session nil))
+    (if session
         (progn
-          (my/markdown--write-preview)
-          (setq my/markdown--preview-process
-                (let ((process-environment (copy-sequence process-environment)))
-                  ;; Livedown's old native watcher loses replaced file inodes.
-                  ;; Poll this one preview path so every atomic update is seen.
-                  (setenv "CHOKIDAR_USEPOLLING" "1")
-                  (setenv "CHOKIDAR_INTERVAL" "100")
-                  (make-process
-                 :name "markdown-livedown" :buffer "*Markdown Livedown*"
-                 :command (append (list node (expand-file-name "my-markdown-server.cjs" my/markdown--directory)
-                                        "start" my/markdown--preview-file
-                                        "--port" (number-to-string my/markdown-livedown-port)
-                                        "--livedown" livedown "--assets"
-                                        (alist-get 'store (my/markdown--assets-info))
-                                        "--verbose")
-                                  (when (and my/markdown-livedown-open-browser (not internal)) '("--open")))
-                 :noquery t
-                 :filter (lambda (process chunk)
-                           (my/markdown--livedown-filter process chunk frame url internal))
-                 :sentinel (lambda (process event)
-                             (when (and (eq process my/markdown--preview-process)
-                                        (not (process-live-p process)))
-                               (my/markdown-preview-stop)
-                               (message "Livedown stopped: %s; see *Markdown Livedown*"
-                                        (string-trim event)))))))
-          (add-hook 'after-change-functions #'my/markdown--schedule-preview nil t)
-          (add-hook 'after-save-hook #'my/markdown--write-preview nil t)
-          (add-hook 'kill-buffer-hook #'my/markdown-preview-stop nil t)
-          (message "Livedown preview: http://localhost:%d" my/markdown-livedown-port))
-      (error (my/markdown-preview-stop) (signal (car err) (cdr err))))))
+          (my/markdown--attach-session session)
+          (my/markdown--write-session session)
+          (my/markdown--show-session session frame)
+          (message "Reused Markdown preview: %s" (or (my/markdown-session-url session) "starting")))
+      (setq session
+            (my/markdown--make-session
+             :key key :id (substring (secure-hash 'sha256 (format "%s:%s" key (float-time))) 0 12)
+             :file (make-temp-file (expand-file-name ".emacs-livedown-" default-directory)
+                                   nil ".md")))
+      (puthash key session my/markdown--sessions)
+      (condition-case err
+          (progn
+            (my/markdown--attach-session session)
+            (my/markdown--write-session session)
+            (my/markdown--launch-server session frame t)
+            (message "Starting Markdown preview for %s" (if (stringp key) key (buffer-name))))
+        (error (my/markdown--stop-session session) (signal (car err) (cdr err)))))))
+
+;; A reload from the earlier singleton implementation must not leave its
+;; server, timer, or source hooks running without an entry in the new registry.
+(when (boundp 'my/markdown--preview-process)
+  (when (and (boundp 'my/markdown--preview-timer)
+             (timerp my/markdown--preview-timer))
+    (cancel-timer my/markdown--preview-timer))
+  (when (and (boundp 'my/markdown--preview-buffer)
+             (buffer-live-p my/markdown--preview-buffer))
+    (with-current-buffer my/markdown--preview-buffer
+      (remove-hook 'after-change-functions #'my/markdown--schedule-preview t)
+      (remove-hook 'after-save-hook #'my/markdown--write-preview t)
+      (remove-hook 'kill-buffer-hook #'my/markdown-preview-stop t)))
+  (when (process-live-p my/markdown--preview-process)
+    (delete-process my/markdown--preview-process))
+  (when (and (boundp 'my/markdown--preview-file)
+             (stringp my/markdown--preview-file)
+             (string-prefix-p ".emacs-livedown-"
+                              (file-name-nondirectory my/markdown--preview-file))
+             (file-exists-p my/markdown--preview-file))
+    (delete-file my/markdown--preview-file))
+  (setq my/markdown--preview-process nil))
 
 (with-eval-after-load 'markdown-mode
   (define-key markdown-mode-map (kbd "C-c C-c U") #'my/markdown-preview-update-assets)
@@ -553,6 +739,7 @@ Relative images resolve beside the source through a temporary sibling file."
   ;; Reuse the existing monitor-change detection, without another timer.
   (advice-add 'my/fontify-frame :after #'my/markdown-webkit-refresh-dpi))
 
-(add-hook 'kill-emacs-hook #'my/markdown-preview-stop)
+(remove-hook 'kill-emacs-hook #'my/markdown-preview-stop)
+(add-hook 'kill-emacs-hook #'my/markdown-preview-stop-all)
 (provide 'my-markdown-preview)
 ;;; my-markdown-preview.el ends here
